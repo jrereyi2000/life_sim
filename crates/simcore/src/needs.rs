@@ -59,10 +59,28 @@ impl World {
             }
         }
         let effort = d.activities[activity.i()].effort;
+        let lot = p.lot;
+        let public = lot != 0 && self.lots.get(lot).is_some_and(|l| l.kind != "home");
+        let p = &mut self.people.0[i];
         let r = &p.rate[p.asleep as usize];
         for n in 0..6 {
             let k = if n == Need::Rest.i() || n == Need::Clean.i() { effort } else { 1.0 };
             p.needs[n] = (p.needs[n] - r[n] * k).max(0.0);
+        }
+        // Out among people the day is less dull, and work has its moments.
+        if !p.out && !p.asleep && p.stage > Stage::Baby {
+            let duty = p.job.as_ref().is_some_and(|j| j.until != 0);
+            let (fun, company) = if duty {
+                (0.07, 0.08)
+            } else if p.lot == 0 {
+                (0.10, 0.04)
+            } else if public {
+                (0.16, 0.10)
+            } else {
+                (0.0, 0.0)
+            };
+            p.needs[4] = (p.needs[4] + fun).min(100.0);
+            p.needs[5] = (p.needs[5] + company).min(100.0);
         }
         if p.lot == 0 && !p.out {
             // Out in the street one simply has to hold it.
@@ -438,6 +456,7 @@ impl World {
             return;
         }
         let Some(a) = &p.action else { return };
+        let a_source = a.order.source;
         let (bath, food, rest) = match a.order.source {
             Source::Player | Source::Mind => (4.0, 2.0, 1.0),
             Source::Duty => (14.0, 4.0, 1.0),
@@ -469,6 +488,17 @@ impl World {
         if let Some(o) = self.best_for(d, pid, need) {
             self.interrupt(d, pid);
             self.pm(pid).queue.insert(0, o);
+            return;
+        }
+        // Nothing here for it: home, then.
+        let p = self.p(pid);
+        let away = p.lot != 0 && p.home != 0 && self.home_lot(pid) != p.lot;
+        if away && a_source != Source::Duty && p.acting() != d.k.go_home {
+            if let Some(act) = d.k.go_home {
+                self.interrupt(d, pid);
+                let id = self.new_id();
+                self.pm(pid).queue.insert(0, Order { id, act, source: Source::Auto, ..Default::default() });
+            }
         }
     }
 

@@ -146,7 +146,7 @@ impl World {
 
     /// Party guests with the door open, and people who practically live there, do not wait.
     fn walks_in(&self, pid: u32, g: &Guest) -> bool {
-        let party = self.party_at(g.lot).is_some_and(|p| p.guests.contains(&pid) && p.state == 1);
+        let party = self.party_at(g.lot).is_some_and(|p| p.guests.contains(&pid) && p.state < 2);
         party || g.state == 2
     }
 
@@ -193,7 +193,7 @@ impl World {
                 continue;
             }
             let q = self.p(m);
-            let busy = q.pair != 0 || q.action.as_ref().is_some_and(|a| d.act(a.order.act).private || matches!(a.order.source, Source::Player | Source::Mind) || d.act(a.order.act).group == "cook");
+            let busy = q.pair != 0 || q.action.as_ref().is_some_and(|a| d.act(a.order.act).private || matches!(a.order.source, Source::Player | Source::Mind) || (d.act(a.order.act).group == "cook" && waited < 130));
             if busy {
                 continue;
             }

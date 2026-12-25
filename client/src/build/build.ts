@@ -5,10 +5,11 @@ import { el, esc, money, put } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { surfaceEntry } from '../render/walls';
 import { roomAt } from '../render/field';
+import { ROOM_PLANS, turned, type RoomPlan } from './rooms';
 import { positionWorld, abs, fract, smoothstep, max, vec3, uniform } from '../render/tsl';
 
-type Tool = 'pick' | 'buy' | 'room' | 'wall' | 'opening' | 'floor' | 'paint' | 'erase' | 'roof';
-const TOOLS: [Tool, string, string][] = [['pick', 'hand', 'Arrange'], ['buy', 'lamp', 'Things'], ['room', 'home', 'Rooms'], ['wall', 'wall', 'Walls'], ['opening', 'window', 'Openings'], ['floor', 'floor', 'Floors'], ['paint', 'brush', 'Colours'], ['erase', 'trash', 'Remove'], ['roof', 'roof', 'Roof']];
+type Tool = 'pick' | 'buy' | 'room' | 'wall' | 'opening' | 'floor' | 'paint' | 'erase' | 'roof' | 'plans' | 'sample';
+const TOOLS: [Tool, string, string][] = [['pick', 'hand', 'Arrange'], ['buy', 'lamp', 'Things'], ['plans', 'bed', 'Ready rooms'], ['room', 'home', 'Rooms'], ['wall', 'wall', 'Walls'], ['opening', 'window', 'Openings'], ['floor', 'floor', 'Floors'], ['paint', 'brush', 'Colours'], ['sample', 'pick', 'Copy'], ['erase', 'trash', 'Remove'], ['roof', 'roof', 'Roof']];
 const ROOMS: [string, string][] = [['', 'Every room'], ['living', 'Living room'], ['kitchen', 'Kitchen'], ['dining', 'Dining'], ['bedroom', 'Bedroom'], ['kids', "Children's room"], ['bathroom', 'Bathroom'], ['study', 'Study'], ['outdoor', 'Garden'], ['any', 'Anywhere'], ['venue', 'Venues']];
 const ROOFS = ['#8a4a3a', '#6b4a3c', '#4d5a66', '#5a6b58', '#3b3e44', '#a8643c', '#9a8f80'];
 
@@ -55,7 +56,23 @@ export class BuildMode {
   private leave() { this.drop(); this.on = false; this.L.paused = this.paused; this.box?.remove(); this.box = null; this.grid.visible = this.foot.visible = false; this.lines.clear(); this.note.textContent = ''; this.ui.root.classList.remove('building'); this.ui.refresh(); }
 
   private run(c: Record<string, unknown>): boolean {
+    this.prune();
     const r = this.L.command({ ...c, cmd: c.cmd as string }); if (!r.ok) this.ui.toast(r.error!, 'build', 3500); this.asked = ''; this.head(); return r.ok;
+  }
+
+  /** Several commands that are one step to the player. */
+  private runs(cs: Record<string, unknown>[], keep = 0): number {
+    const undo = () => this.L.query<{ undo: number }>({ q: 'undo' })?.undo ?? 0, u0 = undo(); let good = 0, why = ''; this.prune();
+    for (const c of cs) { const r = this.L.command({ ...c, cmd: c.cmd as string }); if (r.ok) good++; else why ||= r.error!; }
+    const n = undo() - u0; if (n > 1) this.groups.push({ at: undo(), n }); if (good < keep) { this.back(false); this.ui.toast(why, 'build', 4500); good = 0; } else if (why) this.ui.toast(`Something did not fit: ${why}`, 'build', 4500);
+    this.asked = ''; this.head(); return good;
+  }
+  /** Steps that were undone and then built over cannot come back. */
+  private prune() { if (this.groups.length) { const u = this.L.query<{ undo: number }>({ q: 'undo' }).undo; this.groups = this.groups.filter(g => g.at <= u); } }
+  private groups: { at: number; n: number }[] = [];
+  private back(redo: boolean) {
+    const u = this.L.query<{ undo: number; redo: number }>({ q: 'undo' }); this.groups = this.groups.filter(g => g.at <= u.undo + u.redo); const g = this.groups.find(x => (redo ? x.at - x.n === u.undo : x.at === u.undo)), n = g?.n ?? 1;
+    for (let i = 0; i < n; i++) { const r = this.L.command({ cmd: redo ? 'redo' : 'undo' }); if (!r.ok) { if (!i) this.ui.toast(r.error!, 'undo', 2500); break; } } this.asked = ''; this.head(); this.card();
   }
 
   // ---- the drawer
@@ -68,7 +85,7 @@ export class BuildMode {
     const t = this.box?.querySelector<HTMLElement>('.top'); if (!t) return;
     const f = this.L.query<{ funds: number }>({ q: 'home', id: this.ui.home?.id }), u = this.L.query<{ undo: number; redo: number }>({ q: 'undo' }) ?? { undo: 0, redo: 0 };
     let mid = '';
-    if (this.tool === 'buy') { const cats = [...new Set([...this.ui.world.defs.values()].filter(d => d.place !== 'opening' || d.stairs).map(d => d.category))]; mid = `<input name="search" type="search" placeholder="Look for something" value="${esc(this.search)}"><select name="room">${ROOMS.map(([k, n]) => `<option value="${k}"${k === this.room ? ' selected' : ''}>${n}</option>`).join('')}</select><select name="func"><option value="">Every kind</option>${cats.map(c => `<option value="${c}"${c === this.func ? ' selected' : ''}>${c[0].toUpperCase()}${c.slice(1)}</option>`).join('')}</select>`; } else mid = `<span class="hint">${({ pick: 'Click something to choose it, drag it to move it. R turns, Delete sells.', room: 'Drag from corner to corner. The floor and the colour below come with it.', wall: 'Drag along the lines.', opening: 'Choose one, then click a wall.', floor: 'Drag over tiles, or click once for the whole room.', paint: 'Click a wall.', erase: 'Drag along walls, or click a door or window.', roof: 'Shape and colour of the roof.', buy: '' } as Record<Tool, string>)[this.tool]}</span>`;
+    if (this.tool === 'buy') { const cats = [...new Set([...this.ui.world.defs.values()].filter(d => d.place !== 'opening' || d.stairs).map(d => d.category))]; mid = `<input name="search" type="search" placeholder="Look for something" value="${esc(this.search)}"><select name="room">${ROOMS.map(([k, n]) => `<option value="${k}"${k === this.room ? ' selected' : ''}>${n}</option>`).join('')}</select><select name="func"><option value="">Every kind</option>${cats.map(c => `<option value="${c}"${c === this.func ? ' selected' : ''}>${c[0].toUpperCase()}${c.slice(1)}</option>`).join('')}</select>`; } else mid = `<span class="hint">${({ pick: 'Click something to choose it, drag it to move it. R turns, Delete sells.', room: 'Drag from corner to corner. The floor and the colour below come with it.', wall: 'Drag along the lines.', opening: 'Choose one, then click a wall.', floor: 'Drag over tiles, or click once for the whole room.', paint: 'Click a wall.', erase: 'Drag along walls, or click a door or window.', roof: 'Shape and colour of the roof.', buy: '', plans: 'Choose a room, R turns it, click to set it down.', sample: 'Click a thing, a wall or a floor to go on with the same.' } as Record<Tool, string>)[this.tool]}</span>`;
     if (t.contains(document.activeElement) && this.tool === 'buy') { t.querySelector('.cash2')!.innerHTML = `${icon('coin', 16)} ${money(f?.funds ?? 0)}`; return; }
     put(t, `${mid}<span class="cash2">${icon('coin', 16)} ${money(f?.funds ?? 0)}</span><button data-do="undo"${u.undo ? '' : ' disabled'} title="Undo (Ctrl+Z)">${icon('undo')}</button><button data-do="redo"${u.redo ? '' : ' disabled'} title="Redo (Ctrl+Y)">${icon('redo')}</button><button class="done" data-do="done">Done</button>`);
   }
@@ -90,26 +107,45 @@ export class BuildMode {
     const g = this.box?.querySelector<HTMLElement>('.goods'); if (!g || this.tool !== 'pick') return;
     if (!this.chosen) { g.innerHTML = '<p class="none">Nothing chosen yet.</p>'; return; }
     let q: any; try { q = this.L.query({ q: 'object', id: this.chosen }); } catch { this.chosen = 0; return this.card(); }
-    g.innerHTML = `<div class="chosen"><div class="item" data-def="${q.def}" data-sw="${q.swatch}"><img alt=""></div><div><h4>${esc(q.name)}</h4><p>${esc(q.desc)}</p><div class="sws">${(q.swatches ?? []).map((s: string) => `<button data-recolour="${s}" aria-pressed="${s === q.swatch}">${esc(s)}</button>`).join('')}</div><p><button data-do="turn">${icon('rotate', 16)} Turn</button> <button data-do="again">One more</button> <button data-do="sell">${icon('coin', 16)} Sell for ${money(q.sell)}</button></p></div></div>`;
-    g.querySelectorAll('.item').forEach(i => this.eye.observe(i));
+    g.innerHTML = `<div class="chosen"><div class="item" data-def="${q.def}" data-sw="${q.swatch}"><img alt=""></div><div><h4>${esc(q.name)}</h4><p>${esc(q.desc)}</p><div class="sws">${(q.swatches ?? []).map((s: string) => `<button data-recolour="${s}" data-def="${q.def}" data-sw="${s}" aria-pressed="${s === q.swatch}"><img alt="">${esc(s)}</button>`).join('')}</div><p><button data-do="turn">${icon('rotate', 16)} Turn</button> <button data-do="again">One more</button> <button data-do="sell">${icon('coin', 16)} Sell for ${money(q.sell)}</button></p></div></div>`;
+    g.querySelectorAll('.item,.sws button').forEach(i => this.eye.observe(i));
   }
+  private plan: RoomPlan | null = null; private planTurn = 0;
+  private cost(r: RoomPlan) { const w = this.ui.world, p = (id: string) => w.defs.get(id)?.price ?? 0, s = (id: string) => w.surfaces.get(id)?.price ?? 0; return r.things.reduce((a, t) => a + p(t[0]), 0) + r.open.reduce((a, o) => a + p(o[0]), 0) + r.w * r.d * s(r.floor) + (r.w + r.d) * 2 * (s(r.wall) + s(this.outMat)); }
+  /** The room from above, drawn from its own numbers. */
+  private sketch(r: RoomPlan) { const f = surfaceEntry(r.floor, this.ui.world.surfaces, this.ui.world.lib.library).tint ?? '#d8c3a0', box = r.things.map(([id, x, z, rot]) => { const d = this.ui.world.defs.get(id); if (!d || d.place === 'ceiling' || d.place === 'wall') return ''; const [w, , h] = d.size; return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx=".07" class="${d.place}" transform="translate(${x} ${z}) rotate(${-rot * 45})"/>`; }).join(''); return `<svg class="sketch" viewBox="-.2 -.2 ${r.w + 0.4} ${r.d + 0.4}"><rect width="${r.w}" height="${r.d}" fill="${f}" class="floor"/>${box}${r.open.map(([id, x, z, a]) => `<line x1="${x + 0.1}" y1="${z + (a === 'x' ? 0 : 0.1)}" x2="${a === 'x' ? x + 0.9 : x}" y2="${a === 'x' ? z : z + 0.9}" class="${id.startsWith('w') ? 'win' : 'door'}"/>`).join('')}</svg>`.replace(`x1="NaN"`, ''); }
+  private setPlan(at: [number, number]) {
+    const r = this.plan!, t = turned(r, this.planTurn), l = this.lot, level = this.level, [x, z] = at; this.runs([{ cmd: 'room', lot: l.id, rect: [x, z, t.w, t.d], level, paint: [level ? this.outMat : this.outMat, r.wall], floor: r.floor }, ...t.open.map(o => ({ cmd: 'opening', lot: l.id, at: [x + o.at[0], z + o.at[1]], along: o.along, def: o.def, swatch: this.ui.world.defs.get(o.def)?.swatches?.[0] ?? '', level })), ...t.things.map(o => ({ cmd: 'place', lot: l.id, def: o.def, x: l.x + x + o.x, z: l.z + z + o.z, rot: o.rot, level, swatch: o.swatch ?? this.ui.world.defs.get(o.def)?.swatches?.[0] ?? '' }))], 1 + r.open.length + Math.ceil(r.things.length * 0.6));
+  }
+  private planAt(f: THREE.Vector3): [number, number] { const t = turned(this.plan!, this.planTurn), l = this.lot; return [THREE.MathUtils.clamp(Math.round(f.x - l.x - t.w / 2), 0, Math.max(0, l.w - t.w)), THREE.MathUtils.clamp(Math.round(f.z - l.z - t.d / 2), 0, Math.max(0, l.d - t.d))]; }
+  /** Eyedropper: go on with what is under the pointer. */
+  private sample(px: number, py: number) {
+    const w = this.ui.world, h = w.pick(px, py), q = this.wallAt(px, py), l = this.lot; const buy = (def: string, swatch: string, rot = 0) => { const d = w.defs.get(def)!; this.drop(); this.tool = d.place === 'opening' && !d.stairs ? 'opening' : 'buy'; this.def = d; this.swatch = swatch; this.rot = rot; this.search = this.room = this.func = ''; this.draw(); this.box?.querySelector('.item.on')?.scrollIntoView({ block: 'nearest' }); };
+    if (h?.kind === 'object' && h.id > 0) { const o = this.L.static.objects.find(x => x.id === h.id); if (o) { buy(o.def, o.swatch, o.rot); return; } }
+    const f = w.floorPoint(px, py), ray = w.ray(px, py), wall = q && l.walls.find(x => x.l === this.level && x.dir === q.dir && x.x === q.x && x.z === q.z);
+    if (wall && q && this.upright(q, ray, f)) { if (wall.open) { buy(wall.open.def, wall.open.swatch ?? ''); return; } this.drop(); this.tool = 'paint'; this.wallMat = wall.paint[q.side] || this.wallMat; this.draw(); return; }
+    if (f) { const [x, z] = this.tile(f), n = l.floors[this.level]?.[z * l.w + x]; if (n) { this.drop(); this.tool = 'floor'; this.floorMat = l.palette[n]; this.draw(); return; } } this.ui.toast('Nothing to copy there.', 'pick', 2000);
+  }
+  private upright(q: { dir: number; x: number; z: number }, ray: THREE.Ray, f: THREE.Vector3 | null) { const l = this.lot, v = ray.intersectPlane(new THREE.Plane(q.dir ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1), -(q.dir ? l.x + q.x : l.z + q.z)), new THREE.Vector3()); return !!v && v.y > this.level * 3 + 0.01 && (!f || v.distanceTo(ray.origin) < f.distanceTo(ray.origin) + 0.05); }
   private swatches() {
     const g = this.box?.querySelector<HTMLElement>('.shelf'); g?.querySelector('.sws')?.remove(); if (!this.def || !g || (this.def.swatches?.length ?? 0) < 2 || this.tool === 'pick') return;
-    g.querySelector('.top')!.after(el('div.sws', { html: this.def.swatches.map(s => `<button data-sw="${s}" aria-pressed="${s === this.swatch}">${esc(s)}</button>`).join('') }));
+    g.querySelector('.top')!.after(el('div.sws', { html: this.def.swatches.map(s => `<button data-sw="${s}" data-def="${this.def!.id}" aria-pressed="${s === this.swatch}" title="${esc(s)}"><img alt="">${esc(s)}</button>`).join('') })); g.querySelectorAll('.sws button').forEach(i => this.eye.observe(i));
   }
   private press(e: Event) {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button'), d = b?.dataset; if (!d) return;
     if (d.tool) { this.drop(); this.tool = d.tool as Tool; this.def = null; this.draw(); return; }
     if (d.buy) { this.drop(); this.def = this.ui.world.defs.get(d.buy)!; this.swatch = this.def.swatches?.[0] ?? ''; this.rot = this.def.place === 'wall' ? 0 : this.rot; this.box!.querySelectorAll('.item').forEach(i => i.classList.toggle('on', (i as HTMLElement).dataset.def === d.buy)); this.swatches(); }
-    if (d.sw !== undefined && !d.buy) { this.swatch = d.sw; this.swatches(); }
+    if (d.plan) { this.plan = ROOM_PLANS.find(r => r.id === d.plan)!; this.box!.querySelectorAll('.plan').forEach(i => i.classList.toggle('on', i.contains(b!))); }
+    if (d.sw !== undefined && !d.buy && d.recolour === undefined) { this.swatch = d.sw; this.swatches(); }
     if (d.wallm) this.wallMat = d.wallm; if (d.outm) this.outMat = d.outm; if (d.floor) this.floorMat = d.floor;
     if (d.wallm || d.outm || d.floor) { for (const x of b!.parentElement!.children) x.setAttribute('aria-pressed', String(x === b)); }
     if (d.roof || d.rcol) { this.run({ cmd: 'roof', lot: this.lot.id, roof: { ...this.lot.roof, ...(d.roof ? { style: d.roof } : { color: d.rcol }) } }); this.ui.world.showRoof = true; this.goods(); }
     if (d.lv) { this.run({ cmd: 'levels', lot: this.lot.id, levels: this.lot.levels + Number(d.lv) }); this.goods(); }
     if (d.recolour) { this.run({ cmd: 'recolour', object: this.chosen, swatch: d.recolour }); this.card(); }
-    if (d.do === 'undo' || d.do === 'redo') { this.run({ cmd: d.do }); this.card(); } if (d.do === 'done') this.leave();
-    if (d.do === 'sell') this.sell(); if (d.do === 'turn') this.turn(1); if (d.do === 'again') { const o = this.L.static.objects.find(x => x.id === this.chosen); if (o) { this.tool = 'buy'; this.def = this.ui.world.defs.get(o.def)!; this.swatch = o.swatch; this.rot = o.rot; this.chosen = 0; this.draw(); } }
+    if (d.do === 'undo' || d.do === 'redo') this.back(d.do === 'redo'); if (d.do === 'done') this.leave();
+    if (d.do === 'sell') this.sell(); if (d.do === 'turn') this.turn(1); if (d.do === 'again') this.again();
   }
+  private again() { const o = this.L.static.objects.find(x => x.id === this.chosen); if (o) { this.tool = 'buy'; this.def = this.ui.world.defs.get(o.def)!; this.swatch = o.swatch; this.rot = o.rot; this.chosen = 0; this.draw(); } }
   private typed(e: Event) {
     const i = e.target as HTMLInputElement; if (i.name === 'search') this.search = i.value; else if (i.name === 'room') this.room = i.value; else if (i.name === 'func') this.func = i.value; else if (i.name === 'whole') { this.whole = i.checked; return; } else if (i.name === 'pitch') { clearTimeout(this.pitchT); this.pitchT = window.setTimeout(() => { this.run({ cmd: 'roof', lot: this.lot.id, roof: { ...this.lot.roof, pitch: Number(i.value) } }); this.ui.world.showRoof = true; }, 180); return; } else return;
     this.goods();
@@ -118,6 +154,7 @@ export class BuildMode {
   private sell() { if (this.chosen && this.run({ cmd: 'sell', object: this.chosen })) { this.chosen = 0; this.card(); } }
   private turn(k: number) {
     const step = this.def?.place === 'wall' ? 2 : 1;
+    if (this.tool === 'plans') { this.planTurn += k; return; }
     if (this.def || this.moving) { this.rot = (this.rot + k * step + 8) % 8; this.asked = ''; return; }
     const o = this.L.static.objects.find(x => x.id === this.chosen); if (!o) return;
     for (let i = 1; i <= 8; i++) { const rot = (o.rot + k * i + 16) % 8, f = this.L.query<{ ok: boolean }>({ q: 'fit', lot: o.lot, def: o.def, x: o.x, z: o.z, rot, level: o.level, object: o.id }); if (f.ok) { this.run({ cmd: 'move', object: o.id, x: o.x, z: o.z, rot, level: o.level }); this.card(); return; } }
@@ -127,9 +164,10 @@ export class BuildMode {
   private clearGhost() { this.ghost?.removeFromParent(); this.ghost?.traverse(o => (o as THREE.Mesh).geometry?.dispose()); this.ghost = null; this.ghostKey = ''; }
 
   key(e: KeyboardEvent): boolean {
-    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { this.run({ cmd: e.shiftKey ? 'redo' : 'undo' }); return true; } if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') { this.run({ cmd: 'redo' }); return true; }
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { this.back(e.shiftKey); return true; } if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') { this.back(true); return true; }
     if (e.code === 'KeyR') { this.turn(e.shiftKey ? -1 : 1); return true; } if (e.code === 'Delete' || e.code === 'Backspace') { this.sell(); return true; }
-    if (e.code === 'Escape') { if (this.def || this.moving || this.from) { this.drop(); this.goods(); } else if (this.chosen) { this.chosen = 0; this.card(); } else this.leave(); return true; }
+    if (e.code === 'Escape') { if (this.def || this.moving || this.from || this.plan) { this.drop(); this.plan = null; this.goods(); } else if (this.chosen) { this.chosen = 0; this.card(); } else this.leave(); return true; }
+    if (e.code === 'KeyI') { this.drop(); this.tool = 'sample'; this.draw(); return true; } if (e.code === 'KeyC' && this.chosen) { this.again(); return true; }
     if (e.code === 'Space') return true;
     return false;
   }
@@ -172,9 +210,11 @@ export class BuildMode {
     if (this.tool === 'buy' && this.def) { this.place(); if (!this.spot) return; if (!this.spot.ok) { this.ui.toast(this.spot.why ?? 'It does not fit there.', 'hand', 2500); return; } if (this.run({ cmd: 'place', lot: l.id, def: this.def.id, x: this.spot.x, z: this.spot.z, rot: this.rot, level, swatch: this.swatch }) && !e.shiftKey && this.def.price > 200) { this.drop(); this.goods(); } return; }
     if (this.tool === 'opening' && this.def) { const q = this.wallAt(e.clientX, e.clientY); if (q) this.run({ cmd: 'opening', lot: l.id, at: [q.x, q.z], along: q.dir ? 'z' : 'x', def: this.def.id, swatch: this.swatch, level }); else this.ui.toast('Doors and windows need a wall.', 'window', 2500); return; }
     if (this.tool === 'paint') { const q = this.wallAt(e.clientX, e.clientY); if (!q) return; const at: [number, number] = q.dir ? [q.side ? q.x : q.x - 1, q.z] : [q.x, q.side ? q.z : q.z - 1], R = this.ui.world.field.rooms.get(l.id)!; if (this.whole && roomAt(R, level, at[0], at[1])) this.run({ cmd: 'paint_room', lot: l.id, at, mat: this.wallMat, level }); else { const run = this.whole ? this.stretch(q) : { from: [q.x, q.z], to: q.dir ? [q.x, q.z + 1] : [q.x + 1, q.z] }; this.run({ cmd: 'paint_wall', lot: l.id, ...run, side: q.side, mat: this.wallMat, level }); } return; }
+    if (this.tool === 'plans') { const f = this.ui.world.floorPoint(e.clientX, e.clientY); if (this.plan && f) this.setPlan(this.planAt(f)); return; }
+    if (this.tool === 'sample') { this.sample(e.clientX, e.clientY); return; }
     const a = this.from, b = this.to; this.from = this.to = null; this.lines.clear(); if (!a || !b) return;
     if (this.tool === 'floor') {
-      if (a[0] === b[0] && a[1] === b[1]) { const R = this.ui.world.field.rooms.get(l.id)!, id = roomAt(R, level, a[0], a[1]); if (id) { for (const r of this.roomRects(level, id)) if (!this.run({ cmd: 'floor', lot: l.id, rect: r, mat: this.floorMat, level })) return; return; } }
+      if (a[0] === b[0] && a[1] === b[1]) { const R = this.ui.world.field.rooms.get(l.id)!, id = roomAt(R, level, a[0], a[1]); if (id) { this.runs(this.roomRects(level, id).map(rect => ({ cmd: 'floor', lot: l.id, rect, mat: this.floorMat, level })), 1); return; } }
       this.run({ cmd: 'floor', lot: l.id, rect: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]) + 1, Math.abs(a[1] - b[1]) + 1], mat: this.floorMat, level });
     } else if (this.tool === 'room') { const r = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])]; if (r[2] && r[3]) this.run({ cmd: 'room', lot: l.id, rect: r, level, paint: [this.outMat, this.wallMat], floor: this.floorMat }); }
     else {
@@ -217,7 +257,7 @@ export class BuildMode {
         if (this.ghost) { const g = this.ghost; if (!g.userData.set) { g.position.set(s.x, y, s.z); g.userData.set = 1; } g.position.lerp(new THREE.Vector3(s.x, y + (s.ok ? 0 : 0.04), s.z), k); g.rotation.y = this.rot * Math.PI / 4; }
         this.foot.visible = true; this.foot.material = s.ok ? this.mats.ok : this.mats.no; this.foot.scale.set(d.size[0] + 0.12, 1, d.size[2] + 0.12); this.foot.position.set(s.x, base + 0.02, s.z); this.foot.rotation.y = this.rot * Math.PI / 4; say = s.ok ? '' : s.why ?? '';
       }
-    } else if (this.chosen && this.tool === 'pick') { const o = w.objects.placed.get(this.chosen); this.foot.visible = !!o; if (o) { this.foot.material = this.mats.line; this.foot.scale.set(o.def.size[0] + 0.16, 1, o.def.size[2] + 0.16); this.foot.position.set(o.pos.x, o.level * 3 + 0.02, o.pos.z); this.foot.rotation.y = o.yaw; } } else { this.foot.visible = false; this.clearGhost(); }
+    } else if (this.chosen && this.tool === 'pick') { const o = w.objects.placed.get(this.chosen); this.foot.visible = !!o; if (o) { this.foot.material = this.mats.line; this.foot.scale.set(o.def.size[0] + 0.16, 1, o.def.size[2] + 0.16); this.foot.position.set(o.pos.x, o.level * 3 + 0.02, o.pos.z); this.foot.rotation.y = o.yaw; } } else { this.foot.visible = false; if (this.tool !== 'opening' || !this.def) this.clearGhost(); }
     // walls and rooms being drawn
     this.lines.clear();
     const beam = (a: number, b: number, c: number, e: number, h: number, m: THREE.Material) => { const x = new THREE.Mesh(BOX, m); x.scale.set(Math.max(0.16, c - a + 0.16), h, Math.max(0.16, e - b + 0.16)); x.position.set(l.x + (a + c) / 2, base + h / 2, l.z + (b + e) / 2); x.renderOrder = 4; this.lines.add(x); };
@@ -226,7 +266,10 @@ export class BuildMode {
       if (this.tool === 'room') { const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), z0 = Math.min(a[1], b[1]), z1 = Math.max(a[1], b[1]); for (const q of [[x0, z0, x1, z0], [x0, z1, x1, z1], [x0, z0, x0, z1], [x1, z0, x1, z1]]) beam(q[0], q[1], q[2], q[3], 0.9, this.mats.ok); say = `${x1 - x0} × ${z1 - z0} m`; }
       else if (this.tool === 'floor') { const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]) + 1, z0 = Math.min(a[1], b[1]), z1 = Math.max(a[1], b[1]) + 1; beam(x0 + 0.08, z0 + 0.08, x1 - 0.08, z1 - 0.08, 0.03, this.mats.ok); say = `${(x1 - x0) * (z1 - z0)} tiles`; }
       else { const [p, q] = this.straight(a, b); beam(p[0], p[1], q[0], q[1], this.tool === 'erase' ? 1 : 2.8, this.tool === 'erase' ? this.mats.no : this.mats.ok); say = `${q[0] - p[0] + q[1] - p[1]} m`; }
-    } else if (['paint', 'opening', 'erase'].includes(this.tool) && (this.tool !== 'opening' || this.def)) { const q = this.wallAt(this.px, this.py); if (q) beam(q.x + (q.dir ? 0 : 0.1), q.z + (q.dir ? 0.1 : 0), q.x + (q.dir ? 0 : 0.9), q.z + (q.dir ? 0.9 : 0), 2.4, this.tool === 'erase' ? this.mats.no : this.mats.line); }
+    } else if (this.tool === 'plans' && this.plan) {
+      const f = w.floorPoint(this.px, this.py); if (f) { const t = turned(this.plan, this.planTurn), [x, z] = this.planAt(f), m = this.mats.ok; for (const q of [[x, z, x + t.w, z], [x, z + t.d, x + t.w, z + t.d], [x, z, x, z + t.d], [x + t.w, z, x + t.w, z + t.d]]) beam(q[0], q[1], q[2], q[3], 0.9, m); for (const o of t.open) beam(x + o.at[0] + (o.along === 'x' ? 0.16 : 0), z + o.at[1] + (o.along === 'x' ? 0 : 0.16), x + o.at[0] + (o.along === 'x' ? 0.84 : 0), z + o.at[1] + (o.along === 'x' ? 0 : 0.84), o.def.startsWith('w') ? 1.6 : 2.1, this.mats.line); for (const o of t.things) { const d2 = w.defs.get(o.def); if (!d2 || ['rug', 'ceiling', 'wall', 'surface'].includes(d2.place)) continue; const b = new THREE.Mesh(BOX, m); b.scale.set(d2.size[0], d2.size[1], d2.size[2]); b.position.set(l.x + x + o.x, base + d2.size[1] / 2, l.z + z + o.z); b.rotation.y = o.rot * Math.PI / 4; b.renderOrder = 4; this.lines.add(b); } say = `${this.plan.name}, ${money(this.cost(this.plan))}`; }
+    } else if (['paint', 'opening', 'erase'].includes(this.tool) && (this.tool !== 'opening' || this.def)) { const q = this.wallAt(this.px, this.py); if (q) beam(q.x + (q.dir ? 0 : 0.1), q.z + (q.dir ? 0.1 : 0), q.x + (q.dir ? 0 : 0.9), q.z + (q.dir ? 0.9 : 0), 2.4, this.tool === 'erase' ? this.mats.no : this.mats.line);
+      if (this.tool === 'opening' && this.def) { const key = this.def.id + this.swatch; if (key !== this.ghostKey) { this.clearGhost(); const g = w.objects.copy(this.def, this.swatch); if (g) { this.ghost = g; this.ghostKey = key; w.view.scene.add(g); } } if (this.ghost) { this.ghost.visible = !!q; if (q) { this.ghost.position.set(l.x + q.x + (q.dir ? 0 : 0.5), base + (this.def.mount ?? 0), l.z + q.z + (q.dir ? 0.5 : 0)); this.ghost.rotation.y = q.dir ? Math.PI / 2 : 0; } } } }
     this.note.textContent = say; this.note.style.transform = `translate(${this.px + 18}px,${this.py - 8}px)`;
   }
 }

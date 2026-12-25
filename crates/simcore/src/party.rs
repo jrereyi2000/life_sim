@@ -263,13 +263,17 @@ impl World {
                 if g.dead {
                     continue;
                 }
-                let free = g.present() && !g.asleep && !self.on_duty(q) && g.pair == 0 && g.dying == 0 && !matches!(g.mode(), Source::Player | Source::Mind) && g.queue.iter().all(|o| o.source != Source::Duty);
+                let free = g.present() && !g.asleep && !self.on_duty(q) && g.pair == 0 && g.dying == 0 && !matches!(g.mode(), Source::Player | Source::Mind) && (g.mode() != Source::Duty || g.acting() == d.k.go_home) && g.queue.iter().all(|o| o.source != Source::Duty || Some(o.act) == d.k.go_home);
                 if !free || (self.autonomy_of(q) == 0 && q != p.host) {
                     continue;
                 }
                 let there = g.lot == p.lot;
                 self.parties.get_mut(id).unwrap().sent.push(q);
                 self.pm(q).party = id;
+                if self.p(q).acting() == d.k.go_home {
+                    self.interrupt(d, q);
+                }
+                self.pm(q).queue.retain(|o| Some(o.act) != d.k.go_home);
                 if !there {
                     let _ = self.send_to(d, q, p.lot, Source::Duty);
                 } else if self.home_lot(q) != p.lot && self.home_on(p.lot).is_some() && self.p(q).guest.is_none() {
@@ -390,7 +394,8 @@ impl World {
         let t = self.tick;
         let p = self.parties.get(id).unwrap().clone();
         let all_in = p.came.len() >= p.guests.len();
-        if seated && !all_in && t < p.start + 420 {
+        let near = p.guests.iter().any(|q| !p.came.contains(q) && p.sent.contains(q) && self.p(*q).party == id);
+        if seated && !all_in && t < p.start + if near { 800 } else { 420 } {
             return;
         }
         let mut plates = self.party_food(d, p.lot);

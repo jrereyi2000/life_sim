@@ -14,7 +14,7 @@ pub const RISE_TICKS: u32 = 35;
 const ELBOW: f32 = 0.42;
 
 /// How much faster people walk in the street than indoors.
-pub const STRIDE: f32 = 1.3;
+pub const STRIDE: f32 = 1.45;
 
 /// A place to walk to.
 #[derive(Clone, Copy, Debug)]

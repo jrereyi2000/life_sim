@@ -24,6 +24,8 @@ pub struct Tally {
     pub same: BTreeMap<u32, (u32, f32, f32, u32)>,
     pub audit: BTreeMap<String, u32>,
     pub buffs: BTreeMap<String, u32>,
+    pub empty: BTreeMap<String, u32>,
+    pub dull: BTreeMap<String, u32>,
     pub doing: BTreeMap<String, u32>,
 }
 
@@ -73,6 +75,8 @@ pub fn run_days(s: &mut Sim, days: f32, t: &mut Tally, timed: bool) {
                     let m = &s.d.moods[p.mood.i()].id;
                     *t.moods.entry(m.clone()).or_default() += 1;
                     t.samples += 1;
+                    if p.needs[0] < 12.0 { *t.empty.entry(format!("{} {} {:?} h{}", p.first, p.last, p.stage, h / 4 * 4)).or_default() += 1; }
+                    if p.needs[4] < 15.0 { *t.dull.entry(format!("{} {:?}", p.first, p.stage)).or_default() += 1; }
                     for b in &p.buffs {
                         let def = &s.d.moodlets[b.def.i()];
                         if s.d.moods[def.mood.i()].feel == "bad" {
@@ -128,6 +132,8 @@ pub fn show_rest(s: &Sim, t: &Tally) {
         m.iter().take(16).map(|x| format!("{} {}", x.0, x.1)).collect::<Vec<_>>().join(", ")
     };
     println!("bad moodlets {}", top(&t.buffs));
+    println!("hungry {}", top(&t.empty));
+    println!("bored {}", top(&t.dull));
     println!("in the street {}", top(&t.doing));
     println!("teleports {} stuck {} squeezes {} failed paths {} failed actions {} of {}", c.teleports, t.stuck, c.squeezes, c.failed_paths, c.failed_actions, c.failed_actions + c.finished_actions);
     println!("deaths {:?} births {} promotions {} fired {} meals {} burnt {} accidents {} rescues {}", c.deaths, c.births, c.promotions, c.fired, c.meals, c.burnt, c.accidents, c.rescues);

@@ -110,11 +110,13 @@ impl World {
     }
     /// Pull of the best outing, for the wits. Somebody has to stay with a baby.
     pub fn outing_pull(&self, d: &Defs, pid: u32) -> f32 {
-        if self.last_minder(pid) {
+        let p = self.p(pid);
+        if self.last_minder(pid) || p.needs[1] < 24.0 || p.needs[2] < 30.0 || p.dying != 0 {
             return 0.0;
         }
+        let hungry = if p.needs[0] < 35.0 && self.home_of(pid).is_none_or(|h| h.funds < 60) { 0.1 } else { 1.0 };
         let best = self.outings(d, pid).iter().map(|x| x.1).fold(0.0, f32::max);
-        best * if weekday(self.tick) >= 5 { 0.75 } else { 0.55 }
+        best * hungry * if weekday(self.tick) >= 5 { 0.66 } else { 0.46 }
     }
     /// Alone at home with a baby?
     pub fn last_minder(&self, pid: u32) -> bool {

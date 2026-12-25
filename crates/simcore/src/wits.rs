@@ -286,6 +286,15 @@ impl World {
                 return 0.0;
             }
             x *= self.party_boost(d, p.party, it.activity);
+            if self.party_at(p.lot).is_some_and(|q| q.id == p.party) {
+                // Not now, there are people here.
+                x *= match d.activities[it.activity.i()].id.as_str() {
+                    "sleep" | "nap" => if p.needs[1] < 10.0 { 1.0 } else { 0.03 },
+                    "wash" | "groom" | "homework" | "study" | "read" | "computer" | "code" | "write" | "admin" | "idle_think" | "exercise" => 0.2,
+                    "clean" => 0.4,
+                    _ => 1.0,
+                };
+            }
         }
         if Some(act) == d.k.go_home {
             // Stay a while, then feel like leaving.

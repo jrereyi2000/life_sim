@@ -22,7 +22,12 @@ def hairs(name, *ms, slot='hair', weights=None, lods=(.5, .16)):
             c += len(m.V); out.append(t)
         return np.concatenate(out)
     V.cards = lod_; y = V.V[:, 1]; low = ss(1.615, 1.47, y); ww = np.zeros((len(y), NJ)); ww[:, IX['Head']] = 1 - low; ww[:, IX['neck_01']] = low * (1 - low) * .8; ww[:, IX['spine_03']] = 1 - ww.sum(1); D.add(name, slot, V, lods=lods, weights=ww if weights is None else weights(V))
-def ST(*a, segs=8, **k): m = strands(*a, segs=segs, **k); m.per = segs * 2; m.cols = 2; return m
+SHORT = [False]
+def ST(*a, segs=8, **k):
+    if SHORT[0]: k.setdefault('normal_mix', .93)
+    m = strands(*a, segs=segs, **k);
+    if SHORT[0]: m.set(tip=.6)
+    m.per = segs * 2; m.cols = 2; return m
 V3_ = lambda *a: np.array(a, float)
 def part(px=.018, front=1.0, down=1.0, back=.35):
     """combed from a parting at x = px: along the head to the side, then straight down, slightly back"""
@@ -57,7 +62,7 @@ def hairline_roots(n, front=True):
 flowing('bob', .150, curl=1.3, fringe=False); flowing('long', .330, n=190, w=.034, wave=.006, wf=1.3, segs=9, px=.0); flowing('waves', .260, n=180, w=.036, wave=.012, wf=2.2, lift=.014, segs=11, px=.024)
 def short(name, dirf, length, n, w=.011, lift=.010, segs=4, seed=1, jit=.13, hug=0., extra=None, capg=0., **k):
     if not on('hair_' + name): return
-    r = roots(n, seed=seed); lay = [cap(.004, capg)]; lay.append(ST(r, flow(dirf, length, .2, lift, bodycol=False, jitter=jit, hug=hug), w, segs=segs, seed=seed + 1, **k)); hl = hairline_roots(70, False); lay.append(ST(hl, flow(dirf, lambda P: (length(P) if callable(length) else np.full(len(P), length)) * .7, .2, .005, bodycol=False, jitter=jit, hug=hug), w * .7, segs=segs, seed=seed + 2)); lay += extra() if extra else []; hairs('hair_' + name, *lay)
+    SHORT[0] = name != 'pixie'; r = roots(n, seed=seed); lay = [cap(.004, capg)]; lay.append(ST(r, flow(dirf, length, .2, lift, bodycol=False, jitter=jit, hug=hug), w, segs=segs, seed=seed + 1, **k)); hl = hairline_roots(70, False); lay.append(ST(hl, flow(dirf, lambda P: (length(P) if callable(length) else np.full(len(P), length)) * .7, .2, .005, bodycol=False, jitter=jit, hug=hug), w * .7, segs=segs, seed=seed + 2)); lay += extra() if extra else []; hairs('hair_' + name, *lay); SHORT[0] = False
 def crop_dir(p, r, u): f = ss(1.74, 1.79, p[:, 1]); return np.stack([p[:, 0] * 2.5 * (1 - f) + .25 * f, -.9 * (1 - f) + .15 * f, np.where(r[:, 2] > -.02, .55, -.3) * f - .55 * (1 - f)], 1)
 short('crop', crop_dir, lambda P: np.interp(P[:, 1], [1.66, 1.74, 1.80], [.016, .024, .036]), 460, lift=lambda P: np.interp(P[:, 1], [1.66, 1.75, 1.80], [.003, .005, .008]), hug=.35)
 short('buzz', crop_dir, .008, 260, w=.008, lift=.0015, segs=2)
