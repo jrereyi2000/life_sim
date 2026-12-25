@@ -239,6 +239,13 @@ impl World {
             gates: f.gates.clone(),
             water: f.water.clone(),
         });
+        self.build_plan(d, id, f)?;
+        Ok(id)
+    }
+
+    /// Floors, walls, openings, paint and things of a plan on an empty lot.
+    pub fn build_plan(&mut self, d: &Defs, id: u32, f: &LotFile) -> Result<(), String> {
+        let org = self.lot(id).ok_or("There is no such lot")?.origin();
         self.rebuild_lot(d, id);
         for x in &f.floors {
             self.lay_floor(d, id, x.level, x.rect, x.mat).map_err(|e| format!("floor {:?}: {e}", x.rect))?;
@@ -259,7 +266,7 @@ impl World {
         let mut bad = vec![];
         for small in [false, true] {
             for x in f.objects.iter().filter(|x| (d.obj(x.def).place == Place::Surface) == small) {
-                let at = [x.at[0] + f.origin[0], x.at[1] + f.origin[1]];
+                let at = [x.at[0] + org.x, x.at[1] + org.z];
                 let ids = match self.place(d, id, x.def, x.level, at[0], at[1], x.rot, &x.swatch) {
                     Ok(r) => r.1,
                     Err(e) => {
@@ -277,7 +284,7 @@ impl World {
         if !bad.is_empty() {
             return Err(bad.join("\n  "));
         }
-        Ok(id)
+        Ok(())
     }
 
     /// A tie between people of different homes.
@@ -325,25 +332,7 @@ impl World {
         for x in &h.people {
             ids.push(self.add_from_file(d, x, id)?);
         }
-        for t in &h.ties {
-            let (Some(a), Some(b)) = (ids.get(t.between[0]).copied(), ids.get(t.between[1]).copied()) else {
-                return Err(format!("household \"{}\": a tie names a person who is not there", h.name));
-            };
-            if (t.romance > 0.0 || t.bond != Bond::None) && !self.both_grown(a, b) {
-                return Err(format!("household \"{}\": love is for grown-ups", h.name));
-            }
-            let r = self.rel_mut(a, b);
-            (r.friend, r.romance, r.bond) = (t.friend, t.romance, t.bond);
-            r.kissed = matches!(t.bond, Bond::Dating | Bond::Engaged | Bond::Married);
-            if r.kissed {
-                self.pm(a).partner = b;
-                self.pm(b).partner = a;
-            }
-            if t.parent {
-                self.pm(b).parents.push(a);
-                self.pm(a).children.push(b);
-            }
-        }
+        self.add_ties(&h.name, &ids, &h.ties)?;
         Ok(id)
     }
 
@@ -403,7 +392,7 @@ impl World {
 
 impl LotFile {
     /// Turn the whole plan a quarter counter-clockwise: (x, z) becomes (z, w - x).
-    fn quarter(&mut self) {
+    pub fn quarter(&mut self) {
         let w = self.size[0] as i32;
         let wf = w as f32;
         self.size = [self.size[1], self.size[0]];
@@ -444,6 +433,29 @@ impl LotFile {
         for x in &mut self.objects {
             x.at = [x.at[1], wf - x.at[0]];
             x.rot = (x.rot + 2) % 8;
+        }
+    }
+}
+
+impl LotFile {
+    /// Move everything by whole metres.
+    pub fn shift(&mut self, dx: i32, dz: i32) {
+        for x in &mut self.walls {
+            for p in [&mut x.from, &mut x.to] {
+                *p = [p[0] + dx, p[1] + dz];
+            }
+        }
+        for x in &mut self.openings {
+            x.at = [x.at[0] + dx, x.at[1] + dz];
+        }
+        for x in &mut self.floors {
+            x.rect = [x.rect[0] + dx, x.rect[1] + dz, x.rect[2], x.rect[3]];
+        }
+        for x in &mut self.paint {
+            x.room = [x.room[0] + dx, x.room[1] + dz];
+        }
+        for x in &mut self.objects {
+            x.at = [x.at[0] + dx as f32, x.at[1] + dz as f32];
         }
     }
 }

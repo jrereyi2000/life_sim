@@ -3,7 +3,7 @@ use crate::defs::*;
 use crate::keys::*;
 use crate::person::*;
 use crate::state::*;
-use crate::worldfile::PersonFile;
+use crate::worldfile::{PersonFile, TieFile};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -64,7 +64,10 @@ pub enum Command {
     Settings { #[serde(default)] autonomy: Option<u8>, #[serde(default)] lifespan: Option<String>, #[serde(default)] death: Option<bool>, #[serde(default)] neighbours: Option<bool>, #[serde(default)] active: Option<u32>, #[serde(default)] ageing: Option<f32>, #[serde(default)] fires: Option<bool> },
     // Households
     CreatePerson { #[serde(default)] home: u32, person: Box<PersonIn> },
-    CreateHousehold { name: String, #[serde(default)] lot: u32, #[serde(default)] funds: Option<i32>, #[serde(default)] people: Vec<PersonIn> },
+    CreateHousehold { name: String, #[serde(default)] lot: u32, #[serde(default)] funds: Option<i32>, #[serde(default)] people: Vec<PersonIn>, #[serde(default)] ties: Vec<TieIn> },
+    ImportCast { #[serde(default)] cast: String, #[serde(default)] file: Option<Value>, #[serde(default)] homes: std::collections::BTreeMap<String, u32> },
+    ImportHousehold { file: Value, #[serde(default)] lot: u32 },
+    ImportLot { file: Value, lot: u32 },
     RandomPerson { stage: Stage },
     MoveIn { home: u32, lot: u32 },
     MoveOut { home: u32 },
@@ -109,6 +112,17 @@ pub struct IntentionIn {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct PersonIn(pub Value);
+
+/// A tie inside the household being made, by number in `people`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TieIn {
+    pub between: [usize; 2],
+    pub friend: f32,
+    pub romance: f32,
+    pub bond: Bond,
+    pub parent: bool,
+}
 
 impl PersonIn {
     fn read(&self) -> Result<PersonFile, String> {
@@ -442,7 +456,7 @@ impl World {
                 }
                 Ok(json!({"person": self.add_from_file(d, &f, home)?}))
             }
-            Command::CreateHousehold { name, lot, funds, people } => {
+            Command::CreateHousehold { name, lot, funds, people, ties } => {
                 if people.len() > 8 {
                     return Err("Eight people at most".into());
                 }
@@ -452,6 +466,7 @@ impl World {
                 }
                 let id = self.new_id();
                 let start = 20_000 + 2_000 * (files.len() as i32 - 1).max(0);
+                let f_name = name.clone();
                 self.homes.insert(Household {
                     id,
                     name,
@@ -466,7 +481,25 @@ impl World {
                 for f in &files {
                     ids.push(self.add_from_file(d, f, id)?);
                 }
+                let ties: Vec<TieFile> = ties.into_iter().map(|t| TieFile { between: t.between, friend: t.friend, romance: t.romance, bond: t.bond, parent: t.parent }).collect();
+                if let Err(e) = self.add_ties(&f_name, &ids, &ties) {
+                    // Nothing half done: they never were here.
+                    for x in &ids {
+                        self.people.remove(*x);
+                        self.rels.retain(|r| r.a != *x && r.b != *x);
+                    }
+                    self.homes.remove(id);
+                    self.rebuild(d);
+                    return Err(e);
+                }
+                self.rev += 1;
                 Ok(json!({"home": id, "people": ids}))
+            }
+            Command::ImportCast { cast, file, homes } => self.import_cast(d, &cast, file, &homes),
+            Command::ImportHousehold { file, lot } => self.import_household(d, &file, lot),
+            Command::ImportLot { file, lot } => {
+                self.import_lot(d, &file, lot)?;
+                ok
             }
             Command::RandomPerson { stage } => {
                 // Only a suggestion for the creator: nothing is placed.

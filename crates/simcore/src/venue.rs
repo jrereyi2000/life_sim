@@ -111,6 +111,10 @@ impl World {
     /// Pull of the best outing, for the wits. Somebody has to stay with a baby.
     pub fn outing_pull(&self, d: &Defs, pid: u32) -> f32 {
         let p = self.p(pid);
+        // Company is coming.
+        if self.party_at(self.home_lot(pid)).is_some_and(|q| self.home_lot(q.host) == q.lot) {
+            return 0.0;
+        }
         if self.last_minder(pid) || p.needs[1] < 24.0 || p.needs[2] < 30.0 || p.dying != 0 {
             return 0.0;
         }

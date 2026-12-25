@@ -44,6 +44,10 @@ fn until(s: &mut Sim, minutes: u32, f: impl Fn(&Value) -> bool) -> Option<(u32, 
     }
     None
 }
+/// Nobody plans anything on their own in this household: it is the player's.
+fn play(s: &mut Sim, pid: u32) {
+    s.w.settings.active = s.w.p(pid).home;
+}
 fn to_hour(s: &mut Sim, h: f32) {
     let now = s.w.hour();
     let gap = if h > now { h - now } else { h + 24.0 - now };
@@ -104,6 +108,8 @@ fn a_dinner_party_eats_together() {
     let mut good = 0;
     for seed in 1..=4 {
         let mut s = town(seed);
+        let host = who(&s, "Emil");
+        play(&mut s, host);
         to_hour(&mut s, 15.0);
         let (host, g1, g2) = (who(&s, "Emil"), who(&s, "Percival"), who(&s, "Odile"));
         for g in [g1, g2] {
@@ -130,8 +136,9 @@ fn a_dinner_party_eats_together() {
 #[test]
 fn a_wedding_ends_married() {
     let mut s = town(2);
-    to_hour(&mut s, 9.0);
     let (a, b) = (who(&s, "Jonah"), who(&s, "Ines"));
+    play(&mut s, a);
+    to_hour(&mut s, 9.0);
     for p in [a, b] {
         s.w.pm(p).job = None;
         s.w.pm(p).likes = vec!["she".into(), "he".into(), "they".into()];

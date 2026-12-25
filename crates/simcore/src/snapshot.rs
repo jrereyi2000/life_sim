@@ -99,7 +99,16 @@ impl World {
                 first = false;
             }
         }
-        let _ = write!(s, "],\"rev\":{}}}", self.rev);
+        s.push(']');
+        let mut first = true;
+        for p in self.parties.iter().filter(|p| p.state < 2) {
+            let _ = write!(s, "{}{{\"id\":{},\"kind\":\"{}\",\"lot\":{},\"on\":{}}}", if first { ",\"parties\":[" } else { "," }, p.id, p.kind, p.lot, p.state == 1);
+            first = false;
+        }
+        if !first {
+            s.push(']');
+        }
+        let _ = write!(s, ",\"rev\":{}}}", self.rev);
         s
     }
 
@@ -183,6 +192,9 @@ impl World {
         }
         if p.dying != 0 {
             s.push_str(",\"dying\":true");
+        }
+        if p.action.as_ref().is_some_and(|a| d.act(a.order.act).id == "panic") {
+            s.push_str(",\"panic\":true");
         }
         let _ = write!(s, ",\"mood\":\"{}\",\"ms\":{},\"outfit\":{}}}", d.moods[p.mood.i()].id, p.ms, quoted(&p.outfit));
     }

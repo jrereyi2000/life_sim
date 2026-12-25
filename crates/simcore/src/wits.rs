@@ -286,6 +286,10 @@ impl World {
                 return 0.0;
             }
             x *= self.party_boost(d, p.party, it.activity);
+            if p.needs[0] > 18.0 && (it.group == "cook" || matches!(d.activities[it.activity.i()].id.as_str(), "eat" | "cook") || matches!(target, Target::Item(i) if self.items.get(i).is_some_and(|i| d.item(i.def).tags.contains(&d.k.tag_food)))) && self.dinner_waits(d, p.party) {
+                // Nobody spoils a dinner that is about to happen.
+                return 0.0;
+            }
             if self.party_at(p.lot).is_some_and(|q| q.id == p.party) {
                 // Not now, there are people here.
                 x *= match d.activities[it.activity.i()].id.as_str() {
@@ -512,7 +516,7 @@ impl World {
         let mut l: Vec<Offer> = vec![];
         let gain = |a: ActKey| {
             let it = d.act(a);
-            if it.hidden || !it.ages.contains(&p.stage) {
+            if it.hidden || !it.ages.contains(&p.stage) || self.manners(d, p, it) <= 0.0 {
                 return 0.0;
             }
             it.auto.as_ref().and_then(|x| x.offers.get(&need)).copied().unwrap_or(0.0)

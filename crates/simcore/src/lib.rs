@@ -1,4 +1,6 @@
 //! Alderwick's rules: a deterministic life simulation. See docs/ARCHITECTURE.md and docs/API.md.
+#![recursion_limit = "256"]
+
 pub mod audit;
 pub mod body;
 pub mod bond;
@@ -31,6 +33,7 @@ pub mod place;
 pub mod query;
 pub mod rng;
 pub mod roles;
+pub mod share;
 pub mod sim;
 pub mod snapshot;
 pub mod state;

@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// Ordered by other people or by the clock; tested elsewhere.
-const NOT_ALONE: [&str; 5] = ["listen", "join_chess", "go_here", "go_to_work", "go_to_school"];
+const NOT_ALONE: [&str; 9] = ["listen", "join_chess", "go_here", "go_to_work", "go_to_school", "go_out", "order", "see_medic", "plead"];
 
 pub struct Room {
     pub s: Sim,
@@ -114,6 +114,12 @@ fn arrange(r: &mut Room, d: &Defs, conds: &[Cond], obj: u32, item: u32) {
             CondKind::ItemAge { min, .. } => {
                 let t = w.tick;
                 w.items.get_mut(item).unwrap().made = t.saturating_sub((min.max(0.0) * 10.0) as u32 + 10);
+            }
+            CondKind::Birthday { is: true } => w.pm(me).cake = true,
+            CondKind::Family { is: true } => w.pm(other).parents.push(me),
+            CondKind::SomebodyIn { .. } => {
+                let nell = w.people.iter().find(|p| p.first == "Nell").unwrap().id;
+                w.pm(nell).autonomy = 2;
             }
             CondKind::Job { has: false } => w.pm(me).job = None,
             CondKind::AtHome { is: false } => {

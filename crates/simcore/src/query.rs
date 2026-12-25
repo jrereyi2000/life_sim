@@ -17,7 +17,7 @@ impl World {
         let flt = |k: &str| q.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
         let txt = |k: &str| q.get(k).and_then(|v| v.as_str()).unwrap_or("");
         match txt("q") {
-            "static" => Ok(self.q_static(num("lot"))),
+            "static" => Ok(self.q_static(d, num("lot"))),
             "world" => Ok(self.q_world()),
             "home" => self.q_home(d, num("id")),
             "person" => self.q_person(d, num("id")),
@@ -65,6 +65,10 @@ impl World {
                 }
                 Ok(self.q_venue(d, num("lot"), true))
             }
+            "casts" => Ok(self.q_casts(d)),
+            "blueprints" => Ok(self.q_blueprints(d)),
+            "export_household" => self.export_household(d, num("home")),
+            "export_lot" => self.export_lot(d, num("lot")),
             "undo" => Ok(json!({"undo": self.undo.len(), "redo": self.redo.len()})),
             "counters" => Ok(json!(self.count)),
             other => Err(format!(
@@ -74,8 +78,17 @@ impl World {
     }
 
     /// Walls, floors and placements; `lot` 0 = all of them.
-    fn q_static(&self, lot: u32) -> Value {
-        let lots: Vec<Value> = self.lots.iter().filter(|l| lot == 0 || l.id == lot).map(|l| json!(l)).collect();
+    fn q_static(&self, d: &Defs, lot: u32) -> Value {
+        let lots: Vec<Value> = self.lots.iter().filter(|l| lot == 0 || l.id == lot).map(|l| {
+            let mut v = json!(l);
+            if let Some(x) = self.venue_of(d, l.id) {
+                v["open"] = json!(self.is_open(d, l.id));
+                v["hours"] = json!(x.hours);
+            } else {
+                v["for_rent"] = json!(self.home_on(l.id).is_none());
+            }
+            v
+        }).collect();
         let objects: Vec<Value> = self
             .objects
             .iter()
@@ -110,7 +123,8 @@ impl World {
     fn q_home(&self, d: &Defs, id: u32) -> Result<Value, String> {
         let h = self.homes.get(id).ok_or("There is no such household")?;
         Ok(json!({"id": h.id, "name": h.name, "lot": h.lot, "members": h.members, "funds": h.funds, "bills": h.bills, "debt": h.debt,
-            "power": h.power, "water": h.water, "autonomy": h.autonomy, "value": self.property_value(d, h.lot),
+            "power": h.power, "water": h.water, "autonomy": h.autonomy, "pantry": h.pantry,
+            "guests": self.people.iter().filter(|p| h.lot != 0 && p.home != h.id && p.guest.as_ref().is_some_and(|g| g.lot == h.lot && g.state >= 1)).map(|p| p.id).collect::<Vec<_>>(), "value": self.property_value(d, h.lot),
             "ledger": h.ledger.iter().rev().map(|l| json!({"t": l.0, "amount": l.1, "why": l.2})).collect::<Vec<_>>()}))
     }
 
@@ -221,6 +235,10 @@ impl World {
             "now": p.action.as_ref().map(|a| self.order_json(d, &a.order)),
             "queue": p.queue.iter().map(|o| self.order_json(d, o)).collect::<Vec<_>>(),
             "conversation": conv, "autonomy": self.autonomy_of(pid), "minded": p.minded,
+            "guest": p.guest.as_ref().map(|g| json!({"lot": g.lot, "host": g.host, "until": g.until, "stay": g.night})),
+            "party": p.party, "birthday": p.cake, "dying": if p.dying != 0 { json!(p.dying) } else { Value::Null },
+            "retired": p.pension > 0, "pension": p.pension, "adopting": p.adopting, "gone": p.gone,
+            "exes": self.rels.iter().filter(|r| r.bond == crate::state::Bond::Ex && (r.a == pid || r.b == pid)).map(|r| if r.a == pid { r.b } else { r.a }).collect::<Vec<_>>(),
             "pieces": p.pieces.iter().map(|x| json!({"kind": x.kind, "progress": (x.progress * 100.0).round() / 100.0})).collect::<Vec<_>>(),
         }))
     }

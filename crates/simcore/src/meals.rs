@@ -94,9 +94,9 @@ impl World {
         let mood = d.moods[p.mood.i()].id.as_str();
         let recipe = p.action.as_ref().unwrap().recipe;
         let hard = d.recipes.get(recipe.i()).map(|r| r.level as f32).unwrap_or(0.0);
-        let mut burn = 0.15 - 0.018 * lv - 0.008 * stat;
+        let mut burn = 0.105 - 0.013 * lv - 0.006 * stat;
         if p.conv != 0 {
-            burn += 0.05;
+            burn += 0.02;
         }
         if p.has(d.trait_("clumsy")) {
             burn += 0.07;
@@ -327,7 +327,9 @@ impl World {
     pub fn eat_minute(&mut self, d: &Defs, pid: u32, item: u32) -> bool {
         let Some(i) = self.items.get(item) else { return true };
         let def = d.item(i.def);
-        let pace = 1.0 / d.tune("eat_minutes", 14.0);
+        // Company makes a dinner twice as long.
+        let feast = self.parties.get(self.p(pid).party).is_some_and(|p| p.state == 1 && self.party_kind(d, p).cook);
+        let pace = 1.0 / d.tune("eat_minutes", 14.0) * if feast { 0.5 } else { 1.0 };
         let bite = pace.min(i.left);
         let filling = d.recipes.get(i.recipe.i()).map(|r| r.filling).unwrap_or(0.0);
         let (quality, recipe) = (i.quality, i.recipe);

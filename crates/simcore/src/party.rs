@@ -227,6 +227,11 @@ impl World {
         }
     }
 
+    /// A dinner is planned or on, and nobody has sat down yet.
+    pub fn dinner_waits(&self, d: &Defs, party: u32) -> bool {
+        self.parties.get(party).is_some_and(|p| p.state < 2 && p.ate.is_empty() && self.tick < p.start + 1_100 && self.party_kind(d, p).cook)
+    }
+
     /// Multiplier on an activity, and on a tone, for people at a party.
     pub fn party_boost(&self, d: &Defs, party: u32, act: ActivityKey) -> f32 {
         self.parties.get(party).filter(|p| p.state == 1).and_then(|p| self.party_kind(d, p).boost.get(&act)).copied().unwrap_or(1.0)
@@ -287,6 +292,9 @@ impl World {
             self.party_cook(d, id);
         }
         if p.state == 0 {
+            if t + 600 > p.start && kitchen {
+                self.join_in(id);
+            }
             if t >= p.start {
                 self.party_begin(d, id);
             }
@@ -332,18 +340,27 @@ impl World {
     fn party_begin(&mut self, d: &Defs, id: u32) {
         let p = self.parties.get_mut(id).unwrap();
         p.state = 1;
-        let (kind, lot, home) = (p.kind.clone(), p.lot, p.home);
+        let (kind, lot) = (p.kind.clone(), p.lot);
         self.event(json!({"t": self.tick, "k": "party", "id": id, "kind": kind, "state": "begins", "lot": lot}));
         self.count.add(&format!("party_{kind}"));
-        // The whole house takes part.
-        if self.home_lot(self.parties.get(id).unwrap().host) == lot && kind != "date" {
-            for m in self.homes.get(home).map(|h| h.members.clone()).unwrap_or_default() {
-                if self.p(m).party == 0 && self.p(m).stage > Stage::Toddler {
-                    self.pm(m).party = id;
-                }
-            }
+        if kind != "date" {
+            self.join_in(id);
         }
         let _ = d;
+    }
+
+    /// The whole house takes part.
+    fn join_in(&mut self, id: u32) {
+        let p = self.parties.get(id).unwrap();
+        let (lot, home) = (p.lot, p.home);
+        if self.homes.get(home).is_none_or(|h| h.lot != lot) {
+            return;
+        }
+        for m in self.homes.get(home).map(|h| h.members.clone()).unwrap_or_default() {
+            if self.p(m).party == 0 && self.p(m).stage > Stage::Toddler && !self.p(m).dead {
+                self.pm(m).party = id;
+            }
+        }
     }
 
     /// Good unclaimed food standing about on a lot.
@@ -406,6 +423,7 @@ impl World {
             .filter(|q| q.party == id && q.present() && q.lot == p.lot && !p.ate.contains(&q.id) && q.stage > Stage::Toddler && q.guest.as_ref().is_none_or(|g| g.state == 2))
             .filter(|q| q.pair == 0 && q.walk.is_none() && !q.asleep && !matches!(q.mode(), Source::Player | Source::Mind) && !q.action.as_ref().is_some_and(|a| d.act(a.order.act).private || d.act(a.order.act).group == "cook"))
             .filter(|q| seated || q.needs[0] < 85.0)
+            .filter(|q| !seated || q.home == p.home || p.guests.contains(&q.id))
             .map(|q| q.id)
             .collect();
         for q in who {
@@ -414,6 +432,11 @@ impl World {
             }
             let plate = plates.remove(0);
             self.items.get_mut(plate).unwrap().claim = q;
+            if seated {
+                // They saved their appetite.
+                let x = &mut self.pm(q).needs[0];
+                *x = x.min(80.0);
+            }
             let oid = self.new_id();
             self.pm(q).queue.insert(0, Order { id: oid, act: eat, target: Target::Item(plate), source: Source::Duty, expires: t + 900, ..Default::default() });
             if self.p(q).conv != 0 {
