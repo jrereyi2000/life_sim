@@ -275,6 +275,10 @@ impl World {
                 }
             }
         }
+        if self.p(pid).party != 0 && minutes > 2.0 {
+            let id = format!("act:{}", d.activities[it.activity.i()].id);
+            self.party_hit(d, pid, &id, 1.0);
+        }
         self.job_task(d, pid, act, it.activity, minutes);
         self.want_done(d, pid, act, it.activity);
     }

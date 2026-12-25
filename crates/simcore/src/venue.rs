@@ -432,6 +432,13 @@ impl World {
         let c = &d.careers[j.career.i()];
         let pupil = c.kind == "school";
         let (lot, h) = (p.lot, self.hour());
+        if p.needs[2] < 34.0 {
+            if let Some(o) = self.best_for(d, pid, Need::Bathroom) {
+                return Some(Order { source: Source::Duty, ..o });
+            }
+        }
+        let p = self.p(pid);
+        p.job.as_ref()?;
         if p.needs[0] < 58.0 && (11.7..13.6).contains(&h) || p.needs[0] < 38.0 {
             if let Some(act) = d.act_named("lunch_break") {
                 let id = self.new_id();

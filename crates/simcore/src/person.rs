@@ -213,6 +213,24 @@ pub struct Recent {
     pub t: u32,
 }
 
+/// Being in somebody else's home.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct Guest {
+    pub lot: u32,
+    /// The household visited, and the person they came for (0 = whoever opens).
+    pub home: u32,
+    pub host: u32,
+    /// 0 on the way, 1 at the door, 2 let in, 3 turned away
+    pub state: u8,
+    /// When they rang, or came in.
+    pub since: u32,
+    /// Time to think of leaving, once in.
+    pub until: u32,
+    /// Staying the night.
+    #[serde(default)]
+    pub night: bool,
+}
+
 /// A leaning an outside mind left behind.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Intention {
@@ -335,6 +353,29 @@ pub struct Person {
     /// The party they are invited to and attending, 0 = none.
     #[serde(default)]
     pub party: u32,
+    #[serde(default)]
+    pub guest: Option<Guest>,
+    /// Walking with others: nobody faster than this (0 = own pace). Ends on arrival.
+    #[serde(default)]
+    pub pace: f32,
+    /// Grown a stage older today: candles are due.
+    #[serde(default)]
+    pub cake: bool,
+    /// Tick at which they die unless somebody pleads for them, 0 = not dying.
+    #[serde(default)]
+    pub dying: u32,
+    /// The one plea has been used.
+    #[serde(default)]
+    pub pled: bool,
+    /// Left town for good (`dead` is set too, so nothing looks for them).
+    #[serde(default)]
+    pub gone: bool,
+    /// Daily pension after retiring, 0 = not retired.
+    #[serde(default)]
+    pub pension: i32,
+    /// Life stage of the child being adopted, when `due` is an adoption.
+    #[serde(default)]
+    pub adopting: Option<Stage>,
     /// Lots visited lately, for variety: lot, tick.
     #[serde(default)]
     pub trips: Vec<(u32, u32)>,

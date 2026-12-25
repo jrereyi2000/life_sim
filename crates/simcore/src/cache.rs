@@ -28,6 +28,8 @@ pub struct LotCache {
     pub offers: Vec<(ActKey, u32)>,
     /// Surface points taken by small objects: parent, surface, point.
     pub perched: Vec<(u32, u8, u8)>,
+    /// The front door: a point outside it and one inside, in lot metres.
+    pub door: Option<(V2, V2)>,
 }
 
 impl LotCache {
@@ -35,6 +37,7 @@ impl LotCache {
         let mut c = LotCache { lot: lot.id, nav: Nav::build(d, lot, objects), ..Default::default() };
         c.main = c.nav.snap(0, v2(lot.gate[0], lot.gate[1]), 1.5).map(|i| c.nav.area[i]).unwrap_or(0);
         c.find_rooms(lot);
+        c.door = c.front_door(d, lot);
         for o in objects {
             let room = c.room_at(o.level, o.pos() - lot.origin());
             c.objects.push((o.id, room));
@@ -54,6 +57,31 @@ impl LotCache {
             }
         }
         c
+    }
+
+    /// The door between outside and a room that is nearest to the gate.
+    fn front_door(&self, d: &Defs, lot: &Lot) -> Option<(V2, V2)> {
+        let gate = v2(lot.gate[0], lot.gate[1]);
+        let mut best: Option<(f32, V2, V2)> = None;
+        for w in lot.walls.iter().filter(|w| w.l == 0) {
+            let Some(o) = &w.open else { continue };
+            if !d.obj(o.def).has(d.tag("door")) {
+                continue;
+            }
+            let side = if w.dir == 0 { v2(0.0, 1.0) } else { v2(1.0, 0.0) };
+            let (a, b) = (w.mid() - side, w.mid() + side);
+            let out = |p: V2| self.rooms.get(self.room_at(0, p) as usize).is_none_or(|r| r.outside);
+            let (o, i) = match (out(a), out(b)) {
+                (true, false) => (a, b),
+                (false, true) => (b, a),
+                _ => continue,
+            };
+            let far = o.dist2(gate);
+            if self.nav.snap(0, o, 0.8).is_some_and(|c| self.nav.area[c] == self.main) && best.is_none_or(|x| far < x.0) {
+                best = Some((far, o, i));
+            }
+        }
+        best.map(|x| (x.1, x.2))
     }
 
     pub fn tagged(&self, t: Tag) -> &[u32] {

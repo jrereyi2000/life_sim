@@ -24,7 +24,7 @@ impl World {
         self.people
             .iter()
             .filter(|q| q.present() && q.lot == p.lot && q.stage > Stage::Toddler)
-            .filter(|q| (q.home == p.home || q.conv != 0) && q.needs[0] < below)
+            .filter(|q| (q.home == p.home || q.conv != 0 || (p.party != 0 && q.party == p.party)) && q.needs[0] < below)
             .map(|q| q.id)
             .collect()
     }
@@ -43,6 +43,9 @@ impl World {
         } else {
             (self.hungry_here(pid, 85.0).iter().filter(|q| !self.p(**q).asleep || **q == pid).count() + 1).clamp(2, 7) as i32
         };
+        // Company is coming: count the guests.
+        let party = self.party_at(self.p(pid).lot).map(|p| (p.guests.len() + self.homes.get(p.home).map(|h| h.members.len()).unwrap_or(1)) as i32);
+        let serves = if kind == "meal" { serves.max(party.unwrap_or(0).min(10)) } else { serves };
         let funds = self.home_of(pid).map(|h| h.funds + h.pantry).unwrap_or(0);
         let hour = meal_name(self.hour());
         let lv = self.p(pid).skill(d.skill("cooking"));
@@ -118,6 +121,8 @@ impl World {
             self.buff(d, pid, d.buff("burnt_dinner"), 0, &name);
             self.write_diary(pid, 2, format!("I burnt the {name}. We are calling it smoked."));
             self.emote(d, pid, "facepalm");
+            let stove = self.p(pid).slot.map(|s| s.0).unwrap_or(0);
+            self.maybe_fire(d, pid, stove);
         }
         let a = self.pm(pid).action.as_mut().unwrap();
         a.n = if burnt { 2.0 } else { 1.0 };
@@ -210,6 +215,10 @@ impl World {
     pub fn call_table(&mut self, d: &Defs, pid: u32) -> Flow {
         let t = self.tick;
         let lot = self.p(pid).lot;
+        if self.party_at(lot).is_some_and(|p| self.party_kind(d, p).cook) {
+            // A dinner party sits down together, when everybody is there.
+            return Flow::Next;
+        }
         let Some(eat) = d.act_named("eat_food") else { return Flow::Next };
         let mut plates: Vec<u32> = self
             .items
@@ -348,6 +357,9 @@ impl World {
                 _ => "ate_masterpiece",
             };
             self.buff(d, pid, d.buff(b), 0, &name);
+        }
+        if filling > 0.0 {
+            self.party_hit(d, pid, "eat", 1.0);
         }
         // Eating with others is more than eating.
         let room = self.person_room(pid);

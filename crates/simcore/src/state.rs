@@ -25,12 +25,15 @@ pub struct Settings {
     pub death: bool,
     /// Neighbours' lives move on by themselves (babies, moves).
     pub neighbours: bool,
+    /// How fast people age, on top of `lifespan`: 1 = normal, 0 = not at all.
+    pub ageing: f32,
+    pub fires: bool,
     /// The household the player looks after.
     pub active: u32,
 }
 impl Default for Settings {
     fn default() -> Self {
-        Settings { autonomy: 2, lifespan: "normal".into(), death: true, neighbours: true, active: 0 }
+        Settings { autonomy: 2, lifespan: "normal".into(), death: true, neighbours: true, ageing: 1.0, fires: true, active: 0 }
     }
 }
 
@@ -250,6 +253,14 @@ pub struct World {
     pub pairs: Table<Pair>,
     pub rels: Vec<Rel>,
     pub notices: Vec<Notice>,
+    #[serde(default)]
+    pub parties: Table<crate::party::Party>,
+    /// The town paper, last 200 lines.
+    #[serde(default)]
+    pub paper: Vec<Notice>,
+    /// Funerals to come: tick, grave, who.
+    #[serde(default)]
+    pub rites: Vec<(u32, u32, u32)>,
     pub count: Counters,
 
     #[serde(skip)]
@@ -391,6 +402,9 @@ impl World {
     }
     pub fn notice_home(&mut self, kind: &str, who: u32, home: u32, text: String) {
         self.event(json!({"t": self.tick, "k": "notice", "kind": kind, "who": who, "home": home, "text": text}));
+        if matches!(kind, "love" | "baby" | "birthday" | "death" | "family") {
+            self.news(kind, who, home, text.clone());
+        }
         self.notices.push(Notice { t: self.tick, kind: kind.into(), text, who, home });
         if self.notices.len() > 60 {
             self.notices.remove(0);

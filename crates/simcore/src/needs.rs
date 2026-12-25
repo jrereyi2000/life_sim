@@ -64,6 +64,10 @@ impl World {
             let k = if n == Need::Rest.i() || n == Need::Clean.i() { effort } else { 1.0 };
             p.needs[n] = (p.needs[n] - r[n] * k).max(0.0);
         }
+        if p.lot == 0 && !p.out {
+            // Out in the street one simply has to hold it.
+            p.needs[2] = p.needs[2].max(5.0);
+        }
         if p.out {
             self.out_minute(d, pid);
         } else if p.action.as_ref().is_some_and(|a| a.looping) {
@@ -413,7 +417,7 @@ impl World {
         }
         if now >= limit {
             if self.settings.death && self.p(pid).stage > Stage::Toddler {
-                self.die(d, pid, "hunger");
+                self.start_dying(d, pid, "hunger");
             } else {
                 // Somebody brings soup. Nobody asks who.
                 self.count.rescues += 1;
@@ -436,7 +440,7 @@ impl World {
         let Some(a) = &p.action else { return };
         let (bath, food, rest) = match a.order.source {
             Source::Player | Source::Mind => (4.0, 2.0, 1.0),
-            Source::Duty => (8.0, 4.0, 1.0),
+            Source::Duty => (14.0, 4.0, 1.0),
             Source::Auto => (15.0, 12.0, 6.0),
         };
         let need = if p.needs[2] < bath {

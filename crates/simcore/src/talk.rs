@@ -626,6 +626,18 @@ impl World {
         if def.tone == "romantic" {
             self.jealous_eyes(d, me, to, def.pair == "kiss");
         }
+        if self.p(me).party != 0 && landed {
+            if def.tone != "mean" {
+                self.party_hit(d, me, "talk", 1.0);
+            }
+            self.party_hit(d, me, &format!("tone:{}", def.tone), 1.0);
+            match def.event.as_str() {
+                "kiss" => self.party_hit(d, me, "kiss", 1.0),
+                "gift" => self.party_hit(d, me, "gift", 1.0),
+                "marry" => self.party_hit(d, me, "vows", 1.0),
+                _ => {}
+            }
+        }
         self.want_said(d, me, s, &def.tone, landed, to);
         if !def.event.is_empty() {
             self.social_event(d, &def.event, me, to, landed);
@@ -678,6 +690,12 @@ impl World {
                 x *= s.traits.get(tr).copied().unwrap_or(1.0);
             }
             x *= s.moods.get(&p.mood).copied().unwrap_or(1.0);
+            if p.party != 0 {
+                x *= self.party_tone(d, p.party, &s.tone);
+                if s.event == "gift" {
+                    x *= 8.0;
+                }
+            }
             x *= match s.tone.as_str() {
                 "mean" => {
                     let mut m = 0.03 + (-f).max(0.0) * 0.012;

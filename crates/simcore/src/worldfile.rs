@@ -207,6 +207,7 @@ impl World {
         }
         // Joining the story does not count as news.
         w.notices.clear();
+        w.paper = f.news.iter().map(|x| Notice { t: 0, kind: "town".into(), text: x.clone(), who: 0, home: 0 }).collect();
         Ok(w)
     }
 

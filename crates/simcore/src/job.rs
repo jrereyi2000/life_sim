@@ -117,13 +117,18 @@ impl World {
         let start = (hours[0] * 60.0) as i32;
         let now = minute(t) as i32;
         let school = d.careers[j.career.i()].kind == "school";
-        let lead = d.tune("commute_minutes", 25.0) as i32;
+        let shop = self.workplace(d, j.career);
+        let lead = d.tune("commute_minutes", 25.0) as i32 + match (self.lot(shop), self.lot(p.lot)) {
+            // On foot, corners included, and a moment to get up.
+            (Some(a), Some(b)) => ((a.gate_world().x - b.gate_world().x).abs() + (a.gate_world().z - b.gate_world().z).abs()) as i32 * 10 / 17,
+            _ => 0,
+        };
         let away = p.out;
         if away {
             return;
         }
         // The alarm clock.
-        if p.asleep && now >= start - 80 && now < start && p.needs[1] > 30.0 {
+        if p.asleep && now >= start - 55 - lead && now < start && p.needs[1] > 30.0 {
             self.interrupt(d, pid);
             if self.p(pid).needs[1] < 55.0 {
                 self.buff(d, pid, d.buff("groggy"), 0, "");

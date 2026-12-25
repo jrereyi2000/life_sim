@@ -41,7 +41,19 @@ impl World {
                 }
             }
         }
+        if t % TICKS_PER_MIN == 0 {
+            self.party_minute(d);
+            self.fire_minute(d);
+        }
         if t % TICKS_PER_HOUR == 0 {
+            let h = t % TICKS_PER_DAY / TICKS_PER_HOUR;
+            match h {
+                9 => self.plan_parties(d),
+                10 => self.newcomers(d),
+                11 => self.funerals(d),
+                _ => {}
+            }
+            self.mishaps(d);
             self.hour_items(d);
             self.hour_objects(d);
             if t % TICKS_PER_DAY == 5 * TICKS_PER_HOUR {
@@ -51,6 +63,8 @@ impl World {
                 self.day_money(d);
                 self.day_bonds(d);
                 self.day_life(d);
+                self.day_family(d);
+                self.day_shop(d);
             }
         }
     }
@@ -75,11 +89,21 @@ impl World {
                 self.mark(i);
             }
         }
+        if self.people.0[i].dying != 0 {
+            self.dying_minute(d, id);
+            if self.people.0[i].dead {
+                return;
+            }
+        }
+        if m % 5 == 1 && self.people.0[i].cake {
+            self.cake_minute(d, id);
+        }
         if m % 4 == 0 {
             self.small_talk(d, id);
         }
         if m % 5 == 0 {
             self.venue_minute(d, id);
+            self.guest_minute(d, id);
         }
         if m % 10 == 0 && self.people.0[i].stage <= crate::defs::Stage::Toddler {
             self.minder(d, id);

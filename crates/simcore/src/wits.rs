@@ -281,6 +281,12 @@ impl World {
                 x = self.outing_pull(d, p.id) * like;
             }
         }
+        if p.party != 0 {
+            if Some(act) == d.k.go_home || Some(act) == d.k.go_out {
+                return 0.0;
+            }
+            x *= self.party_boost(d, p.party, it.activity);
+        }
         if Some(act) == d.k.go_home {
             // Stay a while, then feel like leaving.
             let late = (self.tick as f32 - p.stay as f32) / 600.0;
@@ -341,6 +347,12 @@ impl World {
         if act_def.stale > 0.0 {
             // The third time in a day is never as good as the first.
             x /= 1.0 + 0.3 * today as f32;
+        }
+        if !m.at_home {
+            x *= self.manners(d, p, it);
+            if x < 0.05 {
+                return 0.0;
+            }
         }
         if !m.at_home && matches!(act_def.id.as_str(), "clean" | "garden" | "repair") {
             // Guests may dry a plate, but nobody scrubs a stranger's bath.

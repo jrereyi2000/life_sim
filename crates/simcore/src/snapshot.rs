@@ -119,7 +119,7 @@ impl World {
             let _ = write!(s, ",\"y\":{}", f3(p.y));
         }
         if let Some(w) = &p.walk {
-            let _ = write!(s, ",\"v\":{}", f3(if w.wait > 0 { 0.0 } else { w.speed }));
+            let _ = write!(s, ",\"v\":{}", f3(if w.wait > 0 { 0.0 } else if p.lot == 0 { w.speed * crate::body::STRIDE } else { w.speed }));
         } else {
             s.push_str(",\"v\":0");
         }
@@ -168,6 +168,21 @@ impl World {
         }
         if p.conv != 0 {
             let _ = write!(s, ",\"conv\":{}", p.conv);
+        }
+        if let Some(g) = &p.guest {
+            let _ = write!(s, ",\"guest\":{}", g.lot);
+            if g.state == 1 {
+                s.push_str(",\"door\":true");
+            }
+        }
+        if p.party != 0 {
+            let _ = write!(s, ",\"party\":{}", p.party);
+        }
+        if p.lot != 0 && self.on_duty(p.id) {
+            s.push_str(",\"duty\":true");
+        }
+        if p.dying != 0 {
+            s.push_str(",\"dying\":true");
         }
         let _ = write!(s, ",\"mood\":\"{}\",\"ms\":{},\"outfit\":{}}}", d.moods[p.mood.i()].id, p.ms, quoted(&p.outfit));
     }

@@ -42,6 +42,7 @@ pub struct Defs {
     pub skills: Vec<SkillDef>,
     pub careers: Vec<CareerDef>,
     pub venues: Vec<VenueDef>,
+    pub parties: Vec<crate::party::PartyDef>,
     pub moods: Vec<MoodDef>,
     pub moodlets: Vec<MoodletDef>,
     pub needs: Vec<NeedDef>,
@@ -174,6 +175,7 @@ impl Defs {
         let l_skills = raw.list("skills");
         let l_careers = raw.list("careers");
         let l_venues = raw.list("venues");
+        let l_parties = raw.list("parties");
         let l_moods = raw.list("moods");
         let l_moodlets = raw.list("moodlets");
         let l_needs = raw.list("needs");
@@ -236,6 +238,7 @@ impl Defs {
                 skills: typed(&l_skills, e),
                 careers: typed(&l_careers, e),
                 venues: typed(&l_venues, e),
+                parties: typed(&l_parties, e),
                 moods: typed(&l_moods, e),
                 moodlets: typed(&l_moodlets, e),
                 needs: typed(&l_needs, e),

@@ -78,6 +78,8 @@ pub enum CondKind {
     Job { has: bool },
     Homework { due: bool },
     AtHome { is: bool },
+    /// It is my birthday and the candles are not out yet.
+    Birthday { is: bool },
     /// Somebody awake is at home on another lot.
     SomebodyIn { is: bool },
     Indoors { is: bool },

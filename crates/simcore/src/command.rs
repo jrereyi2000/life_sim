@@ -38,7 +38,21 @@ pub enum Command {
     /// order 0 or left out = what they do now; otherwise an id from the queue.
     Cancel { person: u32, #[serde(default)] order: u32 },
     CancelAll { person: u32 },
-    Invite { person: u32, guest: u32 },
+    /// `lot` 0 = to my home; another lot = meet there.
+    Invite { person: u32, guest: u32, #[serde(default)] lot: u32, #[serde(default)] stay: bool },
+    AnswerDoor { person: u32, guest: u32 },
+    TurnAway { person: u32, guest: u32 },
+    AskLeave { person: u32, guest: u32 },
+    Call { person: u32, target: u32 },
+    Travel { people: Vec<u32>, lot: u32 },
+    HostParty { person: u32, kind: String, #[serde(default)] guests: Vec<u32>, #[serde(default)] hours_from_now: f32, #[serde(default)] lot: u32 },
+    CancelParty { party: u32 },
+    Plead { person: u32, target: u32 },
+    Extinguish { person: u32, object: u32 },
+    Adopt { person: u32, stage: Stage },
+    Retire { person: u32 },
+    SplitHousehold { people: Vec<u32>, #[serde(default)] lot: u32, #[serde(default)] name: String },
+    MergeHouseholds { from: u32, into: u32 },
     AcceptJob { person: u32, career: String },
     QuitJob { person: u32 },
     PayBills { home: u32 },
@@ -47,7 +61,7 @@ pub enum Command {
     SetLooks { person: u32, #[serde(default)] appearance: Value, #[serde(default)] outfit: String, #[serde(default)] first: String, #[serde(default)] last: String },
     // Settings
     SetAutonomy { #[serde(default)] person: u32, #[serde(default)] home: u32, level: u8 },
-    Settings { #[serde(default)] autonomy: Option<u8>, #[serde(default)] lifespan: Option<String>, #[serde(default)] death: Option<bool>, #[serde(default)] neighbours: Option<bool>, #[serde(default)] active: Option<u32> },
+    Settings { #[serde(default)] autonomy: Option<u8>, #[serde(default)] lifespan: Option<String>, #[serde(default)] death: Option<bool>, #[serde(default)] neighbours: Option<bool>, #[serde(default)] active: Option<u32>, #[serde(default)] ageing: Option<f32>, #[serde(default)] fires: Option<bool> },
     // Households
     CreatePerson { #[serde(default)] home: u32, person: Box<PersonIn> },
     CreateHousehold { name: String, #[serde(default)] lot: u32, #[serde(default)] funds: Option<i32>, #[serde(default)] people: Vec<PersonIn> },
@@ -268,23 +282,74 @@ impl World {
                 let _ = self.cancel(d, person, 0);
                 ok
             }
-            Command::Invite { person, guest } => {
+            Command::Invite { person, guest, lot, stay } => {
+                self.invite(d, person, guest, lot, stay)?;
+                ok
+            }
+            Command::AnswerDoor { person, guest } => {
+                self.answer_door(d, person, guest, true)?;
+                ok
+            }
+            Command::TurnAway { person, guest } => {
+                self.answer_door(d, person, guest, false)?;
+                ok
+            }
+            Command::AskLeave { person, guest } => {
+                let s = SocialKey::find(&d.names, "ask_leave").ok_or("Nobody is that rude")?;
+                Ok(json!({"order": self.ask_social(d, person, guest, s, Source::Player)?}))
+            }
+            Command::Call { person, target } => {
+                self.may_invite(person, target, "phone")?;
+                let act = d.act_named("phone_up").ok_or("There is no telephone")?;
+                let o = Order { act, target: Target::Person(target), source: Source::Player, ..Default::default() };
+                Ok(json!({"order": self.enqueue(d, person, o, false)?}))
+            }
+            Command::Travel { people, lot } => {
+                self.travel(d, &people, lot)?;
+                ok
+            }
+            Command::HostParty { person, kind, guests, hours_from_now, lot } => Ok(json!({"party": self.host_party(d, person, &kind, guests, hours_from_now, lot)?})),
+            Command::CancelParty { party } => {
+                self.cancel_party(d, party)?;
+                ok
+            }
+            Command::Plead { person, target } => {
+                let q = self.alive(target)?;
+                if q.dying == 0 || q.pled {
+                    return Err("There is nothing to plead for".into());
+                }
+                let act = d.act_named("plead").ok_or("Nobody listens")?;
                 self.alive(person)?;
-                let g = self.alive(guest)?;
-                if g.out || g.asleep || g.stage.small() {
-                    return Err(format!("{} cannot come now", g.first));
+                if self.p(person).lot != self.p(target).lot || !self.p(person).present() {
+                    return Err(format!("{} is not there", self.p(person).first));
                 }
-                if self.rel(person, guest).is_none() || self.friend(person, guest) < -10.0 {
-                    return Err(format!("{} would rather not", g.first));
+                self.order_now(d, person, act, Target::Person(target), Source::Player);
+                ok
+            }
+            Command::Extinguish { person, object } => {
+                let o = self.objects.get(object).ok_or("There is no such object")?;
+                if o.fire <= 0.0 {
+                    return Err("It is not on fire".into());
                 }
-                let act = d.act_named("visit").ok_or("Nobody visits here")?;
-                let lot = self.home_lot(person);
-                let id = self.new_id();
-                let o = Order { id, act, source: Source::Duty, choice: lot.to_string(), ..Default::default() };
-                self.pm(guest).queue.push(o);
-                if self.p(guest).mode() == Source::Auto {
-                    self.interrupt(d, guest);
+                let lot = o.lot;
+                let act = d.act_named("extinguish").ok_or("There is no extinguisher")?;
+                if self.alive(person)?.lot != lot || self.p(person).stage < Stage::Teen {
+                    return Err(format!("{} cannot help", self.p(person).first));
                 }
+                self.order_now(d, person, act, Target::Object(object), Source::Player);
+                ok
+            }
+            Command::Adopt { person, stage } => {
+                self.adopt(d, person, stage)?;
+                ok
+            }
+            Command::Retire { person } => {
+                self.retire(d, person)?;
+                ok
+            }
+            Command::SplitHousehold { people, lot, name } => Ok(json!({"home": self.split_household(d, &people, lot, &name)?})),
+            Command::MergeHouseholds { from, into } => {
+                self.merge_households(d, from, into)?;
                 ok
             }
             Command::AcceptJob { person, career } => {
@@ -344,8 +409,10 @@ impl World {
                 }
                 ok
             }
-            Command::Settings { autonomy, lifespan, death, neighbours, active } => {
+            Command::Settings { autonomy, lifespan, death, neighbours, active, ageing, fires } => {
                 let s = &mut self.settings;
+                s.ageing = ageing.map(|a| a.clamp(0.0, 10.0)).unwrap_or(s.ageing);
+                s.fires = fires.unwrap_or(s.fires);
                 if let Some(a) = autonomy {
                     s.autonomy = a.min(2);
                 }
@@ -358,7 +425,7 @@ impl World {
                 s.death = death.unwrap_or(s.death);
                 s.neighbours = neighbours.unwrap_or(s.neighbours);
                 if let Some(a) = active {
-                    if self.homes.get(a).is_none() {
+                    if a != 0 && self.homes.get(a).is_none() {
                         return Err("There is no such household".into());
                     }
                     self.settings.active = a;
@@ -588,7 +655,7 @@ impl World {
         }
     }
 
-    fn vacant(&self, lot: u32) -> Result<(), String> {
+    pub fn vacant(&self, lot: u32) -> Result<(), String> {
         let l = self.lot(lot).ok_or("There is no such lot")?;
         if l.kind != "home" {
             return Err(format!("{} is not a home", l.name));
@@ -605,6 +672,14 @@ impl World {
             self.alive(pid)?;
         }
         match what {
+            "fire" => {
+                let id: u32 = key.parse().map_err(|_| "key must be an object id")?;
+                if !self.ignite(d, id) {
+                    return Err("That does not burn".into());
+                }
+            }
+            "dying" => self.start_dying(d, pid, if key.is_empty() { "old age" } else { key }),
+            "cake" => self.pm(pid).cake = true,
             "need" => {
                 let n = NEEDS.iter().find(|n| n.id() == key).ok_or("There is no such need")?;
                 self.pm(pid).needs[n.i()] = v.clamp(0.0, 100.0);

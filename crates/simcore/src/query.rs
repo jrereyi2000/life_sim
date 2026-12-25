@@ -54,10 +54,21 @@ impl World {
             "family" => self.q_family(num("id")),
             "notices" => Ok(json!(self.notices)),
             "observe" => self.observe(d, num("person")),
+            "town" => Ok(self.q_town(d)),
+            "news" => Ok(self.q_news(num("since"))),
+            "parties" => Ok(self.q_parties(d)),
+            "contacts" => self.q_contacts(d, num("person")),
+            "venue" => {
+                let l = self.lot(num("lot")).ok_or("There is no such lot")?;
+                if l.kind == "home" {
+                    return Err(format!("{} is a home", l.name));
+                }
+                Ok(self.q_venue(d, num("lot"), true))
+            }
             "undo" => Ok(json!({"undo": self.undo.len(), "redo": self.redo.len()})),
             "counters" => Ok(json!(self.count)),
             other => Err(format!(
-                "There is no query \"{other}\". Known: static, world, home, person, object, menu, fit, jobs, family, notices, observe, undo, counters"
+                "There is no query \"{other}\". Known: static, world, home, person, object, menu, fit, jobs, family, notices, observe, town, venue, news, parties, contacts, casts, blueprints, export_household, export_lot, undo, counters"
             )),
         }
     }

@@ -1,5 +1,4 @@
 //! The native actions a "call" step can name. Everything here is listed in docs/CONTENT.md.
-use crate::clock::*;
 use crate::defs::*;
 use crate::exec::Flow;
 use crate::keys::RecipeKey;
@@ -15,7 +14,7 @@ pub const CALLS: &[&str] = &[
     "chill", "commute", "odd_jobs", "pay_bills", "find_job", "repaired", "claim_bed", "chess", "fish", "harvest",
     "pick_baby", "lay_baby", "visit", "go_home", "put_out", "wash_up", "clean_done", "birthday", "wait_mate",
     "check_homework", "lamp", "upgrade", "tips", "go_point", "meal_make", "mopped", "greet_host",
-    "go_out", "order", "medic", "lunch_box",
+    "go_out", "order", "medic", "lunch_box", "let_in", "phone", "gather", "share_cake", "vows", "plead",
 ];
 
 impl World {
@@ -161,15 +160,16 @@ impl World {
             }
             "medic" => self.see_medic(d, pid, phase),
             "visit" => self.visit(d, pid, phase),
+            "let_in" => self.let_in(d, pid),
+            "phone" => self.phone(d, pid),
+            "gather" => self.gather(d, pid),
+            "share_cake" => self.share_cake(d, pid),
+            "vows" => self.vows(d, pid, phase),
+            "plead" => self.plead(d, pid),
             "greet_host" => self.greet_host(d, pid),
             "go_home" => self.go_home(d, pid, phase),
             "put_out" => {
-                if let Some(o) = self.objects.get_mut(obj) {
-                    o.fire = 0.0;
-                    o.dirt = (o.dirt + 40.0).min(100.0);
-                }
-                self.touched.insert(obj);
-                self.buff(d, pid, d.buff("hero"), 0, "");
+                self.douse(d, obj, pid);
                 Flow::Next
             }
             "wash_up" => {
@@ -382,48 +382,6 @@ impl World {
         }
     }
 
-    /// Walk over to a friend's (or a stranger's) home.
-    fn visit(&mut self, d: &Defs, pid: u32, phase: u8) -> Flow {
-        let t = self.tick;
-        if phase == 1 {
-            return Flow::Next;
-        }
-        let me = self.p(pid);
-        let mine = self.home_lot(pid);
-        let choice: u32 = me.action.as_ref().unwrap().order.choice.parse().unwrap_or(0);
-        let mut best: Option<(f32, u32)> = None;
-        for h in self.homes.iter() {
-            if h.lot == 0 || h.lot == mine || h.lot == me.lot {
-                continue;
-            }
-            for m in &h.members {
-                let q = self.p(*m);
-                if !q.present() || q.lot != h.lot || q.asleep || q.stage.small() {
-                    continue;
-                }
-                let r = (pid ^ m.wrapping_mul(31) ^ day(t)) % 40;
-                let score = self.friend(pid, *m) + r as f32 + if *m == me.partner { 60.0 } else { 0.0 }
-                    + if *m == choice || h.lot == choice { 500.0 } else { 0.0 };
-                if score > -5.0 && best.is_none_or(|b| score > b.0) {
-                    best = Some((score, h.lot));
-                }
-            }
-        }
-        let Some((_, lot)) = best else { return Flow::Fail("nobody is at home".into()) };
-        if let Some(end) = self.rise(d, pid) {
-            return Flow::Wait(end);
-        }
-        let Some(dest) = self.random_spot(lot, Some(true)).or_else(|| self.random_spot(lot, None)) else {
-            return Flow::Fail("there is no way in".into());
-        };
-        if !self.walk_to(d, pid, dest) {
-            return Flow::Fail("there is no way there".into());
-        }
-        self.release_slot(pid);
-        self.set_phase(pid, 1);
-        Flow::Walk
-    }
-
     /// A visitor's first words go to whoever they like best here; a while later they may think of leaving.
     fn greet_host(&mut self, d: &Defs, pid: u32) -> Flow {
         let lot = self.p(pid).lot;
@@ -471,6 +429,7 @@ impl World {
     }
 
     pub fn send_home(&mut self, d: &Defs, pid: u32) {
+        self.pm(pid).guest = None;
         if let Some(k) = d.act_named("go_home") {
             let id = self.new_id();
             self.pm(pid).queue.clear();

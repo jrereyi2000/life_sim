@@ -9,12 +9,13 @@ use serde_json::{json, Value};
 
 impl World {
     fn age_rate(&self) -> f32 {
-        match self.settings.lifespan.as_str() {
+        let base = match self.settings.lifespan.as_str() {
             "short" => 2.0,
             "long" => 0.35,
             "off" => 0.0,
             _ => 1.0,
-        }
+        };
+        base * self.settings.ageing
     }
 
     /// Once a day: ageing, babies due, illness of old age.
@@ -26,13 +27,15 @@ impl World {
             let (stage, age, span) = (p.stage, p.age, p.lifespan);
             if stage == Stage::Elder {
                 if age >= span && rate > 0.0 && self.settings.death {
-                    self.die(d, pid, "old age");
+                    self.start_dying(d, pid, "old age");
                 } else if age >= span - 1.0 && rate > 0.0 {
                     let s = format!("{} is feeling very old and rather peaceful.", self.p(pid).first);
                     self.notice("danger", pid, s);
                 }
-            } else if age >= d.stages[stage as usize].days {
-                self.birthday(d, pid);
+            } else if age >= d.stages[stage as usize].days && rate > 0.0 && !self.p(pid).cake {
+                // The candles wait for the evening.
+                self.pm(pid).cake = true;
+                self.event(json!({"t": self.tick, "k": "birthday_due", "who": pid}));
             }
         }
     }
@@ -44,6 +47,7 @@ impl World {
         let p = self.pm(pid);
         let was_baby = p.stage == Stage::Baby;
         p.stage = next;
+        p.cake = false;
         p.age = 0.0;
         p.lifespan = span;
         p.carrier = 0;
@@ -59,9 +63,10 @@ impl World {
         self.refresh_person(d, pid);
         self.enrol(d, pid);
         let name = d.stages[next as usize].name.to_lowercase();
+        let name = if name.starts_with(['a', 'e']) { format!("an {name}") } else { format!("a {name}") };
         let first = self.p(pid).first.clone();
-        self.notice("birthday", pid, format!("Happy birthday, {first}! Now a {name}."));
-        self.write_diary(pid, 4, format!("Birthday. I am a {name} now. I checked in the mirror and it seems to be true."));
+        self.notice("birthday", pid, format!("Happy birthday, {first}! Now {name}."));
+        self.write_diary(pid, 4, format!("Birthday. I am {name} now. I checked in the mirror and it seems to be true."));
         self.buff(d, pid, d.buff("birthday"), 0, "");
         self.event(json!({"t": self.tick, "k": "birthday", "who": pid, "stage": next.id()}));
         self.mark_id(pid);
@@ -87,6 +92,10 @@ impl World {
             return;
         }
         if self.p(a).due != 0 || self.p(b).due != 0 {
+            return;
+        }
+        // The town keeps to a size; the player's own household may grow as it likes.
+        if self.population() >= 36 && !self.played(home) && self.lots.len() > 3 || !self.lives_on(home) {
             return;
         }
         let (pa, pb) = (self.p(a).pronoun.clone(), self.p(b).pronoun.clone());
@@ -128,7 +137,10 @@ impl World {
         let q = self.pm(pid);
         q.due = 0;
         q.other_parent = 0;
-        let id = self.make_child(d, pid, other);
+        let id = match q.adopting.take() {
+            Some(st) => self.welcome_child(d, pid, other, st),
+            None => self.make_child(d, pid, other),
+        };
         let (n, baby) = (self.p(pid).first.clone(), self.p(id).first.clone());
         self.count.births += 1;
         self.notice("baby", id, format!("{n}'s family has a new member: {baby}!"));
@@ -139,6 +151,23 @@ impl World {
             }
         }
         self.event(json!({"t": self.tick, "k": "born", "who": id, "parents": [pid, other]}));
+    }
+
+    /// Somebody else's child until this morning.
+    fn welcome_child(&mut self, d: &Defs, a: u32, b: u32, stage: Stage) -> u32 {
+        let last = self.p(a).last.clone();
+        let mut p = self.random_person(d, stage, &last);
+        p.parents = [a, b].iter().copied().filter(|x| *x != 0).collect();
+        let home = self.p(a).home;
+        let id = self.settle_in(d, p, home);
+        for x in [a, b] {
+            if x != 0 {
+                self.pm(x).children.push(id);
+                self.rel_mut(x, id).friend = 25.0;
+            }
+        }
+        self.rev += 1;
+        id
     }
 
     /// A baby with a face from both parents.
@@ -264,6 +293,9 @@ impl World {
         p.buffs.clear();
         p.job = None;
         p.due = 0;
+        p.dying = 0;
+        p.party = 0;
+        p.guest = None;
         let partner = std::mem::take(&mut p.partner);
         let name = p.name();
         let first = p.first.clone();
@@ -292,6 +324,7 @@ impl World {
                 self.buff(d, q, d.buff("sad_news"), pid, "");
             }
         }
+        self.inherit(pid);
         self.bury(d, pid, lot, at);
         // The household carries on; children without a grown-up go to the closest one there is.
         let home = self.p(pid).home;
@@ -311,8 +344,11 @@ impl World {
 
     fn bury(&mut self, d: &Defs, pid: u32, lot: u32, at: V2) {
         let Some(k) = ObjKey::find(&d.names, "gravestone") else { return };
-        let mut spot = None;
-        for _ in 0..30 {
+        // The town's own ground, if it has one; else the garden.
+        let plot = self.plot(d);
+        let lot = plot.map(|p| p.0).unwrap_or(lot);
+        let mut spot = plot.map(|p| p.1);
+        for _ in 0..if spot.is_some() { 0 } else { 30 } {
             if let Some(x) = self.random_spot(lot, Some(false)) {
                 let clear = self
                     .objects
@@ -339,6 +375,8 @@ impl World {
             ..Default::default()
         });
         self.set_state(id, "person", pid as f32);
+        let noon = (self.tick / 14_400 + 1) * 14_400 + 11 * 600;
+        self.rites.push((noon, id, pid));
         self.rebuild_lot(d, lot);
         self.rev += 1;
     }

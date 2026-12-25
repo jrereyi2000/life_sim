@@ -23,7 +23,8 @@ pub struct Tally {
     pub stuck: u32,
     pub same: BTreeMap<u32, (u32, f32, f32, u32)>,
     pub audit: BTreeMap<String, u32>,
-    pub trait_time: BTreeMap<String, (f64, f64)>,
+    pub buffs: BTreeMap<String, u32>,
+    pub doing: BTreeMap<String, u32>,
 }
 
 pub fn place_of(s: &Sim, id: u32) -> &'static str {
@@ -72,6 +73,16 @@ pub fn run_days(s: &mut Sim, days: f32, t: &mut Tally, timed: bool) {
                     let m = &s.d.moods[p.mood.i()].id;
                     *t.moods.entry(m.clone()).or_default() += 1;
                     t.samples += 1;
+                    for b in &p.buffs {
+                        let def = &s.d.moodlets[b.def.i()];
+                        if s.d.moods[def.mood.i()].feel == "bad" {
+                            *t.buffs.entry(def.id.clone()).or_default() += (b.n * 10.0) as u32;
+                        }
+                    }
+                    if p.lot == 0 {
+                        let k = p.action.as_ref().map(|a| s.d.act(a.order.act).id.clone()).unwrap_or("nothing".into());
+                        *t.doing.entry(k).or_default() += 1;
+                    }
                 }
                 // Stuck: walking for an hour and hardly moved.
                 let e = t.same.entry(id).or_insert((0, 0.0, 0.0, 0));
@@ -111,6 +122,13 @@ pub fn show_rest(s: &Sim, t: &Tally) {
     let mut m: Vec<_> = t.moods.iter().collect();
     m.sort_by(|a, b| b.1.cmp(a.1));
     println!("moods {}", m.iter().map(|x| format!("{} {:.0}%", x.0, *x.1 as f32 * 100.0 / t.samples.max(1) as f32)).collect::<Vec<_>>().join(", "));
+    let top = |m: &BTreeMap<String, u32>| {
+        let mut m: Vec<_> = m.iter().collect();
+        m.sort_by(|a, b| b.1.cmp(a.1));
+        m.iter().take(16).map(|x| format!("{} {}", x.0, x.1)).collect::<Vec<_>>().join(", ")
+    };
+    println!("bad moodlets {}", top(&t.buffs));
+    println!("in the street {}", top(&t.doing));
     println!("teleports {} stuck {} squeezes {} failed paths {} failed actions {} of {}", c.teleports, t.stuck, c.squeezes, c.failed_paths, c.failed_actions, c.failed_actions + c.finished_actions);
     println!("deaths {:?} births {} promotions {} fired {} meals {} burnt {} accidents {} rescues {}", c.deaths, c.births, c.promotions, c.fired, c.meals, c.burnt, c.accidents, c.rescues);
     println!("more {:?}", c.more);

@@ -13,6 +13,9 @@ pub const RISE_TICKS: u32 = 35;
 /// Closest that a walker comes to somebody standing.
 const ELBOW: f32 = 0.42;
 
+/// How much faster people walk in the street than indoors.
+pub const STRIDE: f32 = 1.3;
+
 /// A place to walk to.
 #[derive(Clone, Copy, Debug)]
 pub struct Dest {
@@ -187,6 +190,9 @@ impl World {
         if p.mode() == Source::Duty && p.job.as_ref().is_some_and(|j| j.until != 0) {
             v = v.max(1.5);
         }
+        if p.pace > 0.0 {
+            v = v.min(p.pace);
+        }
         v
     }
 
@@ -201,7 +207,8 @@ impl World {
             return;
         };
         let here = me.p;
-        let mut left = w.speed * 0.1;
+        // Out in the street people step out.
+        let mut left = w.speed * 0.1 * if me.lot == 0 { STRIDE } else { 1.0 };
         let goal = next.p();
         let gap = here.dist(goal);
         let step = if gap <= left { goal } else { here + (goal - here) * (left / gap) };
@@ -290,6 +297,7 @@ impl World {
         let t = self.tick;
         let p = &mut self.people.0[i];
         p.walk = None;
+        p.pace = 0.0;
         p.next = t;
         self.spots[i].moving = false;
     }

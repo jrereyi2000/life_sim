@@ -1,0 +1,246 @@
+//! The town going on without the player: newcomers, the paper, and the furniture people buy for themselves.
+use crate::clock::*;
+use crate::defs::*;
+use crate::keys::*;
+use crate::math::*;
+use crate::state::*;
+use serde_json::{json, Value};
+
+impl World {
+    /// A line in the town paper.
+    pub fn news(&mut self, kind: &str, who: u32, home: u32, text: String) {
+        self.event(json!({"t": self.tick, "k": "news", "kind": kind, "who": who, "home": home, "text": text}));
+        self.paper.push(Notice { t: self.tick, kind: kind.into(), text, who, home });
+        if self.paper.len() > 200 {
+            self.paper.remove(0);
+        }
+    }
+
+    /// Ten o'clock: a van in front of an empty house.
+    pub fn newcomers(&mut self, d: &Defs) {
+        if !self.settings.neighbours || self.lots.len() < 4 {
+            return;
+        }
+        let n = self.population();
+        let empty = self.vacant_lots();
+        if empty.is_empty() || n >= 32 {
+            return;
+        }
+        let p = if n < 20 { 1.0 } else if n < 26 { 0.4 } else { 0.08 };
+        if !self.rng.chance(p) {
+            return;
+        }
+        let lot = *self.rng.pick(&empty).unwrap();
+        let funds = self.rng.range(1_800.0, 9_000.0) as i32;
+        let home = self.random_household(d, lot, funds);
+        self.rev += 1;
+        self.count.add("newcomers");
+        let h = self.homes.get(home).unwrap();
+        let (name, members, place) = (h.name.clone(), h.members.clone(), self.lot(lot).map(|l| l.name.clone()).unwrap_or_default());
+        self.event(json!({"t": self.tick, "k": "moved_in", "home": home, "lot": lot}));
+        let who = members.first().copied().unwrap_or(0);
+        for m in &members {
+            self.write_diary(*m, 4, format!("First day at {place}. The kettle is in one of forty boxes."));
+        }
+        let count = match members.len() {
+            1 => "one person and too many boxes".to_string(),
+            n => format!("{n} people and one van"),
+        };
+        self.news("moved", who, home, format!("New in town: the {name} household at {place}, {count}."));
+        self.furnish(d, home);
+    }
+
+    /// What a household is short of, most urgent first: (tag, how many are missing, thing to buy).
+    fn shortages(&self, d: &Defs, home: u32) -> Vec<(&'static str, ObjKey)> {
+        let h = self.homes.get(home).unwrap();
+        let Some(c) = self.cache(h.lot) else { return vec![] };
+        let rich = h.funds > 6_000;
+        let find = |id: &str| ObjKey::find(&d.names, id).unwrap_or_default();
+        let working = |tag: &str| c.tagged(d.tag(tag)).iter().filter(|o| self.objects.get(**o).is_some_and(|o| !o.broken || o.wear < 9_000.0)).count();
+        let mut out = vec![];
+        let (mut sleepers, mut babies) = (0usize, 0usize);
+        for m in &h.members {
+            let p = self.p(*m);
+            if p.stage == Stage::Baby {
+                babies += 1;
+            } else if !(p.partner != 0 && p.partner > p.id && h.members.contains(&p.partner)) {
+                sleepers += 1;
+            }
+        }
+        let kids = h.members.iter().filter(|m| matches!(self.p(**m).stage, Stage::Toddler | Stage::Child)).count();
+        let small = c.tagged(d.tag("sleepable")).iter().filter(|o| self.objects.get(**o).is_some_and(|o| d.obj(o.def).has(d.k.tag_child_only))).count();
+        let big = working("sleepable") - small;
+        if big + small.min(kids) < sleepers {
+            out.push(("sleepable", if kids > small && big + small >= sleepers - kids { find("bed_child") } else { find("bed_single") }));
+        }
+        if working("crib") < babies {
+            out.push(("crib", find("crib")));
+        }
+        for (tag, cheap, dear) in [("toilet", "toilet_basic", "toilet_deluxe"), ("fridge", "fridge_basic", "fridge_family"), ("stove", "stove_basic", "stove_chef"), ("shower", "shower_basic", "shower_rain")] {
+            if working(tag) == 0 && !(tag == "shower" && working("bathtub") > 0) {
+                out.push((tag, find(if rich { dear } else { cheap })));
+            }
+        }
+        out
+    }
+
+    /// Buy what is missing, one thing a day, and swap what stayed broken for new.
+    pub fn furnish(&mut self, d: &Defs, home: u32) {
+        let Some(h) = self.homes.get(home) else { return };
+        let lot = h.lot;
+        if lot == 0 {
+            return;
+        }
+        // Broken for good: a new one in the same place.
+        let worn: Vec<(u32, ObjKey)> = self.objects.iter().filter(|o| o.lot == lot && o.broken && o.used.iter().all(|u| *u == 0)).map(|o| (o.id, o.def)).collect();
+        for (o, def) in worn {
+            let price = d.obj(def).price;
+            let days = self.objects.get(o).map(|x| x.get("broken_days")).unwrap_or(0.0) + 1.0;
+            self.set_state(o, "broken_days", days);
+            if days >= 2.0 && self.homes.get(home).unwrap().funds > price + 150 && self.money(home, -price, &d.obj(def).name.to_lowercase()) {
+                let x = self.objects.get_mut(o).unwrap();
+                (x.broken, x.wear, x.dirt, x.fire) = (false, 0.0, 0.0, 0.0);
+                x.state.remove("broken_days");
+                self.touched.insert(o);
+                self.count.add("replaced");
+                self.event(json!({"t": self.tick, "k": "fixed", "who": 0, "object": o}));
+            }
+        }
+        for (_, def) in self.shortages(d, home).into_iter().take(2) {
+            if def.is_none() {
+                continue;
+            }
+            let price = d.obj(def).price;
+            if self.homes.get(home).unwrap().funds < price + 60 {
+                continue;
+            }
+            if self.put_somewhere(d, lot, def) {
+                self.money(home, -price, &d.obj(def).name.to_lowercase());
+                self.count.add("furniture");
+            } else {
+                self.count.add("no_room");
+            }
+        }
+    }
+
+    /// Find a sensible free place for a thing: against a wall, in a room of its kind, blocking nothing.
+    pub fn put_somewhere(&mut self, d: &Defs, lot: u32, def: ObjKey) -> bool {
+        let Some(l) = self.lot(lot) else { return false };
+        let (w, dd, levels, org) = (l.w as i32, l.d as i32, l.levels, l.origin());
+        let half = d.obj(def).half();
+        let kin: Vec<Tag> = d.obj(def).tags.iter().copied().filter(|t| *t != d.k.tag_child_only).collect();
+        let Some(c) = self.cache(lot) else { return false };
+        // Rooms that already hold something alike come first; for a crib, any bedroom.
+        let mut like: Vec<u16> = vec![];
+        for (o, room) in &c.objects {
+            let od = d.obj(self.objects.get(*o).unwrap().def);
+            if kin.iter().any(|t| od.has(*t)) || (d.obj(def).has(d.tag("crib")) && od.has(d.tag("sleepable"))) {
+                like.push(*room);
+            }
+        }
+        let before = self.useful_slots(d, lot);
+        let mut spots: Vec<(f32, u8, V2, u8)> = vec![];
+        for lv in 0..levels {
+            for i in 0..w * 2 {
+                for j in 0..dd * 2 {
+                    let q = v2(i as f32 * 0.5 + 0.25, j as f32 * 0.5 + 0.25);
+                    let room = self.room_of(lot, lv, org + q);
+                    if room == 0 || self.outside(lot, room) || !self.cache(lot).unwrap().nav.free(lv, q) {
+                        continue;
+                    }
+                    let base = if like.contains(&room) { 0.0 } else { 10.0 };
+                    for k in 0..4u8 {
+                        // Backs belong to walls.
+                        let back = rotate(k * 2, v2(0.0, -half.z - 0.45));
+                        let wall = self.cache(lot).unwrap().nav.crosses_wall(lv, q, q + back);
+                        spots.push((base + if wall { 0.0 } else { 4.0 } + self.rng.f(), lv, q, k * 2));
+                    }
+                }
+            }
+        }
+        spots.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut tries = 0;
+        for (_, lv, q, rot) in spots {
+            let at = org + q;
+            // Nudge towards the wall behind.
+            let mut ok = None;
+            for step in [0.35f32, 0.25, 0.12, 0.0] {
+                let p = at + rotate(rot, v2(0.0, -step));
+                if self.fit(d, lot, def, lv, p.x, p.z, rot, 0).is_ok() {
+                    ok = Some(p);
+                    break;
+                }
+            }
+            let Some(p) = ok else { continue };
+            tries += 1;
+            if tries > 24 {
+                return false;
+            }
+            let Ok((_, ids)) = self.place(d, lot, def, lv, p.x, p.z, rot, "") else { continue };
+            self.rebuild_lot(d, lot);
+            let after = self.useful_slots(d, lot);
+            let own = self.objects.get(ids[0]).map(|o| (0..o.used.len()).filter(|s| self.slot_ok(d, lot, o.id, *s as u8)).count()).unwrap_or(0);
+            let need = d.obj(def).slots.len().min(1);
+            if after >= before + own && own >= need {
+                self.rev += 1;
+                return true;
+            }
+            self.objects.remove(ids[0]);
+            self.rebuild_lot(d, lot);
+        }
+        false
+    }
+
+    fn slot_ok(&self, d: &Defs, lot: u32, obj: u32, slot: u8) -> bool {
+        let main = self.cache(lot).map(|c| c.main).unwrap_or(0);
+        self.reachable(d, main, obj, slot)
+    }
+    /// How many slots on a lot can be got to from the gate.
+    fn useful_slots(&self, d: &Defs, lot: u32) -> usize {
+        self.objects.iter().filter(|o| o.lot == lot).map(|o| (0..o.used.len()).filter(|s| self.slot_ok(d, lot, o.id, *s as u8)).count()).sum()
+    }
+
+    pub fn day_shop(&mut self, d: &Defs) {
+        for home in self.homes.iter().filter(|h| h.lot != 0 && !h.members.is_empty()).map(|h| h.id).collect::<Vec<_>>() {
+            if self.played(home) || !self.settings.neighbours {
+                continue;
+            }
+            self.furnish(d, home);
+        }
+    }
+
+    pub fn q_town(&self, d: &Defs) -> Value {
+        let venues: Vec<Value> = self.lots.iter().filter(|l| l.kind != "home").map(|l| self.q_venue(d, l.id, false)).collect();
+        json!({"name": self.name, "clock": hhmm(self.tick), "population": self.population(),
+            "homes": self.homes.iter().filter(|h| h.lot != 0).count(), "empty_lots": self.vacant_lots(), "venues": venues})
+    }
+    pub fn q_news(&self, since: u32) -> Value {
+        json!(self.paper.iter().filter(|n| n.t >= since).map(|n| json!({"t": n.t, "day": day(n.t), "kind": n.kind, "who": n.who, "home": n.home, "text": n.text})).collect::<Vec<_>>())
+    }
+}
+
+impl World {
+    /// Days go wrong in small ways. Once an hour; the moodlets are those whose id starts with "mishap_".
+    pub fn mishaps(&mut self, d: &Defs) {
+        let list: Vec<BuffKey> = d.moodlets.iter().enumerate().filter(|(_, m)| m.id.starts_with("mishap_")).map(|(i, _)| BuffKey(i as u16)).collect();
+        if list.is_empty() || !(7.0..21.0).contains(&self.hour()) {
+            return;
+        }
+        for pid in self.people.iter().filter(|p| !p.dead && !p.asleep && p.stage >= Stage::Child).map(|p| p.id).collect::<Vec<_>>() {
+            let p = self.p(pid);
+            let mut rate = 0.012;
+            for (t, k) in [("clumsy", 2.0), ("anxious", 1.6), ("gloomy", 1.6), ("forgetful", 1.5), ("cheerful", 0.5), ("easygoing", 0.6)] {
+                if p.has(d.trait_(t)) {
+                    rate *= k;
+                }
+            }
+            if self.rng.chance(rate) {
+                let k = *self.rng.pick(&list).unwrap();
+                self.buff(d, pid, k, 0, "");
+                self.count.add("mishaps");
+            } else if self.rng.chance(0.0012) {
+                self.buff(d, pid, d.buff("unwell"), 0, "");
+            }
+        }
+    }
+}
