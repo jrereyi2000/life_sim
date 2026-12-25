@@ -27,8 +27,14 @@ pub struct Way {
     pub z: f32,
     pub l: u8,
     pub lot: u32,
+    /// Reached on the town bus.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bus: bool,
 }
 impl Way {
+    pub fn at(p: V2, l: u8, lot: u32) -> Way {
+        Way { x: p.x, z: p.z, l, lot, bus: false }
+    }
     pub fn p(&self) -> V2 {
         v2(self.x, self.z)
     }
@@ -46,6 +52,12 @@ pub struct Walk {
     pub stuck: u8,
     /// Passing through people is allowed until this tick (last resort before moving them).
     pub squeeze: u32,
+    /// Sitting on the town bus.
+    #[serde(default)]
+    pub aboard: bool,
+    /// When the bus comes, once they stand at the stop.
+    #[serde(default)]
+    pub bus_at: u32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

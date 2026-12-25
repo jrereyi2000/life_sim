@@ -51,6 +51,11 @@ impl World {
                 9 => self.plan_parties(d),
                 10 => self.newcomers(d),
                 11 => self.funerals(d),
+                18 => {
+                    for h in self.homes.iter().map(|h| h.id).collect::<Vec<_>>() {
+                        self.share_beds(d, h);
+                    }
+                }
                 _ => {}
             }
             self.mishaps(d);

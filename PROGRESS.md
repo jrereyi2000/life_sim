@@ -27,7 +27,9 @@ Owner: tools/blender/characters, assets/characters, assets/anims, client/src/cha
 - Regenerate: `tools/blender/characters/run_all.sh [stage...]` (all ~15 min). Only clothes and hair: `run_all.sh wardrobe` (20 s). `export_body.py notex` skips the 8 minute texture bake. Cache in /tmp/alderwick_chars (body stages must run once on a new machine).
 - Look: `node tools/blender/characters/labshot.cjs out.jpg cells.json 4 300 400`; sheets in docs/img/characters.
 - Client: set `factory.camera`; give `pos` = seat or bed during sit_down, stand_up, lie_down, get_up.
-- Next (polish): shoulders in arm-forward poses, LOD2 clothes edges, toddler necks, size of wardrobe.glb.
+- Look pass done: hair of solid locks (`locks` in wearkit.py), collars, buttons, pockets, folds, outfit colour sets (`SETS` in looks.ts), broader men, children, wrinkles for elders (bake.ts), pair clips for any two sizes (`stoop`, `pairHands` in person.ts), clothes LODs that keep hems (`collapse` in meshtools.py).
+- Numbers: 26K-32K triangles within 5 m, 10K-15K to 18 m, 3K-6K beyond; 4/4/1 draws; wardrobe.glb 6.1 MB (2.7 MB gzip); update 0.1 ms, build 60-100 ms.
+- Next (polish): near level to 20K (the skin alone is up to 18K), hands and wrists in talk clips, LOD2 dress waist and collars, inner shirt edge of the cardigan, more clothes shapes.
 
 ## Level 1
 Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, tools/wasm_hash.mjs.

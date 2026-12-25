@@ -273,6 +273,62 @@ impl World {
         let _ = d;
     }
 
+    /// Six in the evening: everybody has a bed of their own, as far as there are beds. Children make way for grown-ups.
+    pub fn share_beds(&mut self, d: &Defs, home: u32) {
+        let Some(h) = self.homes.get(home).filter(|h| h.lot != 0) else { return };
+        let (lot, members) = (h.lot, h.members.clone());
+        let beds: Vec<(u32, bool, usize)> = self.objects.iter().filter(|o| o.lot == lot && !o.broken && d.obj(o.def).has(d.tag("bed")) && d.obj(o.def).has(d.tag("sleepable"))).map(|o| (o.id, d.obj(o.def).has(d.k.tag_child_only), o.used.len())).collect();
+        for b in &beds {
+            let gone: Vec<u32> = self.objects.get(b.0).unwrap().owners.iter().copied().filter(|w| !members.contains(w)).collect();
+            self.objects.get_mut(b.0).unwrap().owners.retain(|w| !gone.contains(w));
+        }
+        let has = |w: &World, p: u32| beds.iter().any(|b| w.objects.get(b.0).unwrap().owners.contains(&p));
+        let mut who: Vec<u32> = members.iter().copied().filter(|m| self.p(*m).stage > Stage::Baby).collect();
+        who.sort_by_key(|m| (std::cmp::Reverse(self.p(*m).stage), *m));
+        for p in who {
+            if has(self, p) {
+                continue;
+            }
+            let q = self.p(p);
+            let kid = q.stage <= Stage::Child;
+            let couple = q.partner != 0 && members.contains(&q.partner);
+            let kin: Vec<u32> = members.iter().copied().filter(|m| *m != p && (*m == q.partner || self.is_kin(p, *m) && (self.p(*m).stage <= Stage::Child) == kid)).collect();
+            let mut best: Option<(i32, u32)> = None;
+            for (b, small, n) in &beds {
+                let o = self.objects.get(*b).unwrap();
+                if *small && !kid {
+                    continue;
+                }
+                let score = if o.owners.is_empty() {
+                    match (kid, *small, couple, *n > 1) {
+                        (true, true, ..) => 10,
+                        (true, ..) => 6 - *n as i32,
+                        (_, _, true, true) => 10,
+                        (_, _, true, _) => 5,
+                        (_, _, _, true) => 7,
+                        _ => 9,
+                    }
+                } else if *n > o.owners.len() && o.owners.iter().all(|w| kin.contains(w)) {
+                    if o.owners.contains(&q.partner) { 12 } else { 3 }
+                } else if !kid && o.owners.iter().all(|w| self.p(*w).stage <= Stage::Child) {
+                    2
+                } else {
+                    continue;
+                };
+                if best.is_none_or(|x| score > x.0) {
+                    best = Some((score, *b));
+                }
+            }
+            if let Some((score, b)) = best {
+                let o = self.objects.get_mut(b).unwrap();
+                if score == 2 {
+                    o.owners.clear();
+                }
+                o.owners.push(p);
+            }
+        }
+    }
+
     fn mate_at(&self, pid: u32) -> Option<u32> {
         let a = self.p(pid).action.as_ref()?;
         self.people

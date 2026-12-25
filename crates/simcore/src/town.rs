@@ -3,6 +3,39 @@ use crate::math::*;
 use crate::person::Way;
 use crate::state::Street;
 
+/// Metres on foot at either end of a bus ride, and the shortest trip worth a bus.
+const HOP: f32 = 13.0;
+const FAR: f32 = 48.0;
+/// Metres per second on the bus, and the ticks one waits for it.
+pub const BUS: f32 = 14.0;
+pub const BUS_WAIT: u32 = 30;
+
+/// Long ways are not walked: from a little after the start to a little before the end of the street part, take the bus.
+pub fn ride(street: &mut Vec<Way>) {
+    let total: f32 = street.windows(2).map(|w| w[0].p().dist(w[1].p())).sum();
+    if total < FAR {
+        return;
+    }
+    let mut out = vec![street[0]];
+    let mut at = 0.0;
+    for w in street.windows(2) {
+        let (a, b) = (w[0].p(), w[1].p());
+        let len = a.dist(b);
+        for stop in [HOP, total - HOP] {
+            if stop > at + 0.01 && stop < at + len - 0.01 {
+                let mut x = Way::at(a.lerp(b, (stop - at) / len), 0, 0);
+                x.bus = stop > HOP + 0.01;
+                out.push(x);
+            }
+        }
+        at += len;
+        let mut x = *w.last().unwrap();
+        x.bus = at > HOP + 0.01 && at < total - HOP;
+        out.push(x);
+    }
+    *street = out;
+}
+
 impl Street {
     fn nearest(&self, p: V2) -> Option<usize> {
         (0..self.nodes.len()).min_by(|a, b| self.at(*a).dist2(p).total_cmp(&self.at(*b).dist2(p)))
@@ -61,7 +94,7 @@ impl Street {
             let dir = (p - last).norm();
             let side = v2(-dir.z, dir.x) * 0.35;
             let q = p + side;
-            out.push(Way { x: q.x, z: q.z, l: 0, lot: 0 });
+            out.push(Way::at(q, 0, 0));
             last = p;
         }
     }

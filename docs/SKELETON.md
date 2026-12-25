@@ -26,9 +26,11 @@ All ids of `data/anims.json`, 30 fps, int16 rotations, pelvis translation only. 
 
 For `sit_down`, `stand_up`, `lie_down`, `get_up`: give `pos` = the seat or bed for the whole clip. The clip itself travels from the standing place.
 
+Pairs find each other: when two `Person3D` in the same parent play `x_a` and `x_b` within `distance` + 0.45 m, the taller one bends the knees and back and steps in, and the hands meet (handshake, high five, give, hold hands) or lie on the partner's body (hug, kiss, comfort, dance). Nothing to do in the client.
+
 ## Meshes
 - `body.glb`: one body, 9.1K points. `extras.src` maps split vertices to body points; `part` 0 skin, 1 lids and inner lips, 2 mouth, 3 teeth, 4 tongue. Two smaller index lists (LOD1, LOD2) share the vertices.
-- `wardrobe.glb`: one mesh per part, `extras.slot` = top bottom dress over shoes hair brows lashes beard glasses hat. `_BIND` and `_BW` tie each vertex to three body points, so every body and face shape also moves clothes and hair. `_ZONE`: 1 = second colour. `_AUX`: cloth (pattern, roughness, weave, folds), hair (strand id, tip, shade, solid). `extras.hide`: body points covered by the part. `extras.hung`: skirt, gets the shape `sit` when thighs bend.
+- `wardrobe.glb`: one mesh per part, `extras.slot` = top bottom dress over shoes hair brows lashes beard glasses hat. `_BIND` and `_BW` tie each vertex to three body points, so every body and face shape also moves clothes and hair. `_ZONE`: 1 = second colour. `_AUX`: cloth (pattern, roughness, weave, folds), hair (strand id, 1 = lock 0 = cap, shade, 1 = solid 0 = thin card). `extras.hide`: body points covered by the part. `extras.hung`: skirt, gets the shape `sit` when thighs bend.
 
 ### Shape names
 - Body: feminine masculine weight thin muscle belly hips shoulders chest glute child elder

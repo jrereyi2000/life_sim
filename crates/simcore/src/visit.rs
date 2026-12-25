@@ -19,6 +19,11 @@ impl World {
         !q.dead && q.present() && q.lot == lot && !q.asleep && !q.stage.small()
     }
 
+    /// Has somebody set off to visit this home, or are they at its door?
+    pub fn expected(&self, lot: u32) -> bool {
+        lot != 0 && self.people.iter().any(|q| !q.dead && q.guest.as_ref().is_some_and(|g| g.lot == lot && g.state < 2))
+    }
+
     /// Where a caller stands, and which way the house is.
     fn doorstep(&self, pid: u32, lot: u32) -> Option<(Dest, V2)> {
         let org = self.lot(lot)?.origin();
@@ -27,7 +32,7 @@ impl World {
     }
 
     /// Which household to call on: the chosen one, or whoever they like among those at home.
-    fn whom_to_visit(&self, pid: u32) -> Option<(u32, u32)> {
+    fn whom_to_visit(&self, d: &Defs, pid: u32) -> Option<(u32, u32)> {
         let t = self.tick;
         let me = self.p(pid);
         let a = me.action.as_ref()?;
@@ -48,7 +53,8 @@ impl World {
             }
             for m in &h.members {
                 let q = self.p(*m);
-                if !self.is_in(*m, h.lot) || (me.stage.grown() && !q.stage.grown() && !self.is_kin(pid, *m)) {
+                // Not those who are on their way out.
+                if !self.is_in(*m, h.lot) || self.work_in(d, *m).is_some_and(|x| x < 2.0) || (me.stage.grown() && !q.stage.grown() && !self.is_kin(pid, *m)) {
                     continue;
                 }
                 let r = (pid ^ m.wrapping_mul(31) ^ day(t)) % 40;
@@ -69,7 +75,7 @@ impl World {
         let t = self.tick;
         match phase {
             0 => {
-                let Some((lot, host)) = self.whom_to_visit(pid) else { return Flow::Fail("nobody is at home".into()) };
+                let Some((lot, host)) = self.whom_to_visit(d, pid) else { return Flow::Fail("nobody is at home".into()) };
                 if self.p(pid).home != 0 && lot == self.home_lot(pid) {
                     return Flow::Fail("they live there".into());
                 }
@@ -122,8 +128,9 @@ impl World {
                     _ => {}
                 }
                 let waited = t - g.since;
+                let coming = d.act_named("answer_door").is_some_and(|a| self.homes.get(g.home).is_some_and(|h| h.members.iter().any(|m| self.p(*m).lot == g.lot && (self.p(*m).acting() == Some(a) || self.p(*m).queue.iter().any(|o| o.act == a)))));
                 let someone = self.homes.get(g.home).is_some_and(|h| h.members.iter().any(|m| self.is_in(*m, g.lot)));
-                if waited > PATIENCE || (!someone && waited > 60) {
+                if (waited > PATIENCE && !(coming && waited < 2 * PATIENCE)) || (!someone && waited > 60) {
                     self.count.add("nobody_opened");
                     self.pm(pid).guest = None;
                     let name = self.homes.get(g.home).map(|h| h.name.clone()).unwrap_or_default();

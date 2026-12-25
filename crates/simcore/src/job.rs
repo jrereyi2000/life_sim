@@ -118,11 +118,7 @@ impl World {
         let now = minute(t) as i32;
         let school = d.careers[j.career.i()].kind == "school";
         let shop = self.workplace(d, j.career);
-        let lead = d.tune("commute_minutes", 25.0) as i32 + match (self.lot(shop), self.lot(p.lot)) {
-            // On foot, corners included, and a moment to get up.
-            (Some(a), Some(b)) => ((a.gate_world().x - b.gate_world().x).abs() + (a.gate_world().z - b.gate_world().z).abs()) as i32 * 10 / 17,
-            _ => 0,
-        };
+        let lead = d.tune("commute_minutes", 25.0) as i32 + self.trip_minutes(p.lot, shop);
         let away = p.out;
         if away {
             return;
@@ -164,6 +160,13 @@ impl World {
             self.buff(d, pid, d.buff("skipped_work"), 0, "");
             self.judge(d, pid);
         }
+    }
+
+    /// Hours until their next shift begins today, if there is one still to come.
+    pub fn work_in(&self, d: &Defs, pid: u32) -> Option<f32> {
+        let j = self.p(pid).job.as_ref()?;
+        let (hours, days) = self.hours_of(d, j);
+        (j.until == 0 && j.last_day != day(self.tick) && days.contains(&weekday(self.tick)) && self.hour() < hours[0]).then(|| hours[0] - self.hour())
     }
 
     /// The step behind "go to work" and "go to school": commute, be away (or work at the venue), come home.

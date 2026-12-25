@@ -85,7 +85,7 @@ impl World {
     /// Plan a walk. False when there is no way.
     pub fn walk_to(&mut self, d: &Defs, pid: u32, dest: Dest) -> bool {
         let p = self.p(pid);
-        let from = Way { x: p.x, z: p.z, l: p.l, lot: p.lot };
+        let from = Way::at(p.pos(), p.l, p.lot);
         let mut path = vec![];
         // Step out of a shower or off a treadmill the way one got in.
         if let (Some((o, s)), Posture::Stand) = (p.slot, p.posture) {
@@ -93,7 +93,7 @@ impl World {
                 let def = &d.obj(ob.def).slots[s as usize];
                 if def.kind == SlotKind::Stand && !def.enter.is_empty() {
                     if let Some((e, _)) = self.slot_doors(d, o, s).first() {
-                        path.push(Way { x: e.x, z: e.z, l: p.l, lot: p.lot });
+                        path.push(Way::at(*e, p.l, p.lot));
                     }
                 }
             }
@@ -108,7 +108,7 @@ impl World {
             self.count.failed_paths += 1;
             return false;
         }
-        path.push(Way { x: dest.end.x, z: dest.end.z, l: dest.l, lot: dest.lot });
+        path.push(Way::at(dest.end, dest.l, dest.lot));
         let speed = self.pace(d, pid);
         let p = self.pm(pid);
         p.walk = Some(Walk { path, i: 0, speed, ..Default::default() });
@@ -136,7 +136,7 @@ impl World {
                 continue;
             }
             let w = s.p + org;
-            out.push(Way { x: w.x, z: w.z, l: s.l, lot: from.lot });
+            out.push(Way::at(w, s.l, from.lot));
         }
         true
     }
@@ -163,11 +163,14 @@ impl World {
         } else {
             dest.near
         };
-        out.push(Way { x: at.x, z: at.z, l: 0, lot: 0 });
-        self.street.route(at, goal, out);
+        let mut street = vec![Way::at(at, 0, 0)];
+        self.street.route(at, goal, &mut street);
+        street.push(Way::at(goal, 0, 0));
+        crate::town::ride(&mut street);
+        out.extend(street);
         if dest.lot != 0 {
-            out.push(Way { x: goal.x, z: goal.z, l: 0, lot: dest.lot });
-            return self.lot_path(Way { x: goal.x, z: goal.z, l: 0, lot: dest.lot }, dest.l, dest.near, out, pid);
+            out.push(Way::at(goal, 0, dest.lot));
+            return self.lot_path(Way::at(goal, 0, dest.lot), dest.l, dest.near, out, pid);
         }
         true
     }
@@ -190,10 +193,21 @@ impl World {
         if p.mode() == Source::Duty && p.job.as_ref().is_some_and(|j| j.until != 0) {
             v = v.max(1.5);
         }
+        if p.acting().is_some_and(|a| Some(a) == d.act_named("answer_door")) {
+            v = v.max(1.7);
+        }
         if p.pace > 0.0 {
             v = v.min(p.pace);
         }
         v
+    }
+
+    /// Game minutes from one lot to another, on foot or by bus.
+    pub fn trip_minutes(&self, from: u32, to: u32) -> i32 {
+        let (Some(a), Some(b)) = (self.lot(from), self.lot(to)) else { return 0 };
+        let (a, b) = (a.gate_world(), b.gate_world());
+        let far = (a.x - b.x).abs() + (a.z - b.z).abs();
+        if far < 48.0 { (far / 1.9) as i32 } else { 18 + (far / 14.0) as i32 }
     }
 
     /// One tick of walking for the person at index `i`.
@@ -209,6 +223,20 @@ impl World {
         let here = me.p;
         // Out in the street people step out.
         let mut left = w.speed * 0.1 * if me.lot == 0 { STRIDE } else { 1.0 };
+        if next.bus && me.lot == 0 {
+            if !w.aboard {
+                if w.bus_at == 0 {
+                    w.bus_at = tick + crate::town::BUS_WAIT;
+                }
+                if tick < w.bus_at {
+                    return;
+                }
+                w.aboard = true;
+            }
+            left = crate::town::BUS * 0.1;
+        } else {
+            w.aboard = false;
+        }
         let goal = next.p();
         let gap = here.dist(goal);
         let step = if gap <= left { goal } else { here + (goal - here) * (left / gap) };
@@ -267,6 +295,10 @@ impl World {
             if gap <= left {
                 pos = n.p();
                 left -= gap;
+                if n.bus && w.path.get(w.i + 1).is_some_and(|x| !x.bus) {
+                    // Off the bus.
+                    left = 0.0;
+                }
                 p.lot = n.lot;
                 w.i += 1;
                 if left <= 0.0 {
@@ -346,7 +378,7 @@ impl World {
     fn repath(&mut self, pid: u32) {
         let p = self.p(pid);
         let Some(w) = &p.walk else { return };
-        let from = Way { x: p.x, z: p.z, l: p.l, lot: p.lot };
+        let from = Way::at(p.pos(), p.l, p.lot);
         let mut k = w.i;
         while k + 1 < w.path.len() && w.path[k + 1].lot == p.lot {
             k += 1;

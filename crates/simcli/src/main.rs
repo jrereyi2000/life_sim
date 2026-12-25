@@ -158,6 +158,13 @@ fn watch(mut s: Sim, a: &Args, days: f64) {
                 s.w.people.get(e[key].as_u64().unwrap_or(0) as u32).map(|p| p.first.clone()).unwrap_or_default()
             };
             let who = name("who");
+            if let Some(h) = a.get("homes") {
+                let id = e["who"].as_u64().or(e["a"].as_u64()).unwrap_or(0) as u32;
+                let home = s.w.home_of(id).map(|h| h.name.to_lowercase()).unwrap_or_default();
+                if !h.to_lowercase().split(',').any(|x| home.contains(x)) {
+                    continue;
+                }
+            }
             if let Some(o) = &only {
                 if who.to_lowercase() != *o {
                     continue;

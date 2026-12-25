@@ -165,7 +165,10 @@ impl World {
 
     fn sleepiness(&self, d: &Defs, pid: u32, hour: f32) -> f32 {
         let since = (hour - self.bedtime(d, pid) + 24.0) % 24.0;
-        if since < 7.5 {
+        if self.work_in(d, pid).is_some_and(|h| h < 1.7) {
+            // Up now.
+            0.01
+        } else if since < 7.5 {
             2.8
         } else if since > 23.2 {
             1.0
@@ -280,6 +283,10 @@ impl World {
             if Some(act) == d.k.go_out {
                 x = self.outing_pull(d, p.id) * like;
             }
+        }
+        if it.activity == d.activity("visit") && self.expected(self.home_lot(p.id)) {
+            // Somebody is on their way here.
+            return 0.0;
         }
         if p.party != 0 {
             if Some(act) == d.k.go_home || Some(act) == d.k.go_out {

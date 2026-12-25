@@ -682,6 +682,7 @@
   {"def": "bed_child", "at": [2.935, 12.9], "rot": 2, "level": 0, "swatch": "coral"},
   {"def": "toy_box", "at": [5.69, 11.4], "rot": 6, "level": 0, "swatch": ""},
   {"def": "crib", "at": [5.2, 13.29], "rot": 4, "level": 0, "swatch": "white"},
+  {"def": "bed_child", "at": [2.9, 5.75], "rot": 2, "level": 0, "swatch": "mint"},
   {"def": "shower_basic", "at": [6.545, 13.465], "rot": 4, "level": 0, "swatch": ""},
   {"def": "toilet_basic", "at": [7.35, 13.59], "rot": 4, "level": 0, "swatch": ""},
   {"def": "sink_bathroom", "at": [6.3, 10.9], "rot": 2, "level": 0, "swatch": ""},

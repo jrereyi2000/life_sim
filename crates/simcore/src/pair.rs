@@ -61,7 +61,7 @@ impl World {
             p.pair = id;
             p.up = None;
             p.walk = Some(Walk {
-                path: vec![Way { x: at.x, z: at.z, l, lot }],
+                path: vec![Way::at(at, l, lot)],
                 i: 0,
                 speed: 1.1,
                 squeeze: t + 200,

@@ -94,7 +94,7 @@ impl World {
         let mood = d.moods[p.mood.i()].id.as_str();
         let recipe = p.action.as_ref().unwrap().recipe;
         let hard = d.recipes.get(recipe.i()).map(|r| r.level as f32).unwrap_or(0.0);
-        let mut burn = 0.105 - 0.013 * lv - 0.006 * stat;
+        let mut burn = 0.08 - 0.01 * lv - 0.004 * stat;
         if p.conv != 0 {
             burn += 0.02;
         }

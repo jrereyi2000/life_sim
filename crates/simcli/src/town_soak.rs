@@ -27,6 +27,9 @@ pub struct Tally {
     pub empty: BTreeMap<String, u32>,
     pub dull: BTreeMap<String, u32>,
     pub doing: BTreeMap<String, u32>,
+    /// Rest by hour: sum, count; and the exhausted.
+    pub rest: BTreeMap<u32, (f32, u32)>,
+    pub worn: BTreeMap<String, u32>,
 }
 
 pub fn place_of(s: &Sim, id: u32) -> &'static str {
@@ -76,6 +79,9 @@ pub fn run_days(s: &mut Sim, days: f32, t: &mut Tally, timed: bool) {
                     *t.moods.entry(m.clone()).or_default() += 1;
                     t.samples += 1;
                     if p.needs[0] < 12.0 { *t.empty.entry(format!("{} {} {:?} h{}", p.first, p.last, p.stage, h / 4 * 4)).or_default() += 1; }
+                    let r = t.rest.entry(h).or_default();
+                    *r = (r.0 + p.needs[1], r.1 + 1);
+                    if p.needs[1] < 12.0 { *t.worn.entry(format!("{} h{h} {}", p.first, p.action.as_ref().map(|a| s.d.act(a.order.act).id.clone()).unwrap_or_default())).or_default() += 1; }
                     if p.needs[4] < 15.0 { *t.dull.entry(format!("{} {:?}", p.first, p.stage)).or_default() += 1; }
                     for b in &p.buffs {
                         let def = &s.d.moodlets[b.def.i()];
@@ -132,6 +138,8 @@ pub fn show_rest(s: &Sim, t: &Tally) {
         m.iter().take(16).map(|x| format!("{} {}", x.0, x.1)).collect::<Vec<_>>().join(", ")
     };
     println!("bad moodlets {}", top(&t.buffs));
+    println!("rest by hour {}", t.rest.iter().map(|(h, r)| format!("{h}:{:.0}", r.0 / r.1 as f32)).collect::<Vec<_>>().join(" "));
+    println!("worn out {}", top(&t.worn));
     println!("hungry {}", top(&t.empty));
     println!("bored {}", top(&t.dull));
     println!("in the street {}", top(&t.doing));

@@ -94,6 +94,7 @@ def homes():
     s.lounge('main', 'W', 2.4, 'tv_small', 'sofa_two', 'charcoal', 2.0, 'rug_round'); s.side('main', 'E', 1.4, 'bookcase', 'oak'); s.side('main', 'W', 4.6, 'photo_frames', 'white')
     kitchen(s, 'kitchen', 'E', .1, 'small', 'oak'); s.table(9.2, 6.3, 'table_dining_four', chair='chair_dining_oak', turn=1)
     s.side('kids', 'W', 2.9, 'bed_child', 'coral'); s.side('kids', 'E', 1.4, 'toy_box'); s.side('kids', 'S', 3.2, 'crib', 'white')
+    s.at(2.9, 5.75, 2, 'bed_child', 'mint')
     s.bath('bath', 'S', .06, 'shower_basic', .1, 'toilet_basic'); s.side('bath', 'W', .9, 'sink_bathroom')
     s.side('bed', 'S', 2.6, 'bed_single', 'cream'); s.side('bed', 'W', 2.8, 'wardrobe', 'oak')
     s.at(3.5, 15.6, 0, 'garden_bed'); s.at(9.5, 15.6, 0, 'swing_set'); green(s, ('tree_birch', 12.5, 2), ('bush', 1.2, 3.2), ('flower_patch', 6.6, 3.4))

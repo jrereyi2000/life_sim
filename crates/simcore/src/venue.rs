@@ -115,6 +115,10 @@ impl World {
         if self.party_at(self.home_lot(pid)).is_some_and(|q| self.home_lot(q.host) == q.lot) {
             return 0.0;
         }
+        // Somebody is on their way here.
+        if self.expected(self.home_lot(pid)) {
+            return 0.0;
+        }
         if self.last_minder(pid) || p.needs[1] < 24.0 || p.needs[2] < 30.0 || p.dying != 0 {
             return 0.0;
         }
