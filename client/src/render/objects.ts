@@ -6,7 +6,7 @@ import { grow } from './plants';
 import type { Lamp } from './field';
 
 const UP = new THREE.Vector3(0, 1, 0);
-export const SHADOW_ONLY = new THREE.MeshBasicNodeMaterial({ colorWrite: false, depthWrite: false });
+export const SHADOW_ONLY = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
 
 /** Model files by name, loaded once. */
 export class ModelStore {

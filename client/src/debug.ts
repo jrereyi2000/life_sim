@@ -10,6 +10,7 @@ export function debugApi(world: World, loop: SimLoop, ui: UI, bundle: Record<str
     step(n: number) { loop.jump(n); },
     /** Draw n frames with a fixed time step (needed for temporal filters to settle). */
     async frames(n = 1, dt = 1 / 30, sim = false) { for (let i = 0; i < n; i++) { if (sim) loop.frame(dt); world.frame(dt); ui.frame(dt); await new Promise(r => requestAnimationFrame(r)); } },
+    async photo() { if (world.view.webgpu) await world.view.photograph(); },
     cam(x: number, z: number, o: { dist?: number; yaw?: number; pitch?: number; level?: number } = {}) { world.cam.follow = null; world.cam.goto(x, z, { ...o, now: true }); },
     settled: (ms?: number) => world.settled(ms),
     cmd: (c: any) => loop.command(c), q: (q: any) => loop.query(q),

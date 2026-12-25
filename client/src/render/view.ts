@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { colorToDirection, directionToColor, float, luminance, max, metalness, mix, mrt, normalView, output, pass, pmremTexture, pow, renderOutput, roughness, sample, saturation, screenUV, smoothstep, uniform, vec2, vec3, vec4, velocity } from './tsl';
+import { unpackRGBToNormal, packNormalToRGB, float, luminance, max, metalness, mix, mrt, normalView, output, pass, pmremTexture, pow, renderOutput, roughness, sample, saturation, screenUV, smoothstep, uniform, vec2, vec3, vec4, velocity } from './tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
@@ -32,7 +32,7 @@ export class View {
     const r = this.renderer;
     await r.init();
     this.webgpu = !!(r.backend as any).isWebGPUBackend;
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.AgXToneMapping;
     r.info.autoReset = false;
     const s = this.scene;
@@ -51,17 +51,18 @@ export class View {
       this.pool.push({ light: l, id: 0, want: 0 });
     }
     this.resize();
-    if (this.q.ao || this.q.bloom || this.q.traa) this.buildPipe();
+    if (this.webgpu) this.buildPipe();
+    if (this.webgpu && new URLSearchParams(location.search).has('manual')) this.offscreen = new THREE.RenderTarget(this.canvas.width, this.canvas.height, { type: THREE.UnsignedByteType, depthBuffer: false });
     this.ready = true;
   }
 
   private buildPipe() {
     const q = this.q, pipe = new THREE.RenderPipeline(this.renderer), sp: any = pass(this.scene, this.camera, { samples: 0 } as any);
-    const outs: any = { output, normal: directionToColor(normalView), velocity };
+    const outs: any = { output, normal: packNormalToRGB(normalView), velocity };
     if (q.ssr) outs.gloss = vec2(metalness, roughness);
     sp.setMRT(mrt(outs));
     for (const k of ['normal', ...(q.ssr ? ['gloss'] : [])]) sp.getTexture(k).type = THREE.UnsignedByteType;
-    const beauty = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), nrm = sample((u: any) => colorToDirection(sp.getTextureNode('normal').sample(u)));
+    const beauty = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), nrm = sample((u: any) => unpackRGBToNormal(sp.getTextureNode('normal').sample(u)));
     let col: any = beauty;
     if (q.ao) {
       const a: any = ao(depth, nrm, this.camera); a.resolutionScale = q.tier === 'ultra' ? 1 : 0.5; a.useTemporalFiltering = q.traa;
@@ -122,7 +123,21 @@ export class View {
     s.fit(target, r); uShadowSpan.value = s.sun.shadow.camera.right * 2;
     this.uExposure.value = s.exposure; this.renderer.toneMappingExposure = s.exposure * 1.05;
     this.renderer.info.reset();
+    if (this.offscreen) this.renderer.setRenderTarget(this.offscreen);
     if (this.pipe) this.pipe.render(); else this.renderer.render(this.scene, this.camera);
+  }
+  /** Set by the screenshot tool: headless Chromium's software WebGPU crashes when it presents a canvas, so never touch it. */
+  offscreen: THREE.RenderTarget | null = null;
+  /** Read the last off-screen picture back and lay it over the view. */
+  async photograph(): Promise<void> {
+    const rt = this.offscreen; if (!rt) return;
+    const w = rt.width, h = rt.height;
+    const px = await this.renderer.readRenderTargetPixelsAsync(rt, 0, 0, w, h) as Uint8Array; 
+    let c = document.getElementById('photo') as HTMLCanvasElement | null;
+    if (!c) { c = document.createElement('canvas'); c.id = 'photo'; c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none'; this.canvas.after(c); }
+    c.width = w; c.height = h;
+    const im = new ImageData(w, h), row = px.length / h; for (let y = 0; y < h; y++) for (let x = 0; x < w * 4; x++) im.data[y * w * 4 + x] = x % 4 === 3 ? 255 : px[y * row + x];
+    c.getContext('2d')!.putImageData(im, 0, 0);
   }
   get stats() { const i = this.renderer.info; return { draws: i.render.drawCalls, tris: i.render.triangles, geos: i.memory.geometries, tex: i.memory.textures }; }
 }

@@ -20,6 +20,7 @@ async function start() {
   const settings = loadSettings();
   const tier = (url.get('q') ?? settings.quality) as Tier, q = { ...(TIERS[tier] ?? TIERS.high) };
   if (!('gpu' in navigator) || url.has('webgl')) { q.webgl = true; q.pcss = false; }
+  if (url.has('set')) Object.assign(q, JSON.parse(url.get('set')!));
   const bundle = await (await fetch('data.json')).json();
   // the start world: data/worlds/<name>.json
   const worlds = Object.keys(bundle).filter(k => k.startsWith('worlds/')), pick = `worlds/${url.get('world') ?? 'alderwick'}.json`;

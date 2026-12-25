@@ -1,6 +1,6 @@
 // Pictures of the running game. Usage:
 //   node tools/shots/shot.mjs out.png [--q=high] [--ticks=600] [--cam=x,z,dist,yaw,pitch,level] [--hour=14.5] [--size=640x360]
-//        [--frames=12] [--seq=8 --every=5] [--ui] [--mock] [--mode=cut|up|down] [--roof] [--js="code using aw"] [--stats] [--port=5199]
+//        [--set='{"ao":false}'] [--frames=12] [--seq=8 --every=5] [--ui] [--mock] [--mode=cut|up|down] [--roof] [--js="code using aw"] [--stats] [--port=5199]
 // --seq draws a row of frames, --every ticks apart, into one contact sheet.
 import { createRequire } from 'node:module';
 import { spawn, execSync } from 'node:child_process';
@@ -15,12 +15,12 @@ if (!(await fetch(base).then(r => r.ok).catch(() => false))) {
   server = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { cwd: path.join(root, 'client'), stdio: 'ignore', detached: true });
   for (let i = 0; i < 60 && !(await fetch(base).then(r => r.ok).catch(() => false)); i++) await new Promise(r => setTimeout(r, 250));
 }
-const b = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-watchdog', '--disable-gpu-process-crash-limit', '--disable-dawn-features=disallow_unsafe_apis'] });
 const p = await b.newPage({ viewport: { width: w, height: h } }), logs = new Map();
 const log = t => logs.set(t, (logs.get(t) ?? 0) + 1);
 p.on('console', m => { if (['error', 'warning'].includes(m.type())) log(m.text().slice(0, 700)); }); p.on('pageerror', e => log('PAGE ' + e.message.slice(0, 500) + '\n' + (e.stack ?? '').split('\n').slice(1, 4).join('\n')));
 try {
-  const u = new URLSearchParams({ q: String(A.q ?? 'high'), manual: '1' }); if (!A.ui) u.set('noui', '1'); if (A.mock) u.set('mock', '1'); if (A.webgl) u.set('webgl', '1'); if (A.seed) u.set('seed', String(A.seed));
+  const u = new URLSearchParams({ q: String(A.q ?? 'high'), manual: '1' }); if (!A.ui) u.set('noui', '1'); if (A.mock) u.set('mock', '1'); if (A.webgl) u.set('webgl', '1'); if (A.set) u.set('set', A.set); if (A.seed) u.set('seed', String(A.seed));
   await p.goto(base + '?' + u, { timeout: 90000 });
   await p.waitForFunction(() => window.__aw?.ready, null, { timeout: 120000 });
   await p.evaluate(async A => {
@@ -30,12 +30,12 @@ try {
     if (A.mode) aw.world.mode = A.mode; if (A.roof) aw.world.showRoof = true;
     if (A.cam) { const [x, z, dist, yaw, pitch, level] = A.cam.split(',').map(Number); aw.cam(x, z, { dist, yaw, pitch, level: level || 0 }); }
     if (A.js) await new Function('aw', `return (async()=>{${A.js}})()`)(aw).then(r => r !== undefined && console.warn('JS', JSON.stringify(r)));
-    await aw.settled(); await aw.frames(Number(A.frames ?? 12)); await aw.settled(); await aw.frames(3);
+    await aw.settled(); await aw.frames(Number(A.frames ?? 12)); await aw.settled(); await aw.frames(3); await aw.photo();
   }, A);
   if (A.seq) {
     const n = Number(A.seq), every = Number(A.every ?? 5), shots = [];
     for (let i = 0; i < n; i++) {
-      await p.evaluate(async e => { const aw = window.__aw, L = aw.loop; for (let k = 0; k < e; k++) { L.advance(1); L.now = L.b.tick; aw.world.frame(0.1); aw.ui.frame(0.1); } await aw.frames(2, 0.0001); }, every);
+      await p.evaluate(async e => { const aw = window.__aw, L = aw.loop; for (let k = 0; k < e; k++) { L.advance(1); L.now = L.b.tick; aw.world.frame(0.1); aw.ui.frame(0.1); } await aw.frames(2, 0.0001); await aw.photo(); }, every);
       shots.push((await p.screenshot({ type: 'jpeg', quality: 85 })).toString('base64'));
     }
     const cols = Number(A.cols ?? 4), s = await b.newPage({ viewport: { width: cols * w / 2, height: Math.ceil(n / cols) * h / 2 } });

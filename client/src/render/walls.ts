@@ -270,5 +270,5 @@ export class LotView {
 
   dispose() { this.group.traverse(o => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); }); this.group.removeFromParent(); this.runs.forEach((_, i) => this.cut.set(this.row, i, 0)); }
 }
-const SHADE = new THREE.MeshBasicNodeMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
+const SHADE = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
 SHADE.shadowSide = THREE.DoubleSide;
