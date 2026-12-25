@@ -52,6 +52,7 @@ def flowing(name, length, n=110, w=.040, wave=0., wf=2.5, grav=1.2, lift=.012, b
     a = ST(r, flow(dd, L, grav, lift, wave, wf, hug=.8, clear=not fringe), w, segs=segs, seed=3); lay = [cap(.005), a]
     ft = roots(26, lambda P: P[:, 1] - 1.782, seed=5); lay.append(ST(ft, flow(dd, L, grav, lift * 1.5, wave, wf, hug=.8, clear=not fringe), w, segs=segs, seed=6))
     hl = hairline_roots(30); lay.append(ST(hl, flow(dd, L, grav, .007, wave * .8, wf, hug=.8, clear=not fringe), w * .7, segs=segs, seed=7))
+    fl_ = roots(34, seed=11); lay.append(ST(fl_, flow(dd, lambda P: L(P) * 1.06, grav * .9, lift * 1.25, wave * 1.4, wf, hug=.8, clear=not fringe, jitter=.10), .013, segs=max(5, segs - 3), seed=12))   # loose hairs
     if fringe: fr = roots(46, lambda P: np.minimum(P[:, 2] - .035, .050 - np.abs(P[:, 0])), seed=8); lay.append(ST(fr, flow(lambda p, r0, u: np.stack([r0[:, 0] * 3, -.55 - 1.2 * ss(1.80, 1.76, p[:, 1]), .8 - 1.0 * ss(1.79, 1.745, p[:, 1])], 1), .085, .6, .011), .020, segs=7, seed=9))
     hairs('hair_' + name, *lay)
 def hairline_roots(n, front=True):
@@ -63,9 +64,9 @@ def hairline_roots(n, front=True):
     return np.concatenate([np.array(q), np.array(q) * [-1, 1, 1]])
 flowing('bob', .150, curl=1.3, fringe=False); flowing('long', .330, n=110, w=.042, wave=.006, wf=1.3, segs=9, px=.0); flowing('waves', .260, n=105, w=.044, wave=.012, wf=2.2, lift=.014, segs=11, px=.024)
 def short(name, dirf, length, n, w=.011, lift=.010, segs=4, seed=1, jit=.13, hug=0., extra=None, capg=0., **k):
-    k = dict(thick=.13, normal_mix=.66) | k
+    k = dict(thick=.10, normal_mix=.74, v0=.30) | k
     if not on('hair_' + name): return
-    r = roots(n, seed=seed); lay = [cap(.004, capg)]; lay.append(ST(r, flow(dirf, length, .2, lift, bodycol=False, jitter=jit, hug=hug), w, segs=segs, seed=seed + 1, **k)); hl = hairline_roots(60, False); lay.append(ST(hl, flow(dirf, lambda P: (length(P) if callable(length) else np.full(len(P), length)) * .7, .2, .005, bodycol=False, jitter=jit, hug=hug), w * .7, segs=segs, seed=seed + 2)); lay += extra() if extra else []; hairs('hair_' + name, *lay)
+    r = roots(n, seed=seed); lay = [cap(.004, capg)]; lay.append(ST(r, flow(dirf, length, .2, lift, bodycol=False, jitter=jit, hug=hug), w, segs=segs, seed=seed + 1, **k)); hl = hairline_roots(60, False); lay.append(ST(hl, flow(dirf, lambda P: (length(P) if callable(length) else np.full(len(P), length)) * .7, .2, .005, bodycol=False, jitter=jit, hug=hug), w * .7, segs=segs, seed=seed + 2, v0=.25)); lay += extra() if extra else []; hairs('hair_' + name, *lay)
 def crop_dir(p, r, u): f = ss(1.74, 1.79, p[:, 1]); return np.stack([p[:, 0] * 2.5 * (1 - f) + .25 * f, -.9 * (1 - f) + .15 * f, np.where(r[:, 2] > -.02, .55, -.3) * f - .55 * (1 - f)], 1)
 short('crop', crop_dir, lambda P: np.interp(P[:, 1], [1.66, 1.74, 1.80], [.030, .038, .044]), 210, w=.021, lift=lambda P: np.interp(P[:, 1], [1.66, 1.75, 1.80], [.003, .005, .008]), hug=.35)
 

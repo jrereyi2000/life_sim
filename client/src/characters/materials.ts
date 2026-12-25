@@ -14,7 +14,7 @@ class HairLight extends (THREE as any).PhysicalLightingModel {
   direct({ lightDirection, lightColor, reflectedLight }: any, b: any) {
     const m = b.material, T = normalize(bitangentViewFrame.add(normalView.mul(m.shiftNode))), H = normalize(lightDirection.add(positionViewDirection)), th = dot(T, H), s = sqrt(max(float(1).sub(th.mul(th)), 0.0)), T2 = normalize(bitangentViewFrame.add(normalView.mul(m.shiftNode.add(.18)))), t2 = dot(T2, H), s2 = sqrt(max(float(1).sub(t2.mul(t2)), 0.0));
     const n = normalView.dot(lightDirection), wrap = smoothstep(-.45, 1.0, n), vis = smoothstep(-.1, .5, n), L = lightColor.div(Math.PI);
-    reflectedLight.directDiffuse.addAssign(L.mul(m.tintNode).mul(wrap).mul(.98)); reflectedLight.directSpecular.addAssign(L.mul(vis).mul(m.glossNode).mul(vec3(.030).mul(pow(s, float(90))).add(m.tintNode.mul(.42).add(.003).mul(pow(s2, float(22))))));
+    reflectedLight.directDiffuse.addAssign(L.mul(m.tintNode).mul(wrap).mul(.98)); reflectedLight.directSpecular.addAssign(L.mul(vis).mul(m.glossNode).mul(vec3(.085).mul(pow(s, float(110))).add(m.tintNode.mul(.85).add(.006).mul(pow(s2, float(22))))));
   }
 }
 class HairMaterial extends THREE.MeshPhysicalNodeMaterial { tintNode: any = vec3(1); shiftNode: any = float(0); glossNode: any = float(1); setupLightingModel(): any { return new (HairLight as any)(); } }
@@ -51,11 +51,17 @@ export function makeMaterials(t: CharacterTextures, tier: Tier): CharacterMateri
   cloth.roughnessNode = aux.y.clamp(.15, 1); cloth.metalness = 0; cloth.side = THREE.DoubleSide;
   // ---- hair: solid locks and caps. uv.x across the lock, uv.y root to tip; aux.x strand id, aux.y 1 = lock, 0 = cap, aux.z shade, aux.w 0 = thin card with a soft edge (brows, lashes)
   const hair: any = hi ? new HairMaterial() : new THREE.MeshStandardNodeMaterial(); hair.name = 'person hair';
-  { const u = uv(), id = aux.x, lock = aux.y.mul(aux.w), bend = sin(u.y.mul(4).add(id.mul(40))).mul(.9), s = sin(u.x.mul(26).add(id.mul(90)).add(bend)).mul(.5).add(.5), s2 = sin(u.x.mul(61).add(id.mul(300)).sub(bend.mul(1.7))).mul(.5).add(.5), strand = mix(float(.5).add(sin(u.x.mul(140).add(sin(u.y.mul(90)).mul(2))).mul(.12)), s.mul(.55).add(s2.mul(.45)), lock), base = tint(), side = abs(u.x.sub(.5)).mul(2), root = smoothstep(0, .38, u.y);
-    const crease = mix(float(1), mix(float(1.04), float(.62), smoothstep(.45, 1, side)), lock), grown = mix(float(1), mix(float(.70), float(1.10), root), lock), warm = mix(vec3(1), vec3(1.10, 1.04, .98), smoothstep(.4, 1, u.y).mul(lock)), col = base.mul(crease).mul(grown).mul(warm).mul(mix(float(.84), float(1.12), strand)).mul(mix(aux.z, float(1), .2));
-    const coil = sin(u.x.mul(31).add(sin(u.y.mul(23)).mul(1.5))).mul(sin(u.y.mul(37).add(sin(u.x.mul(19)).mul(1.5))));
-    const al = max(smoothstep(0, .16, u.x.min(float(1).sub(u.x))).mul(float(1).sub(smoothstep(.62, 1.0, u.y.add(strand.sub(.5).mul(.30))).mul(aux.y))).mul(mix(float(.55), float(1.3), strand)), aux.w);
-    const colr = col.mul(float(1).add(coil.mul(.16).mul(aux.w).mul(float(1).sub(aux.y)))); hair.colorNode = colr; hair.opacityNode = al; hair.alphaTest = .42; hair.side = THREE.DoubleSide; hair.roughnessNode = float(.62); if (hi) { hair.glossNode = mix(float(.25), float(.8), aux.y); hair.tintNode = colr; hair.specularIntensityNode = float(.12); hair.shiftNode = strand.sub(.5).mul(.16).sub(.06); } }
+  { const u = uv(), id = aux.x, lock = aux.y.mul(aux.w), base = tint(), side = abs(u.x.sub(.5)).mul(2);
+    // single hairs: a number per hair across the lock, waving a little on the way down; two finenesses, the fine one fades out when it gets smaller than a pixel
+    const wav = sin(u.y.mul(5).add(id.mul(40))).mul(.035), hs = (k: any) => fract(sin(k.mul(12.9898)).mul(43758.5453)), row = (n: number, o: number) => { const x = u.x.add(wav).mul(n).add(id.mul(o)), i = floor(x), f = fract(x), r = hs(i), r2 = hs(i.add(1)); return { x, i, f, r, soft: mix(r, r2, smoothstep(.25, .75, f)) }; };
+    const A = row(19, 911), B = row(53, 1777), fw = clamp(A.x.fwidth().mul(.7).sub(.15), 0, 1), fb = clamp(B.x.fwidth().mul(.8).sub(.1), 0, 1), strand = mix(mix(A.soft, float(.5), fw).mul(.55).add(mix(B.soft, float(.5), fb).mul(.45)), float(.5).add(sin(u.x.mul(140).add(sin(u.y.mul(90)).mul(2))).mul(.10)), float(1).sub(aux.y));
+    const root = smoothstep(0, .34, u.y), crease = mix(float(1), mix(float(1.03), float(.88), smoothstep(.5, 1, side)), lock), grown = mix(float(1), mix(float(.58), float(1.08), root), lock), warm = mix(vec3(1), vec3(1.10, 1.03, .96), smoothstep(.4, 1, u.y).mul(lock)), lump = hi ? mix(float(.90), float(1.08), hs(floor(id.mul(255).add(.5)))) : float(1);
+    const col = base.mul(crease).mul(grown).mul(warm).mul(lump).mul(mix(float(.58), float(1.36), strand)).mul(mix(aux.z, float(1), .35)), coil = sin(u.x.mul(31).add(sin(u.y.mul(23)).mul(1.5))).mul(sin(u.y.mul(37).add(sin(u.x.mul(19)).mul(1.5))));
+    const thin = smoothstep(0, .16, u.x.min(float(1).sub(u.x))).mul(float(1).sub(smoothstep(.62, 1.0, u.y.add(strand.sub(.5).mul(.30))).mul(aux.y))).mul(mix(float(.55), float(1.3), strand));
+    // locks end hair by hair: each has its own length, those at the edge are shorter, and gaps open towards the tip
+    const len = float(1.02).sub(A.r.mul(.34)).sub(side.mul(side).mul(.26)), gap = abs(A.f.sub(.5)).mul(2), fray = smoothstep(.02, -.02, u.y.sub(len)).mul(smoothstep(1.02, .86, gap.mul(smoothstep(.45, 1.0, u.y)).add(smoothstep(.86, 1.0, side).mul(A.r).mul(.6))));
+    const al = mix(thin, mix(float(1), fray, aux.y), aux.w), colr = col.mul(float(1).add(coil.mul(.16).mul(aux.w).mul(float(1).sub(aux.y)))); hair.colorNode = colr; hair.opacityNode = al; hair.alphaTest = .42; hair.side = THREE.DoubleSide; hair.roughnessNode = float(.62);
+    if (hi) { hair.glossNode = mix(float(.25), float(.9), aux.y).mul(mix(float(.5), float(1.3), strand)); hair.tintNode = colr; hair.specularIntensityNode = float(.12); hair.shiftNode = strand.sub(.5).mul(.30).sub(.06); } }
   // ---- eyes: uv is the direction seen from the eye's front, aux.x = 1 on the front half
   const iris = Fn(() => {
     const d = uv().sub(.5).mul(2), r = length(d), a = atan(d.y, d.x), R = float(.615), q = r.div(R), fib = sin(a.mul(31)).mul(.5).add(sin(a.mul(57).add(q.mul(4))).mul(.5)).mul(.5).add(.5), c = tint();
