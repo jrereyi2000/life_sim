@@ -7,9 +7,10 @@ export type Floor = 'wood' | 'tile' | 'carpet' | 'stone' | 'grass' | 'deck';
 const midi = (n: number) => 440 * 2 ** ((n - 69) / 12);
 /** The graph and the small instruments. Takes any kind of context, so that a test can render it without a loudspeaker. */
 export class Board {
-  readonly out: GainNode; readonly bus: Record<Bus, GainNode>; readonly room: GainNode; private white: AudioBuffer; private pink: AudioBuffer;
+  /** what reaches the loudspeaker */ readonly end: GainNode; readonly out: GainNode; readonly bus: Record<Bus, GainNode>; readonly room: GainNode; private white: AudioBuffer; private pink: AudioBuffer;
   constructor(readonly c: BaseAudioContext) {
-    const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3.5; comp.attack.value = 0.006; comp.release.value = 0.25; this.out = c.createGain(); this.out.connect(comp).connect(c.destination);
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3.5; comp.attack.value = 0.006; comp.release.value = 0.25; this.out = c.createGain(); const top = c.createDynamicsCompressor(); top.threshold.value = -4; top.knee.value = 2; top.ratio.value = 20; top.attack.value = 0.001; top.release.value = 0.08; this.end = c.createGain(); this.end.gain.value = 0.9; // many sounds at once never crackle
+    this.out.connect(comp).connect(top).connect(this.end).connect(c.destination);
     const g = (v: number) => { const x = c.createGain(); x.gain.value = v; x.connect(this.out); return x; }; this.bus = { music: g(1), voice: g(1), fx: g(1), nature: g(1), ui: g(1) };
     this.white = this.noise(2, false); this.pink = this.noise(4, true);
     // a small room: two seconds of dying noise
