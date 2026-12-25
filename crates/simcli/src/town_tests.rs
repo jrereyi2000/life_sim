@@ -123,7 +123,8 @@ fn guests_ring_and_are_let_in() {
 #[test]
 fn a_dinner_party_eats_together() {
     let mut good = 0;
-    for seed in 1..=4 {
+    let most = if std::env::var("ALL").is_ok() { 24 } else { 8 };
+    for seed in 1..=most {
         let mut s = town(seed);
         let host = who(&s, "Emil");
         play(&mut s, host);
@@ -147,7 +148,7 @@ fn a_dinner_party_eats_together() {
         let table = p["goals"].as_array().unwrap().iter().find(|g| g["id"] == "table").unwrap()["got"].as_f64().unwrap();
         good += (table >= 3.0) as u32;
     }
-    assert!(good >= 3, "only {good} of 4 dinners sat down together");
+    assert!(good * 4 >= most as u32 * 3, "only {good} of {most} dinners sat down together");
 }
 
 #[test]

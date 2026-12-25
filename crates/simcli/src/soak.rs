@@ -55,6 +55,8 @@ pub fn family(d: &Arc<Defs>, seed: u64) -> Sim {
     let funds = 1500 + s.w.rng.below(10) as i32 * 1500;
     let home = s.w.random_household(d, lot, 200_000);
     s.w.settings.active = home;
+    // Nobody is there to answer their questions.
+    s.w.settings.free_life_choices = true;
     let n = s.w.homes.get(home).unwrap().members.len();
     // One double bed (2) and one child's bed stand there already.
     let couple = s.w.people.iter().filter(|p| p.partner != 0).count() == 2;
