@@ -8,7 +8,7 @@ const data = await (await fetch(at + 'data.json')).json(), names = name === 'all
 for (const s of names) {
   const p = await b.newPage({ viewport: { width: W, height: H } }), shots = []; p.on('pageerror', e => console.log('ERR', e.message.slice(0, 300))); p.on('console', m => { if (/replay:/.test(m.text())) console.log('  ', m.text().slice(0, 200)); });
   await p.goto(`${at}?manual=1&q=${A.q ?? 'low'}&replay=${s}`); await p.waitForFunction(() => window.__aw?.ready, null, { timeout: 180000 });
-  await p.evaluate(() => { const aw = window.__aw; aw.world.instant = true; aw.world.view.still = true; const c = document.createElement('style'); c.textContent = '#ui>:not(.replaybar):not(.bubbles):not(.day){display:none!important}'; document.head.append(c); });
+  await p.evaluate(() => { const aw = window.__aw; aw.world.instant = aw.world.cam.instant = true; aw.world.view.still = true; const c = document.createElement('style'); c.textContent = '#ui>:not(.replaybar):not(.bubbles):not(.day){display:none!important}'; document.head.append(c); });
   for (let i = 0; i < n; i++) {
     await p.evaluate(async f => { const aw = window.__aw, r = aw.ui.replay.scene, want = Math.round(r.start + r.length * f), k = want - aw.loop.b.tick; if (k > 0) aw.loop.advance(k); aw.loop.now = aw.loop.b.tick; aw.ui.replay.look(true); aw.ui.refresh(); await aw.settled(8000); await aw.frames(4); await aw.photo(); }, (i + 1) / n);
     shots.push((await p.screenshot({ type: 'jpeg', quality: 85 })).toString('base64'));

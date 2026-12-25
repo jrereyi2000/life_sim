@@ -54,7 +54,7 @@ Owner paths: client/** (not client/src/characters), root package.json, tools/sta
 - Town UI: ui/phone.ts (people, parties, map, paper, services, family tree), ui/live.ts (party panel, doorbell, plea, fire), ui/title.ts (front page, new game; `?menu=1`, skipped with manual/noui/world/play), ui/keys.ts (remap), text log (L). replay/replay.ts plays data/replays (`?replay=ID`).
 - Replays: loop.script gives orders at exact ticks; `node tools/shots/replay.mjs all out.png` checks the hashes in the browser and makes contact sheets. data.json keeps numbers as written (37.0), else hashes differ from the native ones.
 - All steps of the order are done; every smoke part passes and all replays match (sim at fb5a733). When sim rules change, scenes must be recorded again (`simcli replay all --record`), otherwise smoke part `replay` fails.
-- Exact next step: look at it on a real graphics card (WebGPU canvas, frame rates, `?bench=1`), then ideas: chimneys, trees that fade when they stand before the house, `venue` prices when buying.
+- Exact next step: look at it on a real graphics card (WebGPU canvas, frame rates, `?bench=1`), then ideas: chimneys, `venue` prices when buying.
 
 ## Level 4 (sim)
 Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, docs/SOAK.md, tools/town/**. **Done**: town, venues, visits, love and family, parties, unplayed homes, five replays, casts/household/lot files, fire, trait readability, soak (docs/SOAK.md).

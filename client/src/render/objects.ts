@@ -138,6 +138,11 @@ export class ObjectLayer {
     return g.get('all');
   }
 
+  /** Does this tree stand between the eye and what it looks at? Then it is left out; its shadow stays. */
+  private between(p: Placed, eye: THREE.Vector3, target: THREE.Vector3): boolean {
+    const b = p.box, h = b.max.y, r = h * 0.34, dx = target.x - eye.x, dy = target.y + 1 - eye.y, dz = target.z - eye.z, cx = p.pos.x - eye.x, cy = p.pos.y + h * 0.62 - eye.y, cz = p.pos.z - eye.z;
+    const t = THREE.MathUtils.clamp((cx * dx + cy * dy + cz * dz) / (dx * dx + dy * dy + dz * dz), 0, 1); return Math.hypot(cx - dx * t, (cy - dy * t) * Math.min(1, r / (h * 0.4)), cz - dz * t) < r + 0.6;
+  }
   /** Re-sort things into batches. Cheap: only matrices move. */
   refresh(camera: THREE.PerspectiveCamera, target: THREE.Vector3, force = false) {
     const eye = camera.position, dist = eye.distanceTo(target); camera.getWorldDirection(this.look);
@@ -153,7 +158,7 @@ export class ObjectLayer {
       const actor = this.actors.get(p.s.id);
       if (actor) { actor.root.visible = p.vis; continue; }
       if (near && p.def.place !== 'rug' && p.s.id !== this.held && (p.vis || !p.inside || p.s.lot === this.shadeLot)) { const sk = `${p.model}|${+p.look.closed}${+p.look.made}`, a = shade.get(sk); if (a) a.p.push(p); else shade.set(sk, { p: [p], model, look: p.look }); }
-      if (!p.vis || !seen(p)) continue; const de = p.pos.distanceTo(eye); if (de * 0.0042 > p.r) continue; // smaller than a few pixels
+      if (!p.vis || !seen(p) || (dist < 42 && !p.inside && p.model.startsWith('tree') && this.between(p, eye, target))) continue; const de = p.pos.distanceTo(eye); if (de * 0.0042 > p.r) continue; // smaller than a few pixels
       const lod = de > (p.prop || !p.inside ? Math.max(this.lodDist, 12) : this.lodDist) ? 1 : 0, L = p.look;
       const k = `${p.model}|${p.s.swatch}|${+L.on}${+L.water}${+L.flame}${+L.closed}${+L.made}|${lod}`, a = want.get(k);
       if (a) a.p.push(p); else want.set(k, { p: [p], model, look: { ...L }, lod });
