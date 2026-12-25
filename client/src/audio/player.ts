@@ -44,7 +44,7 @@ export class Sound {
     this.band = new Band(b, b.bus.music); voices.at = { ctx: c, to: b.bus.voice, wet: b.room }; this.levels(true);
   }
   /** The sliders in the settings. */
-  levels(now = false) { const b = this.b, v = this.ui.settings.sound; if (!b) return; const t = this.ctx!.currentTime, set = (g: GainNode, x: number, k = 0.08) => { if (now) g.gain.value = x; else g.gain.setTargetAtTime(x, t, k); }, sq = (x: number) => x * x; set(b.out, v.off ? 0 : sq(v.all) * 1.5); set(b.bus.music, sq(v.music) * 1.7 * this.duck, 0.7); set(b.bus.voice, sq(v.voice) * 1.5); set(b.bus.fx, sq(v.fx) * 2.2); set(b.bus.ui, sq(v.fx) * 1.6); set(b.bus.nature, sq(v.nature) * 2); }
+  levels(now = false) { const b = this.b, v = this.ui.settings.sound; if (!b) return; const t = this.ctx!.currentTime, set = (g: GainNode, x: number, k = 0.08) => { if (now) g.gain.value = x; else g.gain.setTargetAtTime(x, t, k); }, sq = (x: number) => x * x; set(b.out, v.off ? 0 : sq(v.all) * 2.6); set(b.bus.music, sq(v.music) * 1.7 * this.duck, 0.7); set(b.bus.voice, sq(v.voice) * 1.5); set(b.bus.fx, sq(v.fx) * 2.2); set(b.bus.ui, sq(v.fx) * 1.6); set(b.bus.nature, sq(v.nature) * 2); }
 
   /** How loud and how far to the side something at a place is. */
   private ear(s: Spot): { g: number; pan: number } {
