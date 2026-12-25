@@ -12,7 +12,8 @@ import { Mirror } from './render/mirror';
 import { grow } from './render/plants';
 import { View } from './render/view';
 import { CameraRig } from './render/camera';
-import { boards, dress, type Prop } from './render/town';
+import { Clutter, type Home } from './render/clutter';
+import { boards, dress, facade, type Prop } from './render/town';
 import type { Quality } from './render/quality';
 import { joinParts } from './render/glb';
 import { Extras, crops, dyed } from './render/extras';
@@ -67,6 +68,7 @@ export class World {
     progress('Mixing paint'); await this.lib.load(); this.field.paint = id => { let c = this.paints.get(id); if (!c) { const e = surfaceEntry(id, this.surfaces, this.lib.library), t = new THREE.Color(e.tint ?? '#ffffff'), m = this.lib.library[e.tex]?.mean ?? [0.6, 0.6, 0.6]; this.paints.set(id, c = [t.r * m[0], t.g * m[1], t.b * m[2]]); } return c; };
     progress('Opening the curtains'); await this.view.init();
     this.ground = new Ground(this.lib, this.q, this.defs);
+    if (this.q.clutter) this.view.scene.add((this.clutter = new Clutter(this.store, this.lib, this.objects.placed, this.q.clutter)).group);
     if (this.q.mirrors) this.view.scene.add((this.mirror = new Mirror(this.store, this.objects.placed)).group);
     this.view.scene.add(this.ground.group, this.objects.group, this.people.group, this.ghosts.group, this.extras.group, this.loose, this.effects.mesh);
     this.loop.on({ static: (s, w) => this.setStatic(s, w), snapshot: s => this.snapshot(s), events: e => this.events(e) });
@@ -98,11 +100,24 @@ export class World {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const l of s.lots) { x0 = Math.min(x0, l.x); x1 = Math.max(x1, l.x + l.w); z0 = Math.min(z0, l.z); z1 = Math.max(z1, l.z + l.d); }
     this.cam.bounds = { x0: x0 - 8, x1: x1 + 8, z0: z0 - 8, z1: z1 + 10 };
     const sz = s.street.nodes.reduce((a, n) => a + n[1], 0) / Math.max(1, s.street.nodes.length); this.view.sky.south = sz < (z0 + z1) / 2 ? -1 : 1;
-    this.people.sync(w.people); this.home = w; this.extras.still();
+    this.people.sync(w.people); this.home = w; this.extras.still(); this.lived(s);
     this.fieldAt = -1e9; this.aimWalls(true); this.view.dirtyLamps();
   }
   private paints = new Map<string, number[]>();
-  private mirror: Mirror | null = null;
+  private mirror: Mirror | null = null; private clutter: Clutter | null = null;
+  /** Doors and occupants, for what lies about in the houses. */
+  private lived(s: StaticS) {
+    const c = this.clutter; if (!c) return; c.stamp++; c.front.clear(); c.inner.clear();
+    for (const lot of s.lots) {
+      const R = this.field.rooms.get(lot.id)!, f = lot.kind === 'home' ? facade(lot, R, this.defs) : null; if (!f) continue; const q = lot.walls.find(w => w.l === 0 && w.open && w.dir === f.dir && Math.abs(lot.x + w.x + (w.dir ? 0 : 0.5) - f.x) < 0.1 && Math.abs(lot.z + w.z + (w.dir ? 0.5 : 0) - f.z) < 0.1); if (!q) continue;
+      const id = openingId(lot.id, 0, q.dir, q.x, q.z), p = this.objects.placed.get(id); if (!p) continue; c.front.set(lot.id, id); c.inner.set(lot.id, Math.sin(p.yaw) * f.nx + Math.cos(p.yaw) * f.nz > 0 ? -1 : 1);
+    }
+  }
+  private homeOf = (lot: number): Home | null => {
+    if (this.lots.get(lot)?.view.lot.kind !== 'home') return { kids: 0, babies: 0, people: 2, rich: 0.5, bookish: false, messy: false, tidy: false, foodie: false }; const h = this.home.homes.find(q => q.lot === lot); if (!h) return null; // nobody lives there: bare rooms
+    const m = this.home.people.filter(p => h.members.includes(p.id) && !p.dead), tr = new Set<string>(); for (const p of m) try { for (const t of this.loop.query<{ traits?: (string | { id: string })[] }>({ q: 'person', id: p.id }).traits ?? []) tr.add(typeof t === 'string' ? t : t.id); } catch { /* a sim without that question */ }
+    return { kids: m.filter(p => /child|toddler/.test(p.stage)).length, babies: m.filter(p => /baby|infant/.test(p.stage)).length, people: m.length, rich: Math.min(1, h.funds / 20000), bookish: tr.has('bookish'), messy: tr.has('messy'), tidy: tr.has('tidy') && !tr.has('messy'), foodie: tr.has('foodie') };
+  };
   home!: WorldQ; private layout = ''; private props: Prop[] = []; private boards = new THREE.Group();
   /** The character module (factory, sliders, wardrobe lists), once it is loaded. */
   cast: any = null;
@@ -265,7 +280,7 @@ export class World {
     this.objects.update(dt, minute);
     if (!this.looseKey) this.placeItems(loop.b);
     this.people.perFrame = this.instant ? 99 : 1; this.people.pace = loop.pace; this.people.update(dt, loop.now, loop.people()); this.ghosts.update(loop.pace ? Math.min(0.1, dt * Math.min(3, loop.pace)) : 0, loop, this.people.make, this.instant);
-    this.mirror?.update(view.camera.position); this.extras.update(dt);
+    this.mirror?.update(view.camera.position); do this.clutter?.update(cam.target, this.activeLot, cam.level, this.showRoof, cam.dist, this.homeOf, id => this.lotFar(id)); while (this.instant && this.clutter?.busy); this.extras.update(dt);
     this.ground.update(view.camera.position, cam.target, cam.dist);
     // lamps and soft light
     this.effects.sources = [...this.objects.sources(), ...this.extras.smoke(view.camera.position)]; this.effects.update(this.reducedMotion ? dt * 0.4 : dt, view.camera);

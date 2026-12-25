@@ -32,7 +32,7 @@ export function exterior(h: TrimHost, l: number, out: QuadSet) {
     const s = side ? 1 : -1, run = h.runOf.get(`${l},${w.dir},${w.x},${w.z}`)!, paint = w.paint[side] || 'siding_lap', board = /siding|sage|navy|blue|mustard/.test(paint), brick = /brick/.test(paint), trim = brick || !board && !flat ? 'stone' : 'trim';
     /** A box on the outer face: u along the wall, v up, from `a` to `b` metres out. `kind` 1 = sinks away with the piece above an opening. */
     const put = (k: string, u0: number, u1: number, v0: number, v1: number, a: number, b: number, kind = 0, shade = 1) => {
-      const q: Quads = out.get(k); q.extra = [run, kind, y0, h.row]; const n0 = s * (T + a), n1 = s * (T + b), lo = Math.min(n0, n1), hi = Math.max(n0, n1);
+      const q: Quads = out.get(k); q.extra = [run, v0 > 0.26 ? 1 : kind, y0, h.row]; const n0 = s * (T + a), n1 = s * (T + b), lo = Math.min(n0, n1), hi = Math.max(n0, n1);
       if (w.dir) q.box(w.x + lo, y0 + v0, w.z + u0, w.x + hi, y0 + v1, w.z + u1, shade); else q.box(w.x + u0, y0 + v0, w.z + lo, w.x + u1, y0 + v1, w.z + hi, shade);
     };
     const X = w.x, Z = w.z, d = w.dir, on = [has(h, l, d, d ? X : X - 1, d ? Z - 1 : Z), has(h, l, d, d ? X : X + 1, d ? Z + 1 : Z)];

@@ -84,7 +84,7 @@ export class Sky {
     this.sunE.copy(sunC).multiplyScalar(this.sun.intensity * 0.8 * Math.max(0, up ? 1 : 0));
     const zen = mixc(1), hor = mixc(2), amb = mixn(5);
     this.uZen.value.copy(zen); this.uHor.value.copy(hor); this.uSun.value.copy(sunC); this.uDir.value.copy(this.toSun);
-    this.uSky.value.copy(zen).lerp(hor, 0.55).lerp(new THREE.Color(0.8, 0.8, 0.8), up ? 0.35 : 0.05).multiplyScalar(amb * 1.15);
+    this.uSky.value.copy(zen).lerp(hor, up ? 0.55 - 0.3 * Math.min(1, Math.max(0, (h - 18.5) / 1.6)) : 0.4).lerp(new THREE.Color(0.8, 0.8, 0.8), up ? 0.35 : 0.05).multiplyScalar(amb * 1.15);
     this.exposure = mixn(6);
     this.night = Math.min(1, Math.max(0, h < 12 ? (7 - h) / 1.2 : (h - 18) / 1.6));
     this.uNight.value = this.night;

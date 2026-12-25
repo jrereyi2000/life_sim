@@ -15,7 +15,7 @@ class FastSkeleton extends THREE.Skeleton {
   constructor(n: number) { super(Array.from({ length: n }, () => new THREE.Bone()), Array.from({ length: n }, () => new THREE.Matrix4())); this.next = new Float32Array(n * 16); for (let i = 0; i < n; i++) this.next[i * 16] = this.next[i * 16 + 5] = this.next[i * 16 + 10] = this.next[i * 16 + 15] = 1; this.update(); }
   update() { if (!this.next) return; this.boneMatrices!.set(this.next); if (this.boneTexture) this.boneTexture.needsUpdate = true; }
 }
-interface Foot { x: number; z: number; yaw: number; on: boolean; k: number; fx: number; fz: number; fyaw: number }
+interface Foot { x: number; z: number; yaw: number; on: boolean; k: number; fx: number; fz: number; fyaw: number; /** walking: where the ball of the foot stands, and how far the leg has been moved for it */ bx: number; bz: number; bon: boolean; ox: number; oz: number }
 const q0 = new Float32Array(4), q1 = new Float32Array(4), v0 = new Float32Array(3);
 
 /** everybody drawn now: pair clips look for their partner here */
@@ -33,7 +33,7 @@ export class Person3D {
   private rig; private skel: FastSkeleton; private meshes: { m: THREE.SkinnedMesh; lod: number }[] = []; private face!: Face;
   private L: Float32Array; private P: Float32Array; private Q: Float32Array; private pel = new Float32Array(3); private snap: Float32Array; private snapP = new Float32Array(3); private cur: Float32Array; private curP = new Float32Array(3); private O: Float32Array; private oP = new Float32Array(3); private T: Float32Array; private SP: Float32Array; private SQ: Float32Array; private ST: Float32Array;
   private clip: Clip | null = null; private age = 9; private fade = .25; private phase = Math.random(); private upW = 0; private up: Clip | null = null; private hipW = 0; private hipD = new Float32Array(3); private handW = { l: 0, r: 0 }; private carry = { l: 0, r: 0 };
-  private feet: Record<'l' | 'r', Foot> = { l: { x: 0, z: 0, yaw: 0, on: false, k: 1, fx: 0, fz: 0, fyaw: 0 }, r: { x: 0, z: 0, yaw: 0, on: false, k: 1, fx: 0, fz: 0, fyaw: 0 } };
+  private feet: Record<'l' | 'r', Foot> = { l: { x: 0, z: 0, yaw: 0, on: false, k: 1, fx: 0, fz: 0, fyaw: 0, bx: 0, bz: 0, bon: false, ox: 0, oz: 0 }, r: { x: 0, z: 0, yaw: 0, on: false, k: 1, fx: 0, fz: 0, fyaw: 0, bx: 0, bz: 0, bon: false, ox: 0, oz: 0 } };
   private ly = 0; private lp = 0; private t = Math.random() * 50; private dist = 0; private grab = 0; private posed!: Posed; private rest1 = .9; private outW = 0; private cushion: THREE.Mesh | null = null; private rest: Float32Array;
 
   constructor(readonly factory: CharacterFactory, appearance: Partial<Appearance>, readonly stage: string = 'adult', private outfitName = 'everyday') {
@@ -96,6 +96,7 @@ export class Person3D {
     for (const x of ['l', 'r'] as const) { const g = hands ? s.hands?.[x] : null; let on = 0; if (g) { toLocal(g, v0); const o = x === 'l' ? 0 : 3, mean = bank.palms(c), dx = v0[0] - mean[o] * k, dy = v0[1] - mean[o + 1] * (m.surface !== undefined ? 1 : k), dz = v0[2] - mean[o + 2] * k; on = 1 - ss(.32, .5, Math.hypot(dx, dy, dz)); if (on > 0) { const h = J['hand_' + x] * 3; const u = this.handW[x] * w; ik2(rig, L, P, Q, J['upperarm_' + x], J['lowerarm_' + x], J['hand_' + x], P[h] + dx, P[h + 1] + dy, P[h + 2] + dz, u); } } this.handW[x] += (on - this.handW[x]) * (1 - Math.exp(-dt * 9)); }
     // ---- feet
     if (!deep && s.posture !== 'lie') this.legs(dt, s, c, tm, sit, footDrop, cy, sy, toLocal);
+    { const g = this.upW > .05 && this.up?.meta.group === 'talk' ? this.upW : m.group === 'talk' ? w : 0; if (g > 0) for (const x of ['l', 'r'] as const) if (!(x === 'l' ? s.heldL : s.heldR)) fingers(this.posed, x, name === 'talk_angry' || this.up?.name === 'talk_angry' ? 'cup' : 'relax', g * (.5 + .22 * Math.sin(this.t * 1.7 + (x === 'l' ? 1 : 0)))); } // loose hands, never a stiff star
     const belly = Math.max(0, (this.appearance.weight ?? .5) - .5) * .12; if (s.carries) { let from: THREE.Vector3 | null = null; if (s.carryAt) { toLocal(s.carryAt, v0); from = TV.set(v0[0], v0[1], v0[2]); } carrySmall(this.posed, s.carries, dt, this.embrace, s.carryW ?? 1, belly, this.cradle.pos, this.cradle.turn, from); this.object.updateMatrix(); this.cradle.pos.applyMatrix4(this.object.matrix); this.cradle.turn.premultiply(this.object.quaternion); }
     this.twist(); T[J.eye_l * 3] = b.lt[J.eye_l * 3]; { const any = s.heldR || s.heldL || s.front; this.grab = any ? Math.min(1, this.grab + dt / .22) : 0; if (any || this.held.r.object || this.held.l.object || this.held.set.object) holdThings(this.posed, s, name, dt, this.held, ss(0, 1, this.grab), belly); } this.twist(); rig.fk(L, T, P, Q); this.write(); this.hipsAt.pos.set(P[3], P[4], P[5]).applyQuaternion(this.object.quaternion).add(this.object.position); this.hipsAt.turn.copy(this.object.quaternion);
     if (s.boost || this.cushion) this.booster(s, P[J.pelvis * 3], P[J.pelvis * 3 + 1] - .092 * b.scale[J.pelvis], P[J.pelvis * 3 + 2]);
@@ -163,7 +164,7 @@ export class Person3D {
   /** height of the shoulders above the floor, standing straight */
   private get shoulder() { return this.built.bind[this.rig.ix.upperarm_l * 3 + 1]; }
   private stoop(dt: number, mate: Person3D | null, name: string) {
-    const b = this.bow; let down = 0, lean = 0, step = 0; if (mate) { const d = this.shoulder - mate.shoulder, near = !MEET.test(name), leg = this.built.legScale, most = (near ? .40 : .24) * leg; if (d > .06) { down = Math.min(most, (d - .06) * (near ? .62 : .40)); lean = Math.min(near ? .55 : .42, Math.max(0, d - .06 - down) * (near ? 1.0 : .7)); step = near ? -.02 - down * .10 : Math.min(.34, d * .62); } }
+    const b = this.bow; let down = 0, lean = 0, step = 0; if (mate) { const d = this.shoulder - mate.shoulder, near = !MEET.test(name), leg = this.built.legScale, most = (near ? .40 : .24) * leg; if (d > .06) { down = Math.min(most, (d - .06) * (near ? .62 : .16)); lean = Math.min(near ? .55 : .66, Math.max(0, d - .06 - down) * (near ? 1.0 : 1.25)); step = near ? -.02 - down * .10 : Math.min(.34, d * .62); } }
     const k = 1 - Math.exp(-dt * 7); b[0] += (down - b[0]) * k; b[2] += (lean - b[2]) * k; b[1] += (step - b[1]) * k; const back = this.bowBack = Math.sin(b[2]) * .12 + b[0] * .10; if (b[0] + b[2] < .002) { b[0] = b[1] = b[2] = this.bowBack = 0; return; }
     this.pel[1] -= b[0]; this.pel[2] += b[1] - back; this.lean('spine_01', b[2] * .45); this.lean('spine_02', b[2] * .35); this.lean('spine_03', b[2] * .2); this.lean('neck_01', -b[2] * .35);
   }
@@ -176,7 +177,7 @@ export class Person3D {
       const h = J['hand_' + x] * 3, sh = J['upperarm_' + x] * 3; let X, Y, Z;
       if (meet) { const r = (ra + rb) / 2, low = Math.min(P[sh + 1], mate.P[sh + 1]), top = low + .42 * Math.min(ra, rb); X = SP[h] * r; Y = Math.min(SP[h + 1] * (r * .55 + Math.min(ra, rb) * .45), top); Z = SP[h + 2] + (gap - d) / 2 + (ra - rb) * .42 * d; }
       else {
-        const MS = mate.SP, y = SP[h + 1], j = (y > 1.5 ? J.Head : y > 1.18 ? J.spine_03 : y > 1.0 ? J.spine_01 : J.pelvis), k = mate.built.scale[j], qx = -SP[h] - MS[j * 3], qy = y - MS[j * 3 + 1], qz = d - SP[h + 2] - MS[j * 3 + 2], bx = mate.P[j * 3] + qx * k, by = mate.P[j * 3 + 1] + qy * k, bz = mate.P[j * 3 + 2] + qz * k;
+        const MS = mate.SP, y = SP[h + 1], j = (y > 1.5 ? J.Head : y > 1.18 ? J.spine_03 : y > 1.0 ? J.spine_01 : J.pelvis), k = mate.built.scale[j], qx = -SP[h] - MS[j * 3], qy = y - MS[j * 3 + 1], qz = d - SP[h + 2] - MS[j * 3 + 2], fat = 1 + (Math.max(0, (mate.appearance.weight ?? .5) - .42) * .26 + Math.max(0, (mate.appearance.muscle ?? .5) - .4) * .10 + .022) / (Math.hypot(qx, qz) || 1), bx = mate.P[j * 3] + qx * k * fat, by = mate.P[j * 3 + 1] + qy * k, bz = mate.P[j * 3 + 2] + qz * k * fat;
         const wx = B.position.x + cb * bx + sb * bz - A.position.x, wz = B.position.z - sb * bx + cb * bz - A.position.z; X = ca * wx - sa * wz; Z = sa * wx + ca * wz; Y = Math.min(B.position.y + by - A.position.y, P[sh + 1] + .16);
         if (MS[J.Head * 3 + 1] < .5) continue; // the partner has not been posed yet
       }
@@ -202,7 +203,14 @@ export class Person3D {
         const other = this.feet[x === 'l' ? 'r' : 'l'], off = Math.hypot(wx - f.x, wz - f.z); if (off > 1.2) { f.x = wx; f.z = wz; f.yaw = s.yaw; f.k = 1; } if (f.k >= 1 && other.k >= 1 && (off > .085 || Math.abs(wrapPi(s.yaw - f.yaw)) > .5)) { f.fx = f.x; f.fz = f.z; f.fyaw = f.yaw; f.k = 0; }
         let lx = f.x, lz = f.z, lyaw = f.yaw, lift = 0; if (f.k < 1) { f.k = Math.min(1, f.k + dt / .26); const u = ss(0, 1, f.k); f.x = wx; f.z = wz; f.yaw = s.yaw; lx = f.fx + (wx - f.fx) * u; lz = f.fz + (wz - f.fz) * u; lyaw = f.fyaw + wrapPi(s.yaw - f.fyaw) * u; lift = Math.sin(u * Math.PI) * .055; }
         const px = lx - s.pos.x, pz = lz - s.pos.z; tx = cy * px - sy * pz; tz = sy * px + cy * pz; ty += lift; dq = wrapPi(lyaw - s.yaw);
-      } else f.on = false;
+      } else {
+        f.on = false; if (c.meta.group === 'move' && s.speed > .05) { // the ball of the foot stays where it came down until it leaves the ground
+          const B = J['ball_' + x] * 3, wx = s.pos.x + cy * P[B] + sy * P[B + 2], wz = s.pos.z - sy * P[B] + cy * P[B + 2], down = (f.bon || c.planted(x, tm)) && P[B + 1] < rig.tp[B + 1] * this.built.scale[J['ball_' + x]] + .010;
+          if (down && !f.bon) { f.bon = true; f.bx = wx + f.ox; f.bz = wz + f.oz; } if (!down) f.bon = false;
+          if (f.bon) { f.ox = f.bx - wx; f.oz = f.bz - wz; if (Math.hypot(f.ox, f.oz) > .24 * this.built.legScale) f.bon = false; } else { const d = Math.exp(-dt * 11); f.ox *= d; f.oz *= d; }
+          tx += cy * f.ox - sy * f.oz; tz += sy * f.ox + cy * f.oz;
+        } else { f.ox = f.oz = 0; f.bon = false; }
+      }
       if (Math.abs(tx - P[A]) + Math.abs(ty - P[A + 1]) + Math.abs(tz - P[A + 2]) > 2e-4 && w > 0) ik2(rig, L, P, Q, J['thigh_' + x], J['calf_' + x], a, tx, ty, tz, w, 0, 0, 1);
       if (dq) { axis(q0, 0, 1, 0, dq); qmul(Q, a * 4, q0, 0, Q, a * 4); qdiv(L, a * 4, Q, J['calf_' + x] * 4, Q, a * 4); }
     }

@@ -214,7 +214,7 @@ export class RoomField {
         if (room[i]) {
           const q = rooms[room[i]], m = q.n / (RES * RES);
           br = (q.r / q.n * 0.46 + q.add[0] / (m + 5) * 0.62) * q.tint[0]; bg = (q.g / q.n * 0.46 + q.add[1] / (m + 5) * 0.62) * q.tint[1]; bb = (q.b / q.n * 0.46 + q.add[2] / (m + 5) * 0.62) * q.tint[2];
-          const near = S[i] * 2.2, all = 0.12 + q.s / q.n * 0.7; s = Math.min(1.25, near + all); sf = near / (near + all); // bright at the window, dim in the far corner
+          const near = S[i] * 2.2, all = 0.2 + q.s / q.n * 0.75; s = Math.min(1.25, near + all); sf = near / (near + all); // bright at the window, dim in the far corner
           r *= this.share; g *= this.share; b *= this.share;
         }
         const focus = r + g + b > 0 ? (r + g + b) / (r + g + b + br + bg + bb) : 0, k = (base + ((i / W) | 0) * C + i % W) * 4;
