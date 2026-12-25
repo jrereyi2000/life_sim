@@ -5,8 +5,9 @@ import { joinParts, parseGlb, type Model } from './glb';
 import { grow } from './plants';
 import type { Source } from './effects';
 import type { Lamp } from './field';
+import { townDef, type Prop } from './town';
 
-const UP = new THREE.Vector3(0, 1, 0);
+const UP = new THREE.Vector3(0, 1, 0), PROP = -1e9;
 export const SHADOW_ONLY = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
 
 /** Model files by name, loaded once. */
@@ -39,7 +40,7 @@ function partVisible(n: string, k: Look): boolean {
   return true;
 }
 
-export interface Placed { s: ObjS; def: ObjDef; model: string; matrix: THREE.Matrix4; pos: THREE.Vector3; yaw: number; level: number; look: Look; live: SnapObj | undefined; hangs: string | null; vis: boolean; far: boolean; group: string; box: THREE.Box3 }
+export interface Placed { s: ObjS; def: ObjDef; model: string; matrix: THREE.Matrix4; pos: THREE.Vector3; yaw: number; level: number; look: Look; live: SnapObj | undefined; hangs: string | null; vis: boolean; far: boolean; group: string; box: THREE.Box3; /** folder of the model */ dir: string; /** street furniture: drawn, but nobody can use it */ prop: boolean; /** in a room */ inside: boolean; r: number }
 
 interface Batch { meshes: THREE.InstancedMesh[]; shadow: THREE.InstancedMesh | null; ids: number[]; cap: number }
 interface Actor { root: THREE.Group; parts: { node: THREE.Group; extras: any; base: THREE.Vector3; name: string }[]; open: number; goal: number; key: string; slide: number }
@@ -61,23 +62,24 @@ export class ObjectLayer {
 
   constructor(private store: ModelStore, private lib: MaterialLibrary, private defs: Map<string, ObjDef>) {}
 
-  setAll(list: ObjS[], extra: { id: number; def: string; level: number; x: number; y: number; z: number; yaw: number; swatch: string; lot: number; wall: string }[], live: Map<number, SnapObj>) {
-    this.placed.clear();
-    const add = (s: ObjS, yaw: number, wall: string | null) => {
-      const def = this.defs.get(s.def); if (!def) return;
+  setAll(list: ObjS[], extra: { id: number; def: string; level: number; x: number; y: number; z: number; yaw: number; swatch: string; lot: number; wall: string }[], live: Map<number, SnapObj>, props: Prop[] = [], inside: (s: ObjS) => boolean = () => false) {
+    this.placed.clear(); this.version++;
+    const add = (s: ObjS, yaw: number, wall: string | null, q?: Prop) => {
+      const def = q?.dir === 'town' ? townDef(q.model) : this.defs.get(s.def); if (!def) return; const dir = q?.dir ?? 'objects', k = q?.scale ?? 1;
       const y = (def.place === 'ceiling' ? 2.8 : s.y) + s.level * 3 + (def.place === 'rug' ? 0.004 : 0);
-      const pos = new THREE.Vector3(s.x, y, s.z), matrix = new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromAxisAngle(UP, yaw), new THREE.Vector3(1, 1, 1));
+      const pos = new THREE.Vector3(s.x, y, s.z), matrix = new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromAxisAngle(UP, yaw), new THREE.Vector3(k, k, k));
       const [w, h, d] = def.size, box = new THREE.Box3(new THREE.Vector3(-w / 2, def.place === 'ceiling' ? -h : 0, -d / 2), new THREE.Vector3(w / 2, def.place === 'ceiling' ? 0 : h, d / 2));
-      this.placed.set(s.id, { s, def, model: def.model, matrix, pos, yaw, level: s.level, look: { on: false, water: false, flame: false, closed: false, made: true }, live: live.get(s.id), hangs: wall, vis: true, far: false, group: '', box });
-      if (this.store.peek('objects', def.model) === undefined) void this.store.load('objects', def.model).then(m => { if (!m) { this.missing.add(def.model); this.store.put('objects', def.model, grow(def.model, def)); } this.dirty = true; });
+      this.placed.set(s.id, { s, def, model: def.model, matrix, pos, yaw, level: s.level, look: { on: false, water: false, flame: false, closed: false, made: true }, live: live.get(s.id), hangs: wall, vis: true, far: false, group: '', box, dir, prop: !!q, inside: !q && !wall && inside(s), r: Math.hypot(w, h, d) * k * (def.model.startsWith('tree') ? 1.4 : 0.6) + 0.3 });
+      if (this.store.peek(dir, def.model) === undefined) void this.store.load(dir, def.model).then(m => { if (!m) { this.missing.add(def.model); this.store.put(dir, def.model, grow(def.model, def)); } this.dirty = true; });
     };
     for (const o of list) add(o, o.rot * Math.PI / 4, null);
     for (const e of extra) add({ ...e, rot: 0 }, e.yaw, e.wall);
+    props.forEach((q, i) => add({ id: PROP - i, def: q.model, lot: 0, level: 0, x: q.x, y: q.y, z: q.z, rot: 0, swatch: q.swatch }, q.yaw, null, q));
     for (const id of [...this.actors.keys()]) if (!this.placed.has(id)) this.dropActor(id);
     this.dirty = true;
   }
 
-  liveChanged(o: SnapObj) { const p = this.placed.get(o.id); if (p) { p.live = o; this.dirty = true; } }
+  liveChanged(o: SnapObj) { const p = this.placed.get(o.id); if (p) { p.live = o; this.dirty = true; this.version++; } }
 
   lampOn(p: Placed): boolean {
     if (!p.def.light) return false;
@@ -137,18 +139,22 @@ export class ObjectLayer {
   }
 
   /** Re-sort things into batches. Cheap: only matrices move. */
-  refresh(eye: THREE.Vector3, force = false) {
-    if (!force && !this.dirty && eye.distanceTo(this.eye) < 2.5) return;
-    this.dirty = false; this.eye.copy(eye);
+  refresh(camera: THREE.PerspectiveCamera, target: THREE.Vector3, force = false) {
+    const eye = camera.position, dist = eye.distanceTo(target); camera.getWorldDirection(this.look);
+    if (!force && !this.dirty && eye.distanceTo(this.eye) < Math.max(1.2, dist * 0.06) && this.look.dot(this.lookWas) > 0.992) return;
+    this.dirty = false; this.eye.copy(eye); this.lookWas.copy(this.look);
+    // what the camera sees now and after a small move
+    const wide = this.wide; wide.copy(camera); wide.fov = camera.fov + 18; wide.aspect = camera.aspect * 1.12; wide.updateProjectionMatrix(); wide.updateMatrixWorld(true); this.frustum.setFromProjectionMatrix(this.pv.multiplyMatrices(wide.projectionMatrix, wide.matrixWorldInverse), camera.coordinateSystem);
+    const shadeR = this.shadeRange(dist), seen = (p: Placed) => { this.ball.center.copy(p.pos); this.ball.center.y += p.box.max.y / 2; this.ball.radius = p.r; return this.frustum.intersectsSphere(this.ball); };
     const want = new Map<string, { p: Placed[]; model: Model; look: Look; lod: 0 | 1 }>(), shade = new Map<string, { p: Placed[]; model: Model; look: Look }>();
     for (const p of this.placed.values()) {
-      const model = this.store.peek('objects', p.model); if (!model) continue;
-      this.read(p); p.vis = p.s.id !== this.held && this.visible(p);
+      const model = this.store.peek(p.dir, p.model); if (!model) continue;
+      this.read(p); p.vis = p.s.id !== this.held && this.visible(p); const near = Math.hypot(p.pos.x - target.x, p.pos.z - target.z) < shadeR;
       const actor = this.actors.get(p.s.id);
       if (actor) { actor.root.visible = p.vis; continue; }
-      if (p.def.place !== 'rug' && p.s.id !== this.held) { const sk = `${p.model}|${+p.look.closed}${+p.look.made}`, a = shade.get(sk); if (a) a.p.push(p); else shade.set(sk, { p: [p], model, look: p.look }); }
-      if (!p.vis) continue;
-      const lod = p.pos.distanceTo(eye) > this.lodDist ? 1 : 0, L = p.look;
+      if (near && p.def.place !== 'rug' && p.s.id !== this.held && (p.vis || !p.inside || p.s.lot === this.shadeLot)) { const sk = `${p.model}|${+p.look.closed}${+p.look.made}`, a = shade.get(sk); if (a) a.p.push(p); else shade.set(sk, { p: [p], model, look: p.look }); }
+      if (!p.vis || !seen(p)) continue; const de = p.pos.distanceTo(eye); if (de * 0.0042 > p.r) continue; // smaller than a few pixels
+      const lod = de > (p.prop || !p.inside ? Math.max(this.lodDist, 12) : this.lodDist) ? 1 : 0, L = p.look;
       const k = `${p.model}|${p.s.swatch}|${+L.on}${+L.water}${+L.flame}${+L.closed}${+L.made}|${lod}`, a = want.get(k);
       if (a) a.p.push(p); else want.set(k, { p: [p], model, look: { ...L }, lod });
     }
@@ -185,6 +191,10 @@ export class ObjectLayer {
       const m = b.meshes[0]; m.visible = true; m.count = w.p.length; w.p.forEach((p, i) => m.setMatrixAt(i, p.matrix)); m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere();
     }
   }
+  private version = 0;
+  private look = new THREE.Vector3(); private lookWas = new THREE.Vector3(); private wide = new THREE.PerspectiveCamera(); private frustum = new THREE.Frustum(); private pv = new THREE.Matrix4(); private ball = new THREE.Sphere();
+  /** How far from the point looked at things throw shadows, and the lot whose inside does too. */
+  shadeRange = (dist: number) => dist * 0.9 + 24; shadeLot = 0;
   touch() { this.dirty = true; }
   /** One object that is in the player's hand and drawn elsewhere. */
   held = 0;
@@ -248,8 +258,10 @@ export class ObjectLayer {
     return out;
   }
 
+  private lampList: Lamp[] = []; private lampKey = '';
   lamps(): Lamp[] {
-    const out: Lamp[] = [];
+    const key = `${this.version}|${this.night > 0.35}`; if (key === this.lampKey) return this.lampList; this.lampKey = key;
+    const out: Lamp[] = this.lampList = [];
     for (const p of this.placed.values()) {
       const L = p.def.light; if (!L || !this.lampOn(p)) continue;
       const v = new THREE.Vector3(...L.pos).applyMatrix4(p.matrix);
@@ -264,7 +276,7 @@ export class ObjectLayer {
     let best: { p: Placed; t: number } | null = null;
     const inv = new THREE.Matrix4(), r = new THREE.Ray(), v = new THREE.Vector3();
     for (const p of this.placed.values()) {
-      if (!p.vis || p.def.place === 'opening' && !p.def.stairs) continue;
+      if (!p.vis || p.prop || p.def.place === 'opening' && !p.def.stairs) continue;
       inv.copy(p.matrix).invert(); r.copy(ray).applyMatrix4(inv);
       const hit = r.intersectBox(p.box, v); if (!hit) continue;
       const t = v.applyMatrix4(p.matrix).distanceTo(ray.origin) + (p.def.place === 'rug' ? 0.3 : 0) - (p.s.parent ? 0.15 : 0);

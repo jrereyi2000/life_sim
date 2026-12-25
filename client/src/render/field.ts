@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, clamp, dot, float, floor, fract, max, mix, normalWorld, positionWorld, step, texture, textureLoad, uniform, vec2, vec4, ivec2, int } from './tsl';
+import { Fn, clamp, dot, float, floor, fract, max, mix, normalWorld, positionWorld, smoothstep, step, texture, textureLoad, uniform, vec2, vec4 , ivec2, int } from './tsl';
 import type { LotS, ObjDef } from '../sim/types';
 
 const RES = 4;            // cells per metre
@@ -37,76 +37,89 @@ export const roomAt = (r: Rooms, l: number, x: number, z: number) => (l < 0 || l
 
 /**
  * Light that is not traced by shadow maps: daylight that comes in through windows, sun bounced off floors, every lamp's
- * soft share and its bounce. Stored on a 25 cm grid per storey, computed with the walls in the way, so nothing leaks between rooms.
+ * soft share and its bounce. Every lot has its own small pictures (25 cm grid, one per storey), computed with the walls in the
+ * way so that nothing leaks between rooms, and only when something in that lot changed. The streets between have one coarse picture.
  */
 export class RoomField {
   x0 = 0; z0 = 0; w = 4; d = 4;
-  light!: THREE.DataTexture;
-  dir!: THREE.DataTexture;
-  bits!: THREE.DataTexture;
-  private L!: Uint16Array;
-  private Dd!: Uint8Array;
-  private B!: Uint8Array;
+  private S = 24; private n = 1;           // side of a lot's picture in metres, number of lots
+  private light!: THREE.DataArrayTexture; private dir!: THREE.DataArrayTexture; private map!: THREE.DataTexture; private open!: THREE.DataTexture;
+  private L!: Uint16Array; private Dd!: Uint8Array; private B!: Uint8Array; private O!: Uint16Array;
   readonly rooms = new Map<number, Rooms>();
   private lots: LotS[] = [];
   private defs!: Map<string, ObjDef>;
-  private edge = new Map<number, number>();
+  private edge = new Float32Array(1);
   readonly uOrigin = uniform(new THREE.Vector2());
   readonly uSize = uniform(new THREE.Vector2(4, 4));
+  private uSide = uniform(24);
   readonly uSky = uniform(new THREE.Color(1, 1, 1));
-  readonly uIndoor = uniform(1);
-  private nodes: { light: any; dir: any; bits: any };
-  ms = 0;
+  private nodes: { light: any; dir: any; map: any; open: any };
+  /** Milliseconds the last piece of work took, and the longest so far. */
+  ms = 0; worst = 0;
+  private todo = new Map<number, number>();  // lot index -> how urgent (0 first)
+  private seen: string[] = []; private sunAt: number[] = []; private outKey = '';
+  private lamps: Lamp[] = []; private sun = new THREE.Vector3(0, 1, 0); private sunE = new THREE.Color(); private share = 1; private stamp = 0;
+  /** Light in each lit room (lot id * 1000 + storey * 100 + room), for windows seen from the street. */
+  readonly glow = new Map<number, THREE.Color>();
+  onGlow = () => {};
 
   constructor() {
-    this.alloc(4, 4);
-    this.nodes = { light: texture(this.light), dir: texture(this.dir), bits: texture(this.bits) };
+    this.alloc(4, 4, 24, 1);
+    this.nodes = { light: texture(this.light), dir: texture(this.dir), map: texture(this.map), open: texture(this.open) };
   }
 
-  private alloc(w: number, d: number) {
-    this.w = w; this.d = d;
-    const W = w * RES, H = d * RES * LEVELS;
-    this.L = new Uint16Array(W * H * 4); this.Dd = new Uint8Array(W * H * 4).fill(128); this.B = new Uint8Array(w * d * LEVELS * 4);
-    this.light?.dispose(); this.dir?.dispose(); this.bits?.dispose();
-    this.light = new THREE.DataTexture(this.L, W, H, THREE.RGBAFormat, THREE.HalfFloatType);
-    this.dir = new THREE.DataTexture(this.Dd, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
-    this.bits = new THREE.DataTexture(this.B, w, d * LEVELS, THREE.RGBAFormat, THREE.UnsignedByteType);
-    for (const t of [this.light, this.dir]) { t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; }
-    if (this.nodes) { this.nodes.light.value = this.light; this.nodes.dir.value = this.dir; this.nodes.bits.value = this.bits; }
+  private alloc(w: number, d: number, S: number, n: number) {
+    this.w = w; this.d = d; this.S = S; this.n = n;
+    const C = S * RES, N = C * C * n * LEVELS;
+    this.L = new Uint16Array(N * 4); this.Dd = new Uint8Array(N * 4).fill(128); this.B = new Uint8Array(w * d * LEVELS * 4); this.O = new Uint16Array(w * d * 4);
+    const one = THREE.DataUtils.toHalfFloat(1); for (let i = 3; i < this.L.length; i += 4) this.L[i] = one; for (let i = 3; i < this.O.length; i += 4) this.O[i] = one;
+    for (const t of [this.light, this.dir, this.map, this.open]) t?.dispose();
+    this.light = new THREE.DataArrayTexture(this.L, C, C, n * LEVELS); this.light.format = THREE.RGBAFormat; this.light.type = THREE.HalfFloatType;
+    this.dir = new THREE.DataArrayTexture(this.Dd, C, C, n * LEVELS); this.dir.format = THREE.RGBAFormat; this.dir.type = THREE.UnsignedByteType;
+    this.map = new THREE.DataTexture(this.B, w, d * LEVELS, THREE.RGBAFormat, THREE.UnsignedByteType);
+    this.open = new THREE.DataTexture(this.O, w, d, THREE.RGBAFormat, THREE.HalfFloatType);
+    for (const t of [this.light, this.dir, this.open]) { t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; }
+    this.map.needsUpdate = true;
+    if (this.nodes) { this.nodes.light.value = this.light; this.nodes.dir.value = this.dir; this.nodes.map.value = this.map; this.nodes.open.value = this.open; }
+    this.seen = []; this.sunAt = []; this.outKey = '';
   }
 
+  private keys = new Map<number, string>();
   setLots(lots: LotS[], defs: Map<string, ObjDef>) {
     this.lots = lots; this.defs = defs;
-    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-    for (const l of lots) { x0 = Math.min(x0, l.x); z0 = Math.min(z0, l.z); x1 = Math.max(x1, l.x + l.w); z1 = Math.max(z1, l.z + l.d); }
-    x0 = Math.floor(x0 - 4); z0 = Math.floor(z0 - 4); x1 = Math.ceil(x1 + 4); z1 = Math.ceil(z1 + 8);
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, S = 16;
+    for (const l of lots) { x0 = Math.min(x0, l.x); z0 = Math.min(z0, l.z); x1 = Math.max(x1, l.x + l.w); z1 = Math.max(z1, l.z + l.d); S = Math.max(S, l.w, l.d); }
+    x0 = Math.floor(x0 - 14); z0 = Math.floor(z0 - 14); x1 = Math.ceil(x1 + 14); z1 = Math.ceil(z1 + 14); S = Math.ceil(S / 4) * 4;
     this.x0 = x0; this.z0 = z0;
-    if (x1 - x0 !== this.w || z1 - z0 !== this.d) this.alloc(x1 - x0, z1 - z0);
-    this.uOrigin.value.set(x0, z0); this.uSize.value.set(this.w, this.d);
-    this.rooms.clear(); this.edge.clear(); this.B.fill(0);
-    const bit = (l: number, x: number, z: number, c: number) => { if (l < LEVELS && x >= 0 && z >= 0 && x < this.w && z < this.d) this.B[((l * this.d + z) * this.w + x) * 4 + c] = 255; };
-    for (const lot of lots) {
-      this.rooms.set(lot.id, findRooms(lot));
+    if (x1 - x0 !== this.w || z1 - z0 !== this.d || S !== this.S || lots.length !== this.n) this.alloc(x1 - x0, z1 - z0, S, lots.length);
+    this.uOrigin.value.set(x0, z0); this.uSize.value.set(this.w, this.d); this.uSide.value = S;
+    this.B.fill(0); this.edge = new Float32Array((LEVELS + 1) * 2 * (this.d + 2) * (this.w + 2)).fill(-1);
+    const bit = (l: number, x: number, z: number, c: number) => { if (l < LEVELS && x >= 0 && z >= 0 && x < this.w && z < this.d) this.B[((l * this.d + z) * this.w + x) * 4] |= c; };
+    lots.forEach((lot, n) => {
+      const key = JSON.stringify([lot.walls, lot.x, lot.z, lot.w, lot.d, lot.levels]);
+      if (this.keys.get(lot.id) !== key || !this.rooms.has(lot.id)) { this.keys.set(lot.id, key); this.rooms.set(lot.id, findRooms(lot)); this.seen[n] = ''; }
       const ox = Math.round(lot.x) - x0, oz = Math.round(lot.z) - z0;
+      for (let l = 0; l < LEVELS; l++) for (let z = 0; z < lot.d; z++) for (let x = 0; x < lot.w; x++) { const i = ((l * this.d + oz + z) * this.w + ox + x) * 4; this.B[i + 1] = n + 1; this.B[i + 2] = x; this.B[i + 3] = z; }
       for (const q of lot.walls) {
         const def = q.open ? defs.get(q.open.def) : undefined;
         // how much lamp light gets past: solid 0, archway 1, window .55, glass door .5, closed door 0
         const pass = !def ? 0 : def.tags.includes('arch') ? 1 : def.tags.includes('window') ? 0.55 : def.id.includes('glass') ? 0.5 : 0.12;
-        this.edge.set(this.ek(q.l, q.dir, ox + q.x, oz + q.z), pass);
+        this.edge[this.ek(q.l, q.dir, ox + q.x, oz + q.z)] = pass;
         if (def?.tags.includes('arch')) continue;
-        if (q.dir === 0) { bit(q.l, ox + q.x, oz + q.z, 2); bit(q.l, ox + q.x, oz + q.z - 1, 3); } else { bit(q.l, ox + q.x, oz + q.z, 0); bit(q.l, ox + q.x - 1, oz + q.z, 1); }
+        if (q.dir === 0) { bit(q.l, ox + q.x, oz + q.z, 4); bit(q.l, ox + q.x, oz + q.z - 1, 8); } else { bit(q.l, ox + q.x, oz + q.z, 1); bit(q.l, ox + q.x - 1, oz + q.z, 2); }
       }
-    }
-    this.bits.needsUpdate = true;
+    });
+    for (const id of [...this.rooms.keys()]) if (!lots.some(l => l.id === id)) { this.rooms.delete(id); this.keys.delete(id); }
+    this.map.needsUpdate = true;
   }
   private ek(l: number, dir: number, x: number, z: number) { return ((l * 2 + dir) * (this.d + 2) + z) * (this.w + 2) + x; }
 
   /** Share of light that reaches b from a on one storey (grid metres), walls in the way. */
   private pass(l: number, ax: number, az: number, bx: number, bz: number): number {
-    let v = 1;
+    let v = 1; const E = this.edge;
     const dx = bx - ax, dz = bz - az;
-    if (Math.abs(dx) > 1e-4) { const s = dx > 0 ? 1 : -1; for (let x = s > 0 ? Math.floor(ax) + 1 : Math.ceil(ax) - 1; s > 0 ? x < bx : x > bx; x += s) { const p = this.edge.get(this.ek(l, 1, x, Math.floor(az + (x - ax) / dx * dz))); if (p !== undefined && (v *= p) < 0.01) return 0; } }
-    if (Math.abs(dz) > 1e-4) { const s = dz > 0 ? 1 : -1; for (let z = s > 0 ? Math.floor(az) + 1 : Math.ceil(az) - 1; s > 0 ? z < bz : z > bz; z += s) { const p = this.edge.get(this.ek(l, 0, Math.floor(ax + (z - az) / dz * dx), z)); if (p !== undefined && (v *= p) < 0.01) return 0; } }
+    if (Math.abs(dx) > 1e-4) { const s = dx > 0 ? 1 : -1; for (let x = s > 0 ? Math.floor(ax) + 1 : Math.ceil(ax) - 1; s > 0 ? x < bx : x > bx; x += s) { const p = E[this.ek(l, 1, x, Math.floor(az + (x - ax) / dx * dz))]; if (p >= 0 && (v *= p) < 0.01) return 0; } }
+    if (Math.abs(dz) > 1e-4) { const s = dz > 0 ? 1 : -1; for (let z = s > 0 ? Math.floor(az) + 1 : Math.ceil(az) - 1; s > 0 ? z < bz : z > bz; z += s) { const p = E[this.ek(l, 0, Math.floor(ax + (z - az) / dz * dx), z)]; if (p >= 0 && (v *= p) < 0.01) return 0; } }
     return v;
   }
 
@@ -116,105 +129,127 @@ export class RoomField {
     return 0;
   }
 
-  update(lamps: Lamp[], sunDir: THREE.Vector3, sunE: THREE.Color, lampShare: number) {
-    const t0 = performance.now();
-    const W = this.w * RES, D = this.d * RES, N = W * D * LEVELS;
-    const F = new Float32Array(N * 4), V = new Float32Array(N * 3), S = new Float32Array(N);
-    const room = new Int32Array(N), byRoom = new Map<number, { n: number; r: number; g: number; b: number; s: number; add: number[] }>();
-    for (let i = 0; i < N; i++) F[i * 4 + 3] = 1;
-    for (const lot of this.lots) {
-      const R = this.rooms.get(lot.id)!, ox = Math.round(lot.x) - this.x0, oz = Math.round(lot.z) - this.z0;
-      for (let l = 0; l < Math.min(lot.levels, LEVELS); l++) for (let z = 0; z < lot.d * RES; z++) for (let x = 0; x < lot.w * RES; x++) {
-        const id = R.id[l][((z / RES) | 0) * lot.w + ((x / RES) | 0)];
-        if (!id) continue;
-        const i = (l * D + oz * RES + z) * W + ox * RES + x, k = (lot.id * 16 + l) * 256 + id;
-        room[i] = k; F[i * 4 + 3] = 0;
-        const b = byRoom.get(k); if (b) b.n++; else byRoom.set(k, { n: 1, r: 0, g: 0, b: 0, s: 0, add: [0, 0, 0] });
-      }
-      // daylight through openings in outer walls
-      for (const q of lot.walls) {
-        const def = q.open && this.defs.get(q.open.def);
-        if (!def || q.l >= LEVELS || (!def.tags.includes('window') && !def.id.includes('glass') && !def.tags.includes('arch'))) continue;
-        const a = roomAt(R, q.l, q.dir ? q.x - 1 : q.x, q.dir ? q.z : q.z - 1), b = roomAt(R, q.l, q.x, q.z);
-        if ((a === 0) === (b === 0)) continue;
-        const s = b ? 1 : -1; // direction into the room
-        const nx = q.dir ? s : 0, nz = q.dir ? 0 : s, cx = ox + q.x + (q.dir ? 0 : 0.5), cz = oz + q.z + (q.dir ? 0.5 : 0), area = def.size[0] * def.size[1] * (def.tags.includes('arch') ? 1 : 0.8);
-        const br = byRoom.get((lot.id * 16 + q.l) * 256 + (a || b));
-        const sun = Math.max(0, -(nx * sunDir.x + nz * sunDir.z)) * (sunDir.y > 0 ? 1 : 0) * area;
-        if (br) { br.add[0] += sun * sunE.r; br.add[1] += sun * sunE.g; br.add[2] += sun * sunE.b; }
-        const reach = 7, x0 = Math.max(0, Math.floor((cx - reach) * RES)), x1 = Math.min(W, Math.ceil((cx + reach) * RES)), z0 = Math.max(0, Math.floor((cz - reach) * RES)), z1 = Math.min(D, Math.ceil((cz + reach) * RES));
-        const want = (lot.id * 16 + q.l) * 256 + (a || b);
-        for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
-          const i = (q.l * D + z) * W + x; if (!room[i]) continue;
-          const dx = (x + 0.5) / RES - cx, dz = (z + 0.5) / RES - cz, c = dx * nx + dz * nz; if (c <= 0) continue;
-          const d2 = dx * dx + dz * dz + 0.5, r = Math.sqrt(d2);
-          const v = room[i] === want ? 1 : this.pass(q.l, cx + nx * 0.01, cz + nz * 0.01, (x + 0.5) / RES, (z + 0.5) / RES);
-          if (v > 0) S[i] += area * (c / r * 0.8 + 0.2) / (d2 + 0.8) * 0.42 * v;
-        }
+  /** Tell the field what shines now. Nothing is computed here: lots that changed are put on the list. */
+  update(lamps: Lamp[], sunDir: THREE.Vector3, sunE: THREE.Color, lampShare: number, minute: number, focus: number) {
+    this.lamps = lamps; this.sun.copy(sunDir); this.sunE.copy(sunE); this.share = lampShare; this.stamp = minute;
+    this.lots.forEach((lot, n) => {
+      const k = lamps.filter(p => p.x > lot.x - p.radius && p.z > lot.z - p.radius && p.x < lot.x + lot.w + p.radius && p.z < lot.z + lot.d + p.radius).map(p => p.id + ':' + p.power.toFixed(1)).join(), mine = lot.id === focus;
+      if (k !== this.seen[n]) { this.seen[n] = k; this.todo.set(n, mine ? 0 : 1); }
+      else if (Math.abs(minute - (this.sunAt[n] ?? -1e9)) > (mine ? 12 : 40) && !this.todo.has(n)) this.todo.set(n, mine ? 1 : 2);
+    });
+    const out = lamps.filter(p => p.level === 0).map(p => p.id).join(); if (out !== this.outKey) { this.outKey = out; this.streets(); }
+  }
+  /** Compute waiting lots for about `budget` milliseconds. Returns whether any were done. */
+  work(budget = 3): boolean {
+    if (!this.todo.size) return false;
+    const t0 = performance.now(); let any = false;
+    for (const [n] of [...this.todo].sort((a, b) => a[1] - b[1])) { const t = performance.now(); if (any && t - t0 > budget) break; this.todo.delete(n); if (this.lots[n]) this.compute(n); any = true; this.ms = performance.now() - t; this.worst = Math.max(this.worst, this.ms); }
+    this.light.needsUpdate = true; this.dir.needsUpdate = true; this.onGlow();
+    return any;
+  }
+  get waiting() { return this.todo.size; }
+
+  /** Street lamps on roads and pavements, one value per metre. */
+  private streets() {
+    const F = new Float32Array(this.w * this.d * 3), h = THREE.DataUtils.toHalfFloat;
+    for (const p of this.lamps) {
+      if (p.level) continue; const px = p.x - this.x0, pz = p.z - this.z0, R = p.radius, hh = p.y - 0.4;
+      for (let z = Math.max(0, Math.floor(pz - R)); z < Math.min(this.d, pz + R); z++) for (let x = Math.max(0, Math.floor(px - R)); x < Math.min(this.w, px + R); x++) {
+        const dx = px - x - 0.5, dz = pz - z - 0.5, g = dx * dx + dz * dz; if (g > R * R) continue; const v = this.pass(0, px, pz, x + 0.5, z + 0.5); if (v <= 0) continue;
+        const f = 1 - g / (R * R), e = p.power * v * f * f / (g + hh * hh + 0.35), i = (z * this.w + x) * 3; F[i] += e * p.color.r; F[i + 1] += e * p.color.g; F[i + 2] += e * p.color.b;
       }
     }
-    // lamps
-    for (const p of lamps) {
-      if (p.level >= LEVELS || p.power <= 0) continue;
-      const px = p.x - this.x0, pz = p.z - this.z0, R = p.radius, hz = p.y - p.level * 3;
-      const x0 = Math.max(0, Math.floor((px - R) * RES)), x1 = Math.min(W, Math.ceil((px + R) * RES)), z0 = Math.max(0, Math.floor((pz - R) * RES)), z1 = Math.min(D, Math.ceil((pz + R) * RES));
-      const h = hz - 0.9;
-      for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
-        const cx = (x + 0.5) / RES, cz = (z + 0.5) / RES, dx = px - cx, dz = pz - cz, g = dx * dx + dz * dz;
-        if (g > R * R) continue;
-        const v = this.pass(p.level, px, pz, cx, cz); if (v <= 0) continue;
-        const i = (p.level * D + z) * W + x, d2 = g + h * h + 0.35, fall = 1 - g / (R * R), e = p.power * v * fall * fall / d2, inv = 1 / Math.sqrt(d2), y = e * (p.color.r * 0.3 + p.color.g * 0.6 + p.color.b * 0.1);
-        F[i * 4] += e * p.color.r; F[i * 4 + 1] += e * p.color.g; F[i * 4 + 2] += e * p.color.b;
-        V[i * 3] += dx * inv * y; V[i * 3 + 1] += h * inv * y; V[i * 3 + 2] += dz * inv * y;
-      }
-    }
-    for (let i = 0; i < N; i++) if (room[i]) { const b = byRoom.get(room[i])!; b.r += F[i * 4]; b.g += F[i * 4 + 1]; b.b += F[i * 4 + 2]; b.s += S[i]; }
-    const h = THREE.DataUtils.toHalfFloat;
-    for (let i = 0; i < N; i++) {
-      let r = F[i * 4], g = F[i * 4 + 1], b = F[i * 4 + 2], s = 1;
-      const y = Math.max(1e-5, r * 0.3 + g * 0.6 + b * 0.1);
-      const q = room[i] ? byRoom.get(room[i]) : undefined;
-      let br = 0, bg = 0, bb = 0;
-      if (q) {
-        const m = q.n / (RES * RES);
-        br = q.r / q.n * 0.5 + q.add[0] / (m + 5) * 0.55; bg = q.g / q.n * 0.44 + q.add[1] / (m + 5) * 0.5; bb = q.b / q.n * 0.38 + q.add[2] / (m + 5) * 0.42;
-        s = 0.34 + Math.min(0.8, S[i] * 1.0 + q.s / q.n * 1.0);
-      }
-      r *= lampShare; g *= lampShare; b *= lampShare;
-      const focus = r + g + b > 0 ? (r + g + b) / (r + g + b + br + bg + bb) : 0;
-      this.L[i * 4] = h(Math.min(60, r + br)); this.L[i * 4 + 1] = h(Math.min(60, g + bg)); this.L[i * 4 + 2] = h(Math.min(60, b + bb)); this.L[i * 4 + 3] = h(s);
-      for (let k = 0; k < 3; k++) this.Dd[i * 4 + k] = Math.round((V[i * 3 + k] / y * focus * 0.5 + 0.5) * 255);
-    }
-    this.light.needsUpdate = true; this.dir.needsUpdate = true;
-    this.ms = performance.now() - t0;
+    for (let i = 0; i < this.w * this.d; i++) for (let k = 0; k < 3; k++) this.O[i * 4 + k] = h(Math.min(60, F[i * 3 + k]));
+    this.open.needsUpdate = true;
   }
 
-  /** vec4(lamp and bounce light, sky share) and the direction it comes from. */
+  private compute(n: number) {
+    const lot = this.lots[n], R = this.rooms.get(lot.id)!, W = lot.w * RES, D = lot.d * RES, C = this.S * RES, ox = Math.round(lot.x) - this.x0, oz = Math.round(lot.z) - this.z0, h = THREE.DataUtils.toHalfFloat; this.sunAt[n] = this.stamp;
+    const levels = Math.min(Math.max(1, lot.levels), LEVELS), sunDir = this.sun, sunE = this.sunE;
+    for (const k of [...this.glow.keys()]) if (Math.floor(k / 1000) === lot.id) this.glow.delete(k);
+    for (let l = 0; l < LEVELS; l++) {
+      const base = (n * LEVELS + l) * C * C;
+      if (l >= levels) { for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = (base + z * C + x) * 4; if (this.L[i] || this.L[i + 1]) { this.L[i] = this.L[i + 1] = this.L[i + 2] = 0; } } continue; }
+      const N = W * D, F = new Float32Array(N * 3), V = new Float32Array(N * 3), S = new Float32Array(N), room = new Int16Array(N), rooms: { n: number; r: number; g: number; b: number; s: number; add: number[] }[] = [];
+      for (let i = 0; i <= R.count[l]; i++) rooms.push({ n: 0, r: 0, g: 0, b: 0, s: 0, add: [0, 0, 0] });
+      for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const id = R.id[l][((z / RES) | 0) * lot.w + ((x / RES) | 0)]; room[z * W + x] = id; rooms[id].n++; }
+      // lamps, also those of the neighbours and the street
+      for (const p of this.lamps) {
+        if (p.level !== l || p.power <= 0) continue;
+        const px = p.x - lot.x, pz = p.z - lot.z, r = p.radius, gx = px + ox, gz = pz + oz; if (px < -r || pz < -r || px > lot.w + r || pz > lot.d + r) continue;
+        const hh = p.y - l * 3 - 0.9, own = px > 0 && pz > 0 && px < lot.w && pz < lot.d ? roomAt(R, l, px, pz) : 0;
+        for (let z = Math.max(0, Math.floor((pz - r) * RES)); z < Math.min(D, Math.ceil((pz + r) * RES)); z++) for (let x = Math.max(0, Math.floor((px - r) * RES)); x < Math.min(W, Math.ceil((px + r) * RES)); x++) {
+          const cx = (x + 0.5) / RES, cz = (z + 0.5) / RES, dx = px - cx, dz = pz - cz, g = dx * dx + dz * dz; if (g > r * r) continue;
+          const v = this.pass(l, gx, gz, cx + ox, cz + oz); if (v <= 0) continue;
+          const i = z * W + x, d2 = g + hh * hh + 0.35, fall = 1 - g / (r * r), e = p.power * v * fall * fall / d2, inv = 1 / Math.sqrt(d2), y = e * (p.color.r * 0.3 + p.color.g * 0.6 + p.color.b * 0.1);
+          F[i * 3] += e * p.color.r; F[i * 3 + 1] += e * p.color.g; F[i * 3 + 2] += e * p.color.b;
+          V[i * 3] += dx * inv * y; V[i * 3 + 1] += hh * inv * y; V[i * 3 + 2] += dz * inv * y;
+        }
+        void own;
+      }
+      const splat = (cx: number, cz: number, nx: number, nz: number, reach: number, f: (i: number, c: number, r: number, d2: number, x: number, z: number) => void) => {
+        for (let z = Math.max(0, Math.floor((cz - reach) * RES)); z < Math.min(D, Math.ceil((cz + reach) * RES)); z++) for (let x = Math.max(0, Math.floor((cx - reach) * RES)); x < Math.min(W, Math.ceil((cx + reach) * RES)); x++) {
+          const dx = (x + 0.5) / RES - cx, dz = (z + 0.5) / RES - cz, c = dx * nx + dz * nz; if (c <= 0) continue; const d2 = dx * dx + dz * dz + 0.5; f(z * W + x, c, Math.sqrt(d2), d2, (x + 0.5) / RES, (z + 0.5) / RES);
+        }
+      };
+      const outer: { q: (typeof lot.walls)[0]; def: ObjDef; r: number; nx: number; nz: number; cx: number; cz: number }[] = [];
+      for (const q of lot.walls) {
+        const def = q.l === l && q.open ? this.defs.get(q.open.def) : undefined; if (!def || (!def.tags.includes('window') && !def.id.includes('glass') && !def.tags.includes('arch'))) continue;
+        const a = roomAt(R, l, q.dir ? q.x - 1 : q.x, q.dir ? q.z : q.z - 1), b = roomAt(R, l, q.x, q.z); if ((a === 0) === (b === 0)) continue;
+        const s = b ? 1 : -1; outer.push({ q, def, r: a || b, nx: q.dir ? s : 0, nz: q.dir ? 0 : s, cx: q.x + (q.dir ? 0 : 0.5), cz: q.z + (q.dir ? 0.5 : 0) });
+      }
+      // daylight through openings in outer walls
+      for (const o of outer) {
+        const area = o.def.size[0] * o.def.size[1] * (o.def.tags.includes('arch') ? 1 : 0.8), br = rooms[o.r], sun = Math.max(0, -(o.nx * sunDir.x + o.nz * sunDir.z)) * (sunDir.y > 0 ? 1 : 0) * area;
+        br.add[0] += sun * sunE.r; br.add[1] += sun * sunE.g; br.add[2] += sun * sunE.b;
+        splat(o.cx, o.cz, o.nx, o.nz, 7, (i, c, r, d2, x, z) => { if (!room[i]) return; const v = room[i] === o.r ? 1 : this.pass(l, o.cx + ox + o.nx * 0.01, o.cz + oz + o.nz * 0.01, x + ox, z + oz); if (v > 0) S[i] += area * (c / r * 0.8 + 0.2) / (d2 + 0.8) * 0.42 * v; });
+      }
+      for (let i = 0; i < N; i++) if (room[i]) { const b = rooms[room[i]]; b.r += F[i * 3]; b.g += F[i * 3 + 1]; b.b += F[i * 3 + 2]; b.s += S[i]; }
+      rooms.forEach((b, k) => { if (k && b.n && b.g / b.n > 0.004) this.glow.set(lot.id * 1000 + l * 100 + k, new THREE.Color(b.r / b.n, b.g / b.n, b.b / b.n)); });
+      // lit rooms throw a soft patch into the garden
+      for (const o of outer) { const g = this.glow.get(lot.id * 1000 + l * 100 + o.r); if (!g || l) continue; const area = o.def.size[0] * o.def.size[1]; splat(o.cx, o.cz, -o.nx, -o.nz, 4, (i, c, r, d2) => { if (room[i]) return; const e = area * (c / r) * 1.1 / (d2 + 1.2) * Math.max(0, 1 - d2 / 16); F[i * 3] += g.r * e; F[i * 3 + 1] += g.g * e; F[i * 3 + 2] += g.b * e; }); }
+      for (let i = 0; i < N; i++) {
+        let r = F[i * 3], g = F[i * 3 + 1], b = F[i * 3 + 2], s = 1, br = 0, bg = 0, bb = 0; const y = Math.max(1e-5, r * 0.3 + g * 0.6 + b * 0.1);
+        if (room[i]) {
+          const q = rooms[room[i]], m = q.n / (RES * RES);
+          br = q.r / q.n * 0.5 + q.add[0] / (m + 5) * 0.55; bg = q.g / q.n * 0.44 + q.add[1] / (m + 5) * 0.5; bb = q.b / q.n * 0.38 + q.add[2] / (m + 5) * 0.42;
+          s = 0.34 + Math.min(0.8, S[i] * 1.0 + q.s / q.n * 1.0);
+          r *= this.share; g *= this.share; b *= this.share;
+        }
+        const focus = r + g + b > 0 ? (r + g + b) / (r + g + b + br + bg + bb) : 0, k = (base + ((i / W) | 0) * C + i % W) * 4;
+        this.L[k] = h(Math.min(60, r + br)); this.L[k + 1] = h(Math.min(60, g + bg)); this.L[k + 2] = h(Math.min(60, b + bb)); this.L[k + 3] = h(s);
+        for (let j = 0; j < 3; j++) this.Dd[k + j] = Math.round((V[i * 3 + j] / y * focus * 0.5 + 0.5) * 255);
+      }
+    }
+    for (let l = 0; l < LEVELS; l++) { this.light.addLayerUpdate(n * LEVELS + l); this.dir.addLayerUpdate(n * LEVELS + l); }
+  }
+
+  /** Where to look things up: xy = place in the lot's picture, z = which picture, w = 1 inside a lot. */
   private sample = Fn(([p]: any) => {
     const lv = floor(p.y.add(0.06).div(3)).toVar();
     const g = p.xz.sub(this.uOrigin).toVar();
-    const inside = step(0, g.x).mul(step(0, g.y)).mul(step(g.x, this.uSize.x)).mul(step(g.y, this.uSize.y)).mul(step(lv, LEVELS - 0.5)).toVar();
-    lv.assign(clamp(lv, 0, LEVELS - 1)); g.assign(clamp(g, vec2(0.13), this.uSize.sub(0.13)));
+    lv.assign(clamp(lv, 0, LEVELS - 1)); g.assign(clamp(g, vec2(0.01), this.uSize.sub(0.01)));
     const tile = floor(g).toVar(), f = fract(g);
-    const b = textureLoad(this.nodes.bits, ivec2(int(tile.x), int(tile.y.add(lv.mul(this.uSize.y)))), int(0));
-    const e = 0.125;
-    const fx = clamp(f.x, b.x.mul(e), float(1).sub(b.y.mul(e))), fz = clamp(f.y, b.z.mul(e), float(1).sub(b.w.mul(e)));
-    const at = vec2(tile.x.add(fx).div(this.uSize.x), tile.y.add(fz).clamp(e, this.uSize.y.sub(e)).add(lv.mul(this.uSize.y)).div(this.uSize.y.mul(LEVELS)));
-    return vec4(at, inside, 0);
+    const m = textureLoad(this.nodes.map, ivec2(int(tile.x), int(tile.y.add(lv.mul(this.uSize.y)))), int(0)).mul(255).add(0.5).floor().toVar();
+    const e = 0.125, bit = (n: number) => step(0.5, fract(m.x.div(n * 2)));
+    const fx = clamp(f.x, bit(1).mul(e), float(1).sub(bit(2).mul(e))), fz = clamp(f.y, bit(4).mul(e), float(1).sub(bit(8).mul(e)));
+    return vec4(clamp(m.z.add(fx), e, this.uSide.sub(e)).div(this.uSide), clamp(m.w.add(fz), e, this.uSide.sub(e)).div(this.uSide), m.y.sub(1).max(0).mul(LEVELS).add(lv), step(0.5, m.y));
   });
+  private streetAt = (p: any) => this.nodes.open.sample(p.xz.sub(this.uOrigin).div(this.uSize)).level(0).rgb.mul(smoothstep(3, 9, p.y).oneMinus());
 
   /** Irradiance of lamps and bounced light for a surface facing `n`, and the sky share. */
   readonly lit: any = Fn(() => {
     const u = this.sample(positionWorld).toVar();
-    const l = this.nodes.light.sample(u.xy).level(0), v = this.nodes.dir.sample(u.xy).level(0).xyz.mul(2).sub(1);
+    const l = this.nodes.light.sample(u.xy).depth(int(u.z)).level(0), v = this.nodes.dir.sample(u.xy).depth(int(u.z)).level(0).xyz.mul(2).sub(1);
     const f = v.length().min(1);
     const k = mix(float(1), max(dot(normalWorld, v.div(max(f, 0.01))), 0).mul(1.7).add(0.15), f);
-    return vec4(l.rgb.mul(k).mul(u.z), mix(float(1), l.a, u.z));
+    const street = this.streetAt(positionWorld).mul(normalWorld.y.mul(0.35).add(0.65));
+    return vec4(mix(street, l.rgb.mul(k), u.w), mix(float(1), l.a, u.w));
   });
   /** Tint for the environment map: sky colour where the sky is seen, room light elsewhere. */
   readonly ambient: any = Fn(() => {
     const u = this.sample(positionWorld).toVar();
-    const l = this.nodes.light.sample(u.xy).level(0);
-    return this.uSky.mul(mix(float(1), l.a, u.z)).add(l.rgb.mul(u.z).mul(0.16));
+    const l = this.nodes.light.sample(u.xy).depth(int(u.z)).level(0);
+    return this.uSky.mul(mix(float(1), l.a, u.w)).add(l.rgb.mul(u.w).mul(0.16));
   });
 }

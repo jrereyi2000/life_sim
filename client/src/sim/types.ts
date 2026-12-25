@@ -14,9 +14,12 @@ export interface SurfaceDef { id: string; name: string; kind: string; price: num
 export interface WallS { l: number; dir: number; x: number; z: number; paint: [string, string]; open?: { def: string; swatch?: string; flip?: boolean } | null }
 /** pitch in degrees; mat = a roof texture (our own addition, optional) */
 export interface RoofS { style?: string; mat?: string; pitch?: number; overhang?: number; color?: string }
-export interface LotS { id: number; name: string; kind: string; x: number; z: number; w: number; d: number; levels: number; gate: [number, number]; walls: WallS[]; floors: number[][]; palette: string[]; roof?: RoofS; home?: number }
+export interface LotS { id: number; name: string; kind: string; x: number; z: number; w: number; d: number; levels: number; gate: [number, number]; walls: WallS[]; floors: number[][]; palette: string[]; roof?: RoofS; home?: number; turn?: number; open?: boolean; hours?: [number, number]; for_rent?: boolean; blueprint?: string }
 export interface ObjS { id: number; def: string; lot: number; level: number; x: number; z: number; y: number; rot: number; swatch: string; parent?: number; point?: [number, number]; state?: Record<string, number>; dirt?: number; broken?: boolean; fire?: number; label?: string }
-export interface StreetS { nodes: [number, number][]; edges: [number, number][] }
+export interface StreetS {
+  nodes: [number, number][]; edges: [number, number][]; bounds?: [number, number, number, number]; roads?: { name: string; width: number; points: [number, number][] }[]; sidewalks?: [number, number, number, number][];
+  crossings?: { at: [number, number]; rot: number; length: number; width: number }[]; water?: { points: [number, number][]; depth: number }[]; paths?: { width: number; mat: string; points: [number, number][] }[]; props?: [string, number, number, number, number][];
+}
 export interface StaticS { rev: number; name: string; lots: LotS[]; objects: ObjS[]; street: StreetS }
 
 export interface WorldPerson { id: number; first: string; last: string; pronoun: string; stage: string; home: number; dead: boolean; appearance: any; parents: number[]; partner: number }

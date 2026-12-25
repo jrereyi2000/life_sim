@@ -38,7 +38,7 @@ export class CutTable {
 const PLAIN: Record<string, MatEntry> = {
   '': { tex: 'plaster', tint: '#efe8da' }, trim: { tex: 'wood_white', tint: '#fbf7ee' }, cap: { tex: 'plaster', tint: '#cdbfa6' }, bare: { tex: 'concrete', tint: '#cfc8bc' }, slab: { tex: 'wood_pale', tint: '#d9c7a8' },
 };
-const NAMED: Record<string, MatEntry> = {
+export const NAMED: Record<string, MatEntry> = {
   floor_pine: { tex: 'floor_pale' }, floor_tile_white: { tex: 'tile_square', tint: '#ffffff' }, floor_tile_checker: { tex: 'tile_checker' }, floor_tile_slate: { tex: 'slate' }, floor_carpet_cream: { tex: 'carpet_plush', tint: '#f3e9d6' }, floor_carpet_blue: { tex: 'carpet_plush', tint: '#7d9cc0' },
   floor_stone: { tex: 'pavement' }, floor_deck: { tex: 'floor_grey', tint: '#e0b98c' }, floor_concrete: { tex: 'concrete' }, wall_paper_leaf: { tex: 'wallpaper_botanic' }, wall_paper_stripe: { tex: 'wallpaper_stripe' }, wall_tile: { tex: 'tile_subway' }, wall_brick: { tex: 'brick' }, wall_siding: { tex: 'siding_lap' }, wall_wood: { tex: 'siding_batten', tint: '#c08a56' },
 };

@@ -9,6 +9,7 @@ import { CutTable, LotView, type WallMode } from './render/walls';
 import { Ground } from './render/ground';
 import { View } from './render/view';
 import { CameraRig } from './render/camera';
+import { boards, dress, type Prop } from './render/town';
 import type { Quality } from './render/quality';
 import { joinParts } from './render/glb';
 import { PeopleLayer } from './people/people';
@@ -80,7 +81,9 @@ export class World {
       return { id: openingId(lot.id, q.l, q.dir, q.x, q.z), def: q.open!.def, level: q.l, lot: lot.id, x: lot.x + q.x + (q.dir ? 0 : 0.5), z: lot.z + q.z + (q.dir ? 0.5 : 0), y: d?.mount ?? 0, swatch: q.open!.swatch ?? '', wall: `${q.l},${q.dir},${q.x},${q.z}`,
         yaw: this.openingYaw(lot, q.l, q.dir, q.x, q.z) + (q.open!.flip ? Math.PI : 0) };
     }));
-    this.objects.setAll(s.objects, openings, this.loop.obj);
+    const layout = JSON.stringify([s.street.props, s.lots.map(l => [l.id, l.x, l.z, l.w, l.d, l.kind, l.name, l.gate, l.walls.filter(w => w.open && !w.l)])]);
+    if (layout !== this.layout) { this.layout = layout; this.props = dress(s.street, s.lots, this.field.rooms, this.defs, s.objects); this.boards.removeFromParent(); this.boards = boards(s.lots, this.field.rooms, this.defs, s.objects); this.view.scene.add(this.boards); }
+    this.objects.setAll(s.objects, openings, this.loop.obj, this.props, o => { const l = s.lots.find(q => q.id === o.lot); return !!l && roomAt(this.field.rooms.get(l.id)!, o.level, o.x - l.x, o.z - l.z) > 0; });
     for (const p of this.objects.placed.values()) if (p.def.place === 'wall' && !p.hangs) p.hangs = this.wallBehind(p);
     this.ground.setTown(s.lots, s.street, s.objects);
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const l of s.lots) { x0 = Math.min(x0, l.x); x1 = Math.max(x1, l.x + l.w); z0 = Math.min(z0, l.z); z1 = Math.max(z1, l.z + l.d); }
@@ -89,7 +92,7 @@ export class World {
     this.people.sync(w.people); this.home = w;
     this.fieldAt = -1e9; this.aimWalls(true); this.view.dirtyLamps();
   }
-  home!: WorldQ;
+  home!: WorldQ; private layout = ''; private props: Prop[] = []; private boards = new THREE.Group();
   /** The character module (factory, sliders, wardrobe lists), once it is loaded. */
   cast: any = null;
 
@@ -186,12 +189,15 @@ export class World {
   levelShown(x: number, z: number, level: number): boolean { const l = this.lotAt(x, z); return !l || l.id !== this.activeLot || level <= this.cam.level || this.showRoof; }
   private objectShown(p: Placed): boolean {
     if (p.s.lot === this.activeLot && !this.showRoof && p.level > this.cam.level) return false;
+    if (p.inside && (p.s.lot !== this.activeLot || this.showRoof) && this.lotFar(p.s.lot) > 30) return false; // nobody can see into a house from there
     if (!p.hangs) return true;
     const v = this.lots.get(p.s.lot)?.view; if (!v) return true;
     const [l, d, x, z] = p.hangs.split(',').map(Number);
     if (p.def.tags.includes('door') && this.mode === 'cut') return v.hidden(l, d, x, z) < 0.4; // no doors in cut walls
     return v.hidden(l, d, x, z) < 0.4;
   }
+  /** Metres from the camera to the edge of a lot. */
+  private lotFar(id: number): number { const l = this.lots.get(id)?.view.lot, c = this.view.camera.position; return l ? Math.hypot(Math.max(l.x - c.x, 0, c.x - l.x - l.w), Math.max(l.z - c.z, 0, c.z - l.z - l.d), Math.max(0, c.y - 6)) : 1e9; }
   private aimWalls(now = false) {
     const lot = this.lotAt(this.cam.target.x, this.cam.target.z);
     let id = lot?.id ?? 0;
@@ -232,7 +238,7 @@ export class World {
     let moved = false; for (const l of this.lots.values()) if (l.view.animate(dt, this.instant || this.reducedMotion)) moved = true;
     const look = `${this.activeLot}|${cam.level}|${this.showRoof}|${view.sky.night > 0.35}|${view.sky.night > 0.7}`;
     if (moved || look !== this.lookKey) { this.lookKey = look; this.objects.touch(); if (!moved) { this.looseKey = ''; } }
-    this.objects.refresh(view.camera.position);
+    this.objects.refresh(view.camera, cam.target);
     this.objects.update(dt, minute);
     if (!this.looseKey) this.placeItems(loop.b);
     this.people.pace = loop.pace; this.people.update(dt, loop.now, loop.people());
@@ -240,18 +246,19 @@ export class World {
     // lamps and soft light
     this.effects.sources = this.objects.sources(); this.effects.update(this.reducedMotion ? dt * 0.4 : dt, view.camera);
     const lamps = [...this.objects.lamps(), ...this.effects.lamps()], lk = lamps.map(l => l.id).join();
-    if (lk !== this.lampKey || Math.abs(minute - this.fieldAt) > 12) {
+    if (lk !== this.lampKey || Math.abs(minute - this.fieldAt) > 6) {
       const lampsChanged = lk !== this.lampKey; this.lampKey = lk; this.fieldAt = minute;
-      this.field.update(lamps, view.sky.toSun, view.sky.sunE, this.q.lamps ? 0.62 : 1.15);
+      this.field.update(lamps, view.sky.toSun, view.sky.sunE, this.q.lamps ? 0.62 : 1.15, minute, this.activeLot);
       if (lampsChanged) view.setLamps(lamps);
     }
+    this.field.work(this.instant ? 1e9 : 2.5);
     if (++this.lastAim % 12 === 0) view.relight(cam.target, cam.level);
     if (this.lastAim % 3 === 0 && this.q.lampShadows) for (const p of loop.b.p) if (p.v > 0 || p.tr) { view.dirtyLamps(p); }
     view.render(dt, cam.target, cam.dist);
   }
 
   /** Waits until models and textures that are on order have arrived. */
-  async settled(ms = 20000) { const t = performance.now(); while (performance.now() - t < ms) { this.objects.refresh(this.view.camera.position); const wait = [...this.objects.placed.values()].some(p => this.store.peek('objects', p.model) === undefined); if (!wait && !this.lib.loading) return; await new Promise(r => setTimeout(r, 60)); } }
+  async settled(ms = 20000) { const t = performance.now(); while (performance.now() - t < ms) { this.objects.refresh(this.view.camera, this.cam.target); this.field.work(50); const wait = [...this.objects.placed.values()].some(p => this.store.peek(p.dir, p.model) === undefined) || this.field.waiting > 0; if (!wait && !this.lib.loading) return; await new Promise(r => setTimeout(r, 60)); } }
 }
 
 /** Doors and windows are parts of walls, not objects of the sim: they get negative ids. */

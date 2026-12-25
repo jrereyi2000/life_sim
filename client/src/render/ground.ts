@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { attribute, clamp, cameraViewMatrix, normalize, float, floor, fract, hash, instanceIndex, int, ivec2, mix, mod, mx_noise_float, positionGeometry, positionWorld, sin, cos, smoothstep, step, texture, textureLoad, time, uniform, uv, vec2, vec3, vec4 } from './tsl';
-import type { LotS, ObjS, ObjDef, StreetS } from '../sim/types';
+import type { LotS, ObjS, ObjDef, StreetS, V3 } from '../sim/types';
+import { seg } from './town';
+import { NAMED } from './walls';
 import type { MaterialLibrary } from './materials';
 import type { Quality } from './quality';
 import { Quads, QuadSet } from './geo';
@@ -26,6 +28,8 @@ export class Ground {
       const stripes = smoothstep(-0.25, 0.25, sin(p.x.mul(Math.PI / 1.1))).mul(0.07).add(0.965);
       x.colorNode = x.colorNode!.mul(mix(vec3(0.82, 0.92, 0.72), vec3(1.16, 1.08, 0.86), big)).mul(mid.mul(0.22).add(0.9)).mul(stripes);
       x.roughness = 1;
+      const m2 = p.sub(this.uOrg).div(this.uDim), inside = step(0, m2.x).mul(step(0, m2.y)).mul(step(m2.x, 1)).mul(step(m2.y, 1));
+      (x as any).maskNode = this.maskNode.sample(m2).level(0).g.mul(inside).lessThan(0.5); // roads and ponds lie lower than the lawn
     } });
     const g = new THREE.CircleGeometry(420, 64); g.rotateX(-Math.PI / 2);
     const at = g.attributes.position as THREE.BufferAttribute, u = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < at.count; i++) u.setXY(i, at.getX(i), at.getZ(i));
@@ -57,25 +61,91 @@ export class Ground {
     this.group.add(this.grass);
   }
 
+  private townKey = ''; private box = [0, 0, 4, 4]; private base = new Uint8Array(4);
+  /** Streets are built once; only what grows between the houses follows the lots' floors. */
   setTown(lots: LotS[], street: StreetS, objects: ObjS[]) {
-    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-    const grow1 = (x: number, z: number) => { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); };
-    for (const l of lots) { grow1(l.x, l.z); grow1(l.x + l.w, l.z + l.d); }
-    for (const [x, z] of street.nodes) grow1(x, z);
-    x0 = Math.floor(x0 - 8); z0 = Math.floor(z0 - 8); x1 = Math.ceil(x1 + 8); z1 = Math.ceil(z1 + 8);
-    const R = 4, W = (x1 - x0) * R, D = (z1 - z0) * R;
-    this.mask = new Uint8Array(W * D * 4);
-    const fill = (a: number, b: number, c: number, d: number) => { for (let z = Math.max(0, Math.floor((b - z0) * R)); z < Math.min(D, Math.ceil((d - z0) * R)); z++) for (let x = Math.max(0, Math.floor((a - x0) * R)); x < Math.min(W, Math.ceil((c - x0) * R)); x++) this.mask[(z * W + x) * 4] = 255; };
-    for (const l of lots) for (let i = 0; i < l.w * l.d; i++) if (l.floors[0]?.[i]) { const x = l.x + i % l.w, z = l.z + ((i / l.w) | 0); fill(x, z, x + 1, z + 1); }
-    for (const o of objects) { const d = this.defs.get(o.def); if (d && d.place === 'floor' && o.level === 0) { const r = Math.min(d.size[0], d.size[2]) / 2; fill(o.x - r, o.z - r, o.x + r, o.z + r); } }
-    for (const m of [...this.streets.children]) { (m as THREE.Mesh).geometry.dispose(); m.removeFromParent(); }
-    const set = new QuadSet();
-    this.paths(street, lots, set, fill);
-    for (const [k, q] of set.m) { const m = new THREE.Mesh(q.build(), this.lib.get({ tex: k, tint: k === 'curb' ? '#d8d2c6' : '#ffffff', ...(k === 'curb' ? { tex: 'concrete' } : {}), ...(k === 'line' ? { tex: 'paper', tint: '#ece4cf' } : {}) })); m.receiveShadow = true; this.streets.add(m); }
-    this.maskTex.dispose(); this.maskTex = new THREE.DataTexture(this.mask, W, D, THREE.RGBAFormat, THREE.UnsignedByteType); this.maskTex.needsUpdate = true; this.maskNode.value = this.maskTex;
-    this.uOrg.value.set(x0, z0); this.uDim.value.set(x1 - x0, z1 - z0);
-    this.woods(x0, z0, x1, z1);
+    const R = 4, key = JSON.stringify([street, lots.map(l => [l.x, l.z, l.w, l.d])]);
+    if (key !== this.townKey) {
+      this.townKey = key;
+      let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+      const grow1 = (x: number, z: number) => { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); };
+      for (const l of lots) { grow1(l.x, l.z); grow1(l.x + l.w, l.z + l.d); }
+      for (const [x, z] of street.nodes) grow1(x, z);
+      if (street.bounds) { grow1(street.bounds[0], street.bounds[1]); grow1(street.bounds[2], street.bounds[3]); }
+      x0 = Math.floor(x0 - 8); z0 = Math.floor(z0 - 8); x1 = Math.ceil(x1 + 8); z1 = Math.ceil(z1 + 8); this.box = [x0, z0, x1, z1];
+      const W = (x1 - x0) * R, D = (z1 - z0) * R; this.base = new Uint8Array(W * D * 4); this.mask = new Uint8Array(W * D * 4);
+      for (const m of [...this.streets.children]) { (m as THREE.Mesh).geometry.dispose(); m.removeFromParent(); }
+      const set = new QuadSet(), fill = (a: number, b: number, c: number, d: number, road = false) => this.fill(this.base, a, b, c, d, road);
+      if (street.roads?.length) this.town(street, set, fill); else this.paths(street, lots, set, fill);
+      for (const [k, q] of set.m) {
+        const look = k === 'curb' ? { tex: 'concrete', tint: '#e6dfd2' } : k === 'line' ? { tex: 'paper', tint: '#ece4cf' } : k === 'pavement' ? { tex: 'pavement', tint: '#f4ece0' } : k === 'earth' ? { tex: 'concrete', tint: '#6b5a44' } : { tex: k };
+        const m = new THREE.Mesh(q.build(), this.lib.get(look)); m.receiveShadow = true; m.name = k; this.streets.add(m);
+      }
+      this.maskTex.dispose(); this.maskTex = new THREE.DataTexture(this.mask, W, D, THREE.RGBAFormat, THREE.UnsignedByteType); this.maskNode.value = this.maskTex;
+      this.uOrg.value.set(x0, z0); this.uDim.value.set(x1 - x0, z1 - z0);
+      this.woods(x0, z0, x1, z1, street);
+    }
+    this.mask.set(this.base);
+    for (const l of lots) for (let i = 0; i < l.w * l.d; i++) if (l.floors[0]?.[i]) { const x = l.x + i % l.w, z = l.z + ((i / l.w) | 0); this.fill(this.mask, x, z, x + 1, z + 1); }
+    for (const o of objects) { const d = this.defs.get(o.def); if (d && d.place === 'floor' && o.level === 0) { const r = Math.min(d.size[0], d.size[2]) / 2; this.fill(this.mask, o.x - r, o.z - r, o.x + r, o.z + r); } }
+    this.maskTex.needsUpdate = true;
   }
+  private fill(m: Uint8Array, a: number, b: number, c: number, d: number, road = false) {
+    const [x0, z0, x1, z1] = this.box, R = 4, W = (x1 - x0) * R, D = (z1 - z0) * R;
+    for (let z = Math.max(0, Math.floor((b - z0) * R + 0.01)); z < Math.min(D, Math.ceil((d - z0) * R - 0.01)); z++) for (let x = Math.max(0, Math.floor((a - x0) * R + 0.01)); x < Math.min(W, Math.ceil((c - x0) * R - 0.01)); x++) { m[(z * W + x) * 4] = 255; if (road) m[(z * W + x) * 4 + 1] = 255; }
+  }
+
+  /** Roads a hand's breadth lower than the pavements, kerbs, raised crossings, park paths and ponds. */
+  private town(st: StreetS, set: QuadSet, fill: (a: number, b: number, c: number, d: number, road?: boolean) => void) {
+    const [X0, Z0, X1, Z1] = this.box, LOW = -0.06, roads = st.roads!.map(r => ({ ...r, seg: r.points.slice(1).map((b, i) => [r.points[i], b] as const) }));
+    const flat = (q: Quads, a: number, b: number, c: number, d: number, y: number) => q.quad([a, y, d], [c, y, d], [c, y, b], [a, y, b], [[a, d], [c, d], [c, b], [a, b]]);
+    const inRoad = (x: number, z: number, but: unknown, pad = 0) => roads.some(o => o !== but && o.seg.some(([a, b]) => seg(a, b, x, z) < o.width / 2 + pad)), nearCross = (x: number, z: number) => (st.crossings ?? []).some(c => { const along = c.rot % 180 === 0, u = along ? x - c.at[0] : z - c.at[1], v = along ? z - c.at[1] : x - c.at[0]; return Math.abs(u) < c.width / 2 + 0.7 && Math.abs(v) < c.length / 2 + 0.4; });
+    for (const r of roads) for (const [a, b] of r.seg) {
+      const alongX = Math.abs(a[1] - b[1]) < 0.01, h = r.width / 2, lo = alongX ? Math.min(a[0], b[0]) : Math.min(a[1], b[1]), hi = alongX ? Math.max(a[0], b[0]) : Math.max(a[1], b[1]), c = alongX ? a[1] : a[0];
+      const min = alongX ? X0 : Z0, max = alongX ? X1 : Z1, outL = lo < min + 12, outH = hi > max - 12, L = outL ? min : lo, H = outH ? max : hi;
+      const P = (u: number, v: number, y: number): V3 => (alongX ? [u, y, c + v] : [c + v, y, u]), put = (q: Quads, u0: number, u1: number, v0: number, v1: number, y0: number, y1 = y0) => { const A = P(u0, v1, y0), B = P(u1, v1, y1), C = P(u1, v0, y1), D = P(u0, v0, y0), uv = (p: V3): [number, number] => [p[0], p[2]]; if (alongX) q.quad(A, B, C, D, [uv(A), uv(B), uv(C), uv(D)]); else q.quad(D, C, B, A, [uv(D), uv(C), uv(B), uv(A)]); };
+      const tar = set.get('asphalt'); put(tar, L, H, -h, h, LOW); if (alongX) fill(L, c - h, H, c + h, true); else fill(c - h, L, c + h, H, true);
+      if (outL) { put(tar, L - 260, L, -h, h, -0.008); } if (outH) put(tar, H, H + 260, -h, h, -0.008); // on through the fields, level with the grass
+      const ln = set.get('line'); for (let u = L - (outL ? 200 : 0) + 1; u < H + (outH ? 200 : 0) - 1.6; u += 4) { const m = P(u + 0.8, 0, 0); if (inRoad(m[0], m[2], r, 1) || nearCross(m[0], m[2])) continue; const y = (u < L - 1.7 || u > H) ? -0.004 : LOW + 0.005; put(ln, u, u + 1.6, -0.055, 0.055, y); }
+      const kerb = set.get('curb'); for (const s of [1, -1]) { let from: number | null = null; for (let u = L; u <= H + 0.01; u += 0.5) { const p = P(u + 0.25, s * (h + 0.1), 0), ok = u < H - 0.01 && !inRoad(p[0], p[2], r); if (ok && from === null) from = u; if ((!ok || u >= H - 0.01) && from !== null) { const e = u, y = 0.012, v0 = s > 0 ? h - 0.02 : -h - 0.16, v1 = s > 0 ? h + 0.16 : -h + 0.02; const A = P(from, v0, 0), B = P(e, v1, 0); kerb.box(Math.min(A[0], B[0]), -0.12, Math.min(A[2], B[2]), Math.max(A[0], B[0]), y, Math.max(A[2], B[2])); from = null; } } }
+    }
+    const walk = set.get('pavement');
+    for (const [x, z, w, d] of st.sidewalks ?? []) { const a = x <= X0 + 14 ? X0 : x, c = x + w >= X1 - 14 ? X1 : x + w; flat(walk, a, z, c, z + d, -0.004); fill(a, z, c, z + d); }
+    for (const c of st.crossings ?? []) { // a gentle table across the road with broad stripes
+      const along = c.rot % 180 === 0, hw = c.width / 2, L = c.length / 2, P = (u: number, y: number, v: number): V3 => (along ? [c.at[0] + u, y, c.at[1] + v] : [c.at[0] + v, y, c.at[1] + u]), q = set.get('asphalt'), top = -0.006;
+      const put = (k: Quads, u0: number, u1: number, v0: number, v1: number, y0: number, y1: number) => { const A = P(u0, y0, v1), B = P(u1, y1, v1), C = P(u1, y1, v0), D = P(u0, y0, v0), uv = (p: V3): [number, number] => [p[0], p[2]]; if (along) k.quad(A, B, C, D, [uv(A), uv(B), uv(C), uv(D)]); else k.quad(D, C, B, A, [uv(D), uv(C), uv(B), uv(A)]); };
+      put(q, -hw, hw, -L, L, top, top); put(q, -hw - 0.55, -hw, -L, L, LOW, top); put(q, hw, hw + 0.55, -L, L, top, LOW);
+      const n = Math.max(3, Math.round(c.length / 1.0)), s = c.length / n; for (let i = 0; i < n; i++) put(set.get('line'), -hw + 0.1, hw - 0.1, -L + (i + 0.24) * s, -L + (i + 0.76) * s, top + 0.004, top + 0.004);
+    }
+    for (const p of st.paths ?? []) for (let i = 0; i + 1 < p.points.length; i++) {
+      const [a, b] = [p.points[i], p.points[i + 1]], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), nx = -dz / L * p.width / 2, nz = dx / L * p.width / 2, tex = NAMED[p.mat]?.tex ?? 'pavement', y = -0.005 - i * 0.0005 - (st.paths!.indexOf(p)) * 0.001;
+      const v = [[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]] as [number, number][]; set.get(tex === 'pavement' ? 'cobble' in this.lib.library ? 'cobble' : 'pavement' : tex).quad([v[0][0], y, v[0][1]], [v[1][0], y, v[1][1]], [v[2][0], y, v[2][1]], [v[3][0], y, v[3][1]], v);
+      fill(Math.min(...v.map(q => q[0])), Math.min(...v.map(q => q[1])), Math.max(...v.map(q => q[0])), Math.max(...v.map(q => q[1])));
+    }
+    for (const w of st.water ?? []) this.pond(w.points, set);
+  }
+
+  /** Still water in a ring of stones, with reeds. */
+  private pond(pts: [number, number][], set: QuadSet) {
+    const [x0, z0, x1, z1] = this.box, W = (x1 - x0) * 4, D = (z1 - z0) * 4, cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cz = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    const inside = (x: number, z: number) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) if ((pts[i][1] > z) !== (pts[j][1] > z) && x < (pts[j][0] - pts[i][0]) * (z - pts[i][1]) / (pts[j][1] - pts[i][1]) + pts[i][0]) c = !c; return c; };
+    for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const X = x0 + (x + 0.5) / 4, Z = z0 + (z + 0.5) / 4; if (Math.abs(X - cx) > 40 || Math.abs(Z - cz) > 40) continue; const k = (z * W + x) * 4; if (inside(cx + (X - cx) * 0.965, cz + (Z - cz) * 0.965)) { this.base[k] = 255; if (inside(cx + (X - cx) * 1.015, cz + (Z - cz) * 1.015)) this.base[k + 1] = 255; } }
+    const P: number[] = [cx, -0.09, cz], C: number[] = [0], I: number[] = [], rings = [0.55, 0.85, 1.03], dark = [0.25, 0.6, 1]; const n = pts.length;
+    rings.forEach((k, r) => pts.forEach(([x, z]) => { P.push(cx + (x - cx) * k, -0.09, cz + (z - cz) * k); C.push(dark[r]); })); for (let i = 0; i < n; i++) { const j = (i + 1) % n; I.push(0, 1 + i, 1 + j); for (let r = 0; r < 2; r++) { const a = 1 + r * n; I.push(a + i, a + n + i, a + n + j, a + i, a + n + j, a + j); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('edge', new THREE.Float32BufferAttribute(C, 1)); g.setIndex(I);
+    if (this.area(P, I) < 0) { for (let i = 0; i < I.length; i += 3) [I[i + 1], I[i + 2]] = [I[i + 2], I[i + 1]]; g.setIndex(I); }
+    const m = new THREE.MeshStandardNodeMaterial(), p = positionWorld.xz, t = time.mul(0.35), wave = (o: number) => mx_noise_float(vec3(p.x.mul(1.3).add(o), p.y.mul(1.3), t)).add(mx_noise_float(vec3(p.x.mul(4.1).add(o), p.y.mul(4.1), t.mul(1.7))).mul(0.4));
+    m.colorNode = mix(vec3(0.012, 0.04, 0.042), vec3(0.06, 0.085, 0.055), attribute('edge', 'float')); m.roughnessNode = float(0.07); m.metalness = 0;
+    m.normalNode = normalize(cameraViewMatrix.mul(vec4(wave(0).mul(0.045), 1, wave(31).mul(0.045), 0)).xyz); m.envMapIntensity = 1.4;
+    const w = new THREE.Mesh(g, m); w.receiveShadow = true; w.name = 'water'; this.streets.add(w);
+    let s = 91; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, st: THREE.Matrix4[] = [], reeds: THREE.Matrix4[] = [], e = new THREE.Euler(), L = pts.map((p, i) => Math.hypot(pts[(i + 1) % n][0] - p[0], pts[(i + 1) % n][1] - p[1]));
+    pts.forEach((p, i) => { const b = pts[(i + 1) % n]; for (let u = 0; u < L[i]; u += 0.42 + r() * 0.2) { const t = u / L[i], k = 1.0 + r() * 0.035, q = 0.24 + r() * 0.2, x = cx + (p[0] + (b[0] - p[0]) * t - cx) * k, z = cz + (p[1] + (b[1] - p[1]) * t - cz) * k; st.push(new THREE.Matrix4().compose(new THREE.Vector3(x, -0.04, z), new THREE.Quaternion().setFromEuler(e.set(r() * 0.4, r() * 6, r() * 0.4)), new THREE.Vector3(q * 1.25, q * 0.62, q))); if (Math.sin(i * 1.7) > 0.25 && r() < 0.8) reeds.push(new THREE.Matrix4().compose(new THREE.Vector3(cx + (x - cx) * (0.9 + r() * 0.05), -0.1, cz + (z - cz) * (0.9 + r() * 0.05)), new THREE.Quaternion().setFromEuler(e.set(0, r() * 6, 0)), new THREE.Vector3(1, 0.8 + r() * 0.6, 1))); } });
+    const rock = new THREE.IcosahedronGeometry(1, 1), at = rock.attributes.position, ruv = new Float32Array(at.count * 2), col = new Float32Array(at.count * 3); for (let i = 0; i < at.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(at, i), h = Math.sin(v.x * 5 + v.z * 3) * 0.08 + Math.cos(v.y * 4 + v.x * 2) * 0.08; v.multiplyScalar(1 + h); at.setXYZ(i, v.x, v.y, v.z); ruv[i * 2] = v.x * 0.5; ruv[i * 2 + 1] = v.z * 0.5 + v.y * 0.3; col.fill(0.75 + 0.25 * Math.max(0, v.y), i * 3, i * 3 + 3); } rock.setAttribute('uv', new THREE.BufferAttribute(ruv, 2)); rock.setAttribute('color', new THREE.BufferAttribute(col, 3)); rock.computeVertexNormals();
+    const stones = new THREE.InstancedMesh(rock, this.lib.get({ tex: 'concrete', tint: '#d6ccbb' }), st.length); st.forEach((t, i) => stones.setMatrixAt(i, t)); stones.castShadow = stones.receiveShadow = true; stones.computeBoundingSphere(); this.streets.add(stones);
+    const q = new Quads(); for (let i = 0; i < 9; i++) { const a = r() * 6.3, d = r() * 0.16, h = 0.6 + r() * 0.5, x = Math.cos(a) * d, z = Math.sin(a) * d, lx = Math.cos(a) * 0.12, lz = Math.sin(a) * 0.12, wx = -Math.sin(a) * 0.014, wz = Math.cos(a) * 0.014; q.quad([x - wx, 0, z - wz], [x + wx, 0, z + wz], [x + lx, h, z + lz], [x + lx, h, z + lz], [[0, 0], [0.03, 0], [0.03, -h], [0, -h]], [0.55, 0.55, 1, 1], [0.5, 0.72, 0.32]); if (i < 3) q.box(x + lx * 0.7 - 0.016, h * 0.72, z + lz * 0.7 - 0.016, x + lx * 0.7 + 0.016, h * 0.72 + 0.16, z + lz * 0.7 + 0.016, 0.28); }
+    const rm = new THREE.InstancedMesh(q.build(), this.lib.get({ tex: 'paper' }, { double: true }), reeds.length); reeds.forEach((t, i) => rm.setMatrixAt(i, t)); rm.castShadow = true; rm.receiveShadow = true; rm.computeBoundingSphere(); this.streets.add(rm); void set;
+  }
+  private area(P: number[], I: number[]) { const v = (i: number) => [P[I[i] * 3], P[I[i] * 3 + 2]], [a, b, c] = [v(0), v(1), v(2)]; return (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]); }
 
   private paths(st: StreetS, lots: LotS[], set: QuadSet, fill: (a: number, b: number, c: number, d: number) => void) {
     const hw = 0.9, walk = set.get('pavement'), rect = (q: Quads, a: number, b: number, c: number, d: number, y: number) => { q.quad([a, y, d], [c, y, d], [c, y, b], [a, y, b], [[a, d], [c, d], [c, b], [a, b]]); fill(a, b, c, d); };
@@ -105,13 +175,13 @@ export class Ground {
     }
   }
 
-  private woods(x0: number, z0: number, x1: number, z1: number) {
+  private woods(x0: number, z0: number, x1: number, z1: number, st: StreetS) {
     for (const c of [...this.far.children]) { (c as THREE.InstancedMesh).dispose(); c.removeFromParent(); }
     let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const put: Record<string, THREE.Matrix4[]> = { tree_oak: [], tree_birch: [], bush: [] }, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, count = this.q.tier === 'low' ? 60 : 150;
+    const put: Record<string, THREE.Matrix4[]> = { tree_oak: [], tree_birch: [], bush: [] }, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, count = this.q.tier === 'low' ? 90 : 260;
     for (let i = 0; i < count; i++) {
       const a = r() * Math.PI * 2, k = 1.05 + r() * r() * 1.6, x = cx + Math.cos(a) * ((x1 - x0) / 2 + 9) * k, z = cz + Math.sin(a) * ((z1 - z0) / 2 + 9) * k;
-      if (x > x0 - 3 && x < x1 + 3 && z > z0 - 3 && z < z1 + 3) continue;
+      if (x > x0 - 3 && x < x1 + 3 && z > z0 - 3 && z < z1 + 3) continue; if ((st.roads ?? []).some(o => o.points.slice(1).some((p, n) => { const a = o.points[n], l = Math.abs(a[1] - p[1]) < 0.01; return l ? Math.abs(z - a[1]) < 6 : false; }))) continue;
       const kind = r() < 0.55 ? 'tree_oak' : r() < 0.75 ? 'tree_birch' : 'bush', q = 0.8 + r() * 0.6;
       put[kind].push(new THREE.Matrix4().compose(new THREE.Vector3(x, -0.05, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 7), new THREE.Vector3(q, q * (0.9 + r() * 0.25), q)));
     }

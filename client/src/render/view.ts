@@ -120,6 +120,7 @@ export class View {
     for (const p of this.pool) p.light.intensity += (p.want - p.light.intensity) * Math.min(1, dt * 5);
     s.dome.position.copy(this.camera.position).setY(0);
     (this.scene.fog as THREE.Fog).color.copy(s.fog); (this.scene.fog as THREE.Fog).near = 60 + dist * 1.5; (this.scene.fog as THREE.Fog).far = 380 + dist * 2;
+    const nearZ = THREE.MathUtils.clamp(dist * 0.03, 0.25, 3); if (Math.abs(nearZ - this.camera.near) > 0.02 * nearZ) { this.camera.near = nearZ; this.camera.updateProjectionMatrix(); }
     const r = THREE.MathUtils.clamp(dist * 0.85 + 6, 14, 90);
     s.fit(target, r); uShadowSpan.value = s.sun.shadow.camera.right * 2;
     this.uExposure.value = s.exposure; this.renderer.toneMappingExposure = s.exposure * 1.32;
