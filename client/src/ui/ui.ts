@@ -169,7 +169,7 @@ export class UI {
       if (k === 'Space') { e.preventDefault(); this.setSpeed(0); } else if (/^Digit[123]$/.test(k)) this.setSpeed(Number(k[5]));
       else if (k === 'Tab') { e.preventDefault(); const m = this.home.members.filter(i => !this.personInfo(i)?.dead); this.select(m[(m.indexOf(this.selected) + (e.shiftKey ? m.length - 1 : 1)) % m.length]); }
       else if (k === 'PageUp') this.act('up'); else if (k === 'PageDown') this.act('down'); else if (k === 'Home') this.act('walls'); else if (k === 'KeyR') this.act('roof'); else if (k === 'KeyB') this.act('build');
-      else if (k === 'KeyF') { w.cam.follow = w.cam.follow ? null : () => w.people.at(this.selected); } else if (k === 'Escape') { if (!this.closeMenu() && !this.closeDialog()) w.cam.follow = null; } else if (k === 'KeyN') { this.open = !this.open; this.refresh(); }
+      else if (k === 'KeyF') { w.cam.follow = w.cam.follow ? null : () => w.people.at(this.selected); } else if (k === 'Escape') { if (!this.closeMenu() && !this.closeDialog()) w.cam.follow = null; } else if (k === 'F3') { this.numbers.hidden = !this.numbers.hidden; } else if (k === 'KeyN') { this.open = !this.open; this.refresh(); }
       else if (k === 'Period' || k === 'Comma') w.cam.turn((k === 'Comma' ? -1 : 1) * Math.PI / 4);
     });
   }
@@ -261,7 +261,7 @@ export class UI {
       <label>Length of a life <select name="lifespan">${['short', 'normal', 'long', 'off'].map(x => opt(x, { short: 'Short', normal: 'Normal', long: 'Long', off: 'Nobody ages' }[x]!, w.lifespan)).join('')}</select></label>
       <label><input type="checkbox" name="death"${w.death ? ' checked' : ''}> People can die</label>
       <label><input type="checkbox" name="neighbours"${w.neighbours ? ' checked' : ''}> Neighbours' lives move on</label>
-      <h3>Keys</h3><dl class="keys">${[['W A S D, arrows', 'move the view'], ['Q E, right drag', 'turn the view'], ['Wheel', 'closer, further'], ['Space, 1 2 3', 'pause, speeds'], ['Tab', 'next person'], ['F', 'follow'], ['Page Up, Page Down', 'floors'], ['Home', 'walls'], ['R', 'roof'], ['B', 'build and buy'], ['N', 'notebook'], ['Shift + click', 'do it at once']].map(([k, t]) => `<dt>${k}</dt><dd>${t}</dd>`).join('')}</dl>
+      <h3>Keys</h3><dl class="keys">${[['W A S D, arrows', 'move the view'], ['Q E, right drag', 'turn the view'], ['Wheel', 'closer, further'], ['Space, 1 2 3', 'pause, speeds'], ['Tab', 'next person'], ['F', 'follow'], ['Page Up, Page Down', 'floors'], ['Home', 'walls'], ['R', 'roof'], ['B', 'build and buy'], ['N', 'notebook'], ['Shift + click', 'do it at once'], ['F3', 'drawing numbers']].map(([k, t]) => `<dt>${k}</dt><dd>${t}</dd>`).join('')}</dl>
       <p><button data-tutorial>Show the first steps again</button></p></div>`);
     b.onchange = e => {
       const i = e.target as HTMLInputElement, n = i.name as keyof Settings, v = i.type === 'checkbox' ? i.checked : i.type === 'range' ? Number(i.value) : i.value;
@@ -272,7 +272,16 @@ export class UI {
     b.querySelector<HTMLElement>('[data-tutorial]')!.onclick = () => { s.tutorial = 0; saveSettings(s); this.closeDialog(); tips(this, this.parts.tips); };
   }
 
+  private numbers = el('pre.numbers', { hidden: true }); private pace = 0; private numbersAt = 0;
+  /** F3: what drawing and thinking cost on this machine. */
+  private count(dt: number) {
+    this.pace += (dt * 1000 - this.pace) * 0.05; const t = performance.now(); if (this.numbers.hidden || t < this.numbersAt) return; this.numbersAt = t + 400; if (!this.numbers.isConnected) this.root.append(this.numbers);
+    const w = this.world, s = w.view.stats, heap = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+    this.numbers.textContent = [`${this.pace.toFixed(1)} ms a picture, ${w.q.tier}, ${w.view.webgpu ? 'WebGPU' : 'WebGL 2'}`, `${s.draws} draw calls, ${(s.tris / 1e6).toFixed(2)} M triangles`, `${s.geos} shapes, ${s.tex} pictures, ${(w.lib.textureBytes / 1e6).toFixed(0)} MB of textures`, `simulation ${this.loop.simMs.toFixed(2)} ms, room light ${w.field.ms.toFixed(0)} ms`, heap ? `${(heap.usedJSHeapSize / 1e6).toFixed(0)} MB of script memory` : ''].filter(Boolean).join('\n');
+  }
+
   frame(dt: number) {
+    this.count(dt);
     this.clock += dt;
     if (this.clock > 0.4) { this.clock = 0; this.refresh(); }
     void this.studio.pump();
