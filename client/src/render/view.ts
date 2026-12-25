@@ -7,13 +7,12 @@ import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import type { Quality } from './quality';
 import type { RoomField, Lamp } from './field';
 import { Sky } from './sky';
-import { softShadow, uShadowSpan } from './shadow';
 
 /** Renderer, lights and the picture's finishing. Knows nothing about houses or people. */
 export class View {
   readonly renderer: THREE.WebGPURenderer;
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(38, 1, 0.3, 1000);
+  readonly camera = new THREE.PerspectiveCamera(38, 1, 0.3, 1500);
   readonly sky: Sky;
   private pipe: THREE.RenderPipeline | null = null;
   private pool: { light: THREE.SpotLight | THREE.PointLight; id: number; want: number }[] = [];
@@ -22,6 +21,8 @@ export class View {
   webgpu = false;
   env!: THREE.Texture;
   ready = false;
+  /** Redraw every shadow each frame (pictures for tools). */
+  still = false;
   reduced = false;
 
   constructor(readonly canvas: HTMLCanvasElement, readonly q: Quality, private field: RoomField) {
@@ -39,7 +40,6 @@ export class View {
     const s = this.scene;
     s.fog = new THREE.Fog(0xcfe2ee, 90, 420);
     s.add(this.sky.dome, this.sky.sun, this.sky.sun.target);
-    if (this.q.pcss && this.webgpu) (this.sky.sun.shadow as any).filterNode = softShadow;
     // indirect light: everything comes from the room field, tinted sky outdoors
     (s as any).environmentNode = pmremTexture(this.env = Sky.environment(r)).mul(this.field.ambient());
     const amb = new THREE.AmbientLight(0xffffff, 1); (amb as any).colorNode = this.field.lit().rgb.mul(1.9); s.add(amb);
@@ -119,10 +119,9 @@ export class View {
     const s = this.sky;
     for (const p of this.pool) p.light.intensity += (p.want - p.light.intensity) * Math.min(1, dt * 5);
     s.dome.position.copy(this.camera.position).setY(0);
-    (this.scene.fog as THREE.Fog).color.copy(s.fog); (this.scene.fog as THREE.Fog).near = 60 + dist * 1.5; (this.scene.fog as THREE.Fog).far = 380 + dist * 2;
+    (this.scene.fog as THREE.Fog).color.copy(s.fog); (this.scene.fog as THREE.Fog).near = 70 + dist * 1.5; (this.scene.fog as THREE.Fog).far = 900 + dist * 2;
     const nearZ = THREE.MathUtils.clamp(dist * 0.03, 0.25, 3); if (Math.abs(nearZ - this.camera.near) > 0.02 * nearZ) { this.camera.near = nearZ; this.camera.updateProjectionMatrix(); }
-    const r = THREE.MathUtils.clamp(dist * 0.85 + 6, 14, 90);
-    s.fit(target, r); uShadowSpan.value = s.sun.shadow.camera.right * 2;
+    s.rings.fit(target, dist, s.toSun, 96, this.still);
     this.uExposure.value = s.exposure; this.renderer.toneMappingExposure = s.exposure * 1.32;
     this.renderer.info.reset();
     if (this.offscreen) this.renderer.setRenderTarget(this.offscreen);

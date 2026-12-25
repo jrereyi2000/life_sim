@@ -254,7 +254,7 @@ export class World {
     this.field.work(this.instant ? 1e9 : 2.5);
     if (++this.lastAim % 12 === 0) view.relight(cam.target, cam.level);
     if (this.lastAim % 3 === 0 && this.q.lampShadows) for (const p of loop.b.p) if (p.v > 0 || p.tr) { view.dirtyLamps(p); }
-    view.render(dt, cam.target, cam.dist);
+    view.still = this.instant; view.render(dt, cam.target, cam.dist);
   }
 
   /** Waits until models and textures that are on order have arrived. */

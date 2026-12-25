@@ -35,7 +35,17 @@ export class Ground {
     const at = g.attributes.position as THREE.BufferAttribute, u = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < at.count; i++) u.setXY(i, at.getX(i), at.getZ(i));
     const lawn = new THREE.Mesh(g, m); lawn.position.y = -0.02; lawn.receiveShadow = true; lawn.name = 'lawn';
     this.group.add(lawn, this.streets, this.far);
-    if (q.grass) this.makeGrass(q.grass);
+    this.hills(); if (q.grass) this.makeGrass(q.grass);
+  }
+
+  private land!: THREE.Mesh;
+  /** Low hills with fields and hedges around the town, so that streets end in a landscape. */
+  private hills() {
+    const nr = 14, na = 96, P: number[] = [], C: number[] = [], U: number[] = [], I: number[] = [], H = (x: number, z: number) => { const r = Math.hypot(x, z), a = Math.atan2(z, x), k = Math.min(1, Math.max(0, (r - 330) / 330)); return (k * k * (3 - 2 * k)) * (30 + 16 * Math.sin(a * 3 + 1) + 11 * Math.sin(a * 7 + r * 0.006) + 7 * Math.sin(a * 13 - r * 0.011)); };
+    for (let i = 0; i <= nr; i++) for (let j = 0; j <= na; j++) { const r = 320 + (i / nr) ** 1.2 * 560, a = j / na * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; P.push(x, H(x, z) - 0.1, z); U.push(x, z); const f = Math.sin(Math.floor(a * 9 + i * 0.4) * 12.9 + Math.floor(i / 2) * 78.2) * 0.5 + 0.5, wood = Math.sin(a * 11 + i * 1.3) > 0.55; const c = wood ? [0.36, 0.5, 0.3] : [0.85 + f * 0.35, 0.95 + f * 0.1, 0.6 + f * 0.2]; C.push(...c); }
+    for (let i = 0; i < nr; i++) for (let j = 0; j < na; j++) { const a = i * (na + 1) + j, b = a + na + 1; I.push(a, a + 1, b, b, a + 1, b + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); if (g.attributes.normal.getY(5) < 0) { g.setIndex(I.map((_, k) => I[k % 3 === 1 ? k + 1 : k % 3 === 2 ? k - 1 : k])); g.computeVertexNormals(); }
+    this.land = new THREE.Mesh(g, this.lib.get({ tex: 'turf', scale: 0.05, normal: 0 })); this.land.name = 'hills'; this.group.add(this.land);
   }
 
   private makeGrass(n: number) {
@@ -83,7 +93,7 @@ export class Ground {
       }
       this.maskTex.dispose(); this.maskTex = new THREE.DataTexture(this.mask, W, D, THREE.RGBAFormat, THREE.UnsignedByteType); this.maskNode.value = this.maskTex;
       this.uOrg.value.set(x0, z0); this.uDim.value.set(x1 - x0, z1 - z0);
-      this.woods(x0, z0, x1, z1, street);
+      this.woods(x0, z0, x1, z1, street); this.land.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
     }
     this.mask.set(this.base);
     for (const l of lots) for (let i = 0; i < l.w * l.d; i++) if (l.floors[0]?.[i]) { const x = l.x + i % l.w, z = l.z + ((i / l.w) | 0); this.fill(this.mask, x, z, x + 1, z + 1); }
@@ -180,7 +190,7 @@ export class Ground {
     let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     const put: Record<string, THREE.Matrix4[]> = { tree_oak: [], tree_birch: [], bush: [] }, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, count = this.q.tier === 'low' ? 90 : 260;
     for (let i = 0; i < count; i++) {
-      const a = r() * Math.PI * 2, k = 1.05 + r() * r() * 1.6, x = cx + Math.cos(a) * ((x1 - x0) / 2 + 9) * k, z = cz + Math.sin(a) * ((z1 - z0) / 2 + 9) * k;
+      const clump = i % 3 ? Math.floor(r() * 16) * 0.393 + (r() - 0.5) * 0.22 : r() * Math.PI * 2, a = clump, k = 1.05 + r() * r() * 2.1, x = cx + Math.cos(a) * ((x1 - x0) / 2 + 9) * k, z = cz + Math.sin(a) * ((z1 - z0) / 2 + 9) * k;
       if (x > x0 - 3 && x < x1 + 3 && z > z0 - 3 && z < z1 + 3) continue; if ((st.roads ?? []).some(o => o.points.slice(1).some((p, n) => { const a = o.points[n], l = Math.abs(a[1] - p[1]) < 0.01; return l ? Math.abs(z - a[1]) < 6 : false; }))) continue;
       const kind = r() < 0.55 ? 'tree_oak' : r() < 0.75 ? 'tree_birch' : 'bush', q = 0.8 + r() * 0.6;
       put[kind].push(new THREE.Matrix4().compose(new THREE.Vector3(x, -0.05, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 7), new THREE.Vector3(q, q * (0.9 + r() * 0.25), q)));

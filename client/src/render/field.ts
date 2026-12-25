@@ -43,8 +43,9 @@ export const roomAt = (r: Rooms, l: number, x: number, z: number) => (l < 0 || l
 export class RoomField {
   x0 = 0; z0 = 0; w = 4; d = 4;
   private S = 24; private n = 1;           // side of a lot's picture in metres, number of lots
-  private light!: THREE.DataArrayTexture; private dir!: THREE.DataArrayTexture; private map!: THREE.DataTexture; private open!: THREE.DataTexture;
-  private L!: Uint16Array; private Dd!: Uint8Array; private B!: Uint8Array; private O!: Uint16Array;
+  /** One array for everything, because shaders may only read 16 pictures: light of all storeys, then its directions, then the streets. */
+  private light!: THREE.DataArrayTexture; private map!: THREE.DataTexture; private cols = 1; private rows = 1;
+  private L!: Uint16Array; private B!: Uint8Array;
   readonly rooms = new Map<number, Rooms>();
   private lots: LotS[] = [];
   private defs!: Map<string, ObjDef>;
@@ -53,7 +54,7 @@ export class RoomField {
   readonly uSize = uniform(new THREE.Vector2(4, 4));
   private uSide = uniform(24);
   readonly uSky = uniform(new THREE.Color(1, 1, 1));
-  private nodes: { light: any; dir: any; map: any; open: any };
+  private nodes: { light: any; map: any }; private uDir = uniform(3); private uCols = uniform(1);
   /** Milliseconds the last piece of work took, and the longest so far. */
   ms = 0; worst = 0;
   private todo = new Map<number, number>();  // lot index -> how urgent (0 first)
@@ -65,22 +66,18 @@ export class RoomField {
 
   constructor() {
     this.alloc(4, 4, 24, 1);
-    this.nodes = { light: texture(this.light), dir: texture(this.dir), map: texture(this.map), open: texture(this.open) };
+    this.nodes = { light: texture(this.light), map: texture(this.map) };
   }
 
   private alloc(w: number, d: number, S: number, n: number) {
     this.w = w; this.d = d; this.S = S; this.n = n;
-    const C = S * RES, N = C * C * n * LEVELS;
-    this.L = new Uint16Array(N * 4); this.Dd = new Uint8Array(N * 4).fill(128); this.B = new Uint8Array(w * d * LEVELS * 4); this.O = new Uint16Array(w * d * 4);
-    const one = THREE.DataUtils.toHalfFloat(1); for (let i = 3; i < this.L.length; i += 4) this.L[i] = one; for (let i = 3; i < this.O.length; i += 4) this.O[i] = one;
-    for (const t of [this.light, this.dir, this.map, this.open]) t?.dispose();
-    this.light = new THREE.DataArrayTexture(this.L, C, C, n * LEVELS); this.light.format = THREE.RGBAFormat; this.light.type = THREE.HalfFloatType;
-    this.dir = new THREE.DataArrayTexture(this.Dd, C, C, n * LEVELS); this.dir.format = THREE.RGBAFormat; this.dir.type = THREE.UnsignedByteType;
-    this.map = new THREE.DataTexture(this.B, w, d * LEVELS, THREE.RGBAFormat, THREE.UnsignedByteType);
-    this.open = new THREE.DataTexture(this.O, w, d, THREE.RGBAFormat, THREE.HalfFloatType);
-    for (const t of [this.light, this.dir, this.open]) { t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; }
-    this.map.needsUpdate = true;
-    if (this.nodes) { this.nodes.light.value = this.light; this.nodes.dir.value = this.dir; this.nodes.map.value = this.map; this.nodes.open.value = this.open; }
+    const C = S * RES; this.cols = Math.ceil(w / (C - 1)); this.rows = Math.ceil(d / (C - 1)); const depth = n * LEVELS * 2 + this.cols * this.rows;
+    this.L = new Uint16Array(C * C * depth * 4); this.B = new Uint8Array(w * d * LEVELS * 4); this.uDir.value = n * LEVELS; this.uCols.value = this.cols;
+    const one = THREE.DataUtils.toHalfFloat(1); for (let i = 3; i < C * C * n * LEVELS * 4; i += 4) this.L[i] = one;
+    this.light?.dispose(); this.map?.dispose();
+    this.light = new THREE.DataArrayTexture(this.L, C, C, depth); this.light.format = THREE.RGBAFormat; this.light.type = THREE.HalfFloatType; this.light.minFilter = this.light.magFilter = THREE.LinearFilter; this.light.generateMipmaps = false; this.light.needsUpdate = true;
+    this.map = new THREE.DataTexture(this.B, w, d * LEVELS, THREE.RGBAFormat, THREE.UnsignedByteType); this.map.needsUpdate = true;
+    if (this.nodes) { this.nodes.light.value = this.light; this.nodes.map.value = this.map; }
     this.seen = []; this.sunAt = []; this.outKey = '';
   }
 
@@ -144,7 +141,7 @@ export class RoomField {
     if (!this.todo.size) return false;
     const t0 = performance.now(); let any = false;
     for (const [n] of [...this.todo].sort((a, b) => a[1] - b[1])) { const t = performance.now(); if (any && t - t0 > budget) break; this.todo.delete(n); if (this.lots[n]) this.compute(n); any = true; this.ms = performance.now() - t; this.worst = Math.max(this.worst, this.ms); }
-    this.light.needsUpdate = true; this.dir.needsUpdate = true; this.onGlow();
+    this.light.needsUpdate = true; this.onGlow();
     return any;
   }
   get waiting() { return this.todo.size; }
@@ -159,8 +156,12 @@ export class RoomField {
         const f = 1 - g / (R * R), e = p.power * v * f * f / (g + hh * hh + 0.35), i = (z * this.w + x) * 3; F[i] += e * p.color.r; F[i + 1] += e * p.color.g; F[i + 2] += e * p.color.b;
       }
     }
-    for (let i = 0; i < this.w * this.d; i++) for (let k = 0; k < 3; k++) this.O[i * 4 + k] = h(Math.min(60, F[i * 3 + k]));
-    this.open.needsUpdate = true;
+    const C = this.S * RES; // a metre is a texel; neighbouring pictures share a row so that light runs on across the seam
+    for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
+      const k = this.n * LEVELS * 2 + r * this.cols + c; for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) { const i = (Math.min(this.d - 1, r * (C - 1) + z) * this.w + Math.min(this.w - 1, c * (C - 1) + x)) * 3, o = ((k * C + z) * C + x) * 4; for (let j = 0; j < 3; j++) this.L[o + j] = h(Math.min(60, F[i + j])); }
+      this.light.addLayerUpdate(k);
+    }
+    this.light.needsUpdate = true;
   }
 
   private compute(n: number) {
@@ -218,10 +219,10 @@ export class RoomField {
         }
         const focus = r + g + b > 0 ? (r + g + b) / (r + g + b + br + bg + bb) : 0, k = (base + ((i / W) | 0) * C + i % W) * 4;
         this.L[k] = h(Math.min(60, r + br)); this.L[k + 1] = h(Math.min(60, g + bg)); this.L[k + 2] = h(Math.min(60, b + bb)); this.L[k + 3] = h(s);
-        for (let j = 0; j < 3; j++) this.Dd[k + j] = Math.round((V[i * 3 + j] / y * focus * 0.5 + 0.5) * 255);
+        const o = k + this.n * LEVELS * C * C * 4; for (let j = 0; j < 3; j++) this.L[o + j] = h(V[i * 3 + j] / y * focus);
       }
     }
-    for (let l = 0; l < LEVELS; l++) { this.light.addLayerUpdate(n * LEVELS + l); this.dir.addLayerUpdate(n * LEVELS + l); }
+    for (let l = 0; l < LEVELS; l++) { this.light.addLayerUpdate(n * LEVELS + l); this.light.addLayerUpdate((this.n + n) * LEVELS + l); }
   }
 
   /** Where to look things up: xy = place in the lot's picture, z = which picture, w = 1 inside a lot. */
@@ -235,12 +236,15 @@ export class RoomField {
     const fx = clamp(f.x, bit(1).mul(e), float(1).sub(bit(2).mul(e))), fz = clamp(f.y, bit(4).mul(e), float(1).sub(bit(8).mul(e)));
     return vec4(clamp(m.z.add(fx), e, this.uSide.sub(e)).div(this.uSide), clamp(m.w.add(fz), e, this.uSide.sub(e)).div(this.uSide), m.y.sub(1).max(0).mul(LEVELS).add(lv), step(0.5, m.y));
   });
-  private streetAt = (p: any) => this.nodes.open.sample(p.xz.sub(this.uOrigin).div(this.uSize)).level(0).rgb.mul(smoothstep(3, 9, p.y).oneMinus());
+  private streetAt = (p: any) => {
+    const C = this.uSide.mul(RES), g = clamp(p.xz.sub(this.uOrigin), vec2(0.5), this.uSize.sub(0.5)).toVar(), t = floor(g.sub(0.5).div(C.sub(1))).toVar();
+    return this.nodes.light.sample(g.sub(t.mul(C.sub(1))).div(C)).depth(int(this.uDir.mul(2).add(t.y.mul(this.uCols)).add(t.x))).level(0).rgb.mul(smoothstep(3, 9, p.y).oneMinus());
+  };
 
   /** Irradiance of lamps and bounced light for a surface facing `n`, and the sky share. */
   readonly lit: any = Fn(() => {
     const u = this.sample(positionWorld).toVar();
-    const l = this.nodes.light.sample(u.xy).depth(int(u.z)).level(0), v = this.nodes.dir.sample(u.xy).depth(int(u.z)).level(0).xyz.mul(2).sub(1);
+    const l = this.nodes.light.sample(u.xy).depth(int(u.z)).level(0), v = this.nodes.light.sample(u.xy).depth(int(u.z.add(this.uDir))).level(0).xyz;
     const f = v.length().min(1);
     const k = mix(float(1), max(dot(normalWorld, v.div(max(f, 0.01))), 0).mul(1.7).add(0.15), f);
     const street = this.streetAt(positionWorld).mul(normalWorld.y.mul(0.35).add(0.65));
@@ -250,6 +254,6 @@ export class RoomField {
   readonly ambient: any = Fn(() => {
     const u = this.sample(positionWorld).toVar();
     const l = this.nodes.light.sample(u.xy).depth(int(u.z)).level(0);
-    return this.uSky.mul(mix(float(1), l.a, u.w)).add(l.rgb.mul(u.w).mul(0.16));
+    return this.uSky.mul(mix(float(0.6), l.a.mul(l.a.greaterThan(0.999).select(0.6, 1)), u.w)).add(l.rgb.mul(u.w).mul(0.16));
   });
 }
