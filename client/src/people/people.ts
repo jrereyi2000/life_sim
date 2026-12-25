@@ -13,7 +13,7 @@ export interface AnimState {
 }
 /** where somebody's hips are and how they are turned */
 export interface Frame { pos: THREE.Vector3; turn: THREE.Quaternion }
-export interface Figure { object: THREE.Object3D; update(dt: number, s: AnimState): void; dispose?(): void; readonly height?: number; /** length of the upper leg */ readonly thigh?: number; readonly cradle?: Frame; readonly hipsAt?: Frame; wear?(outfit: string): void }
+export interface Figure { object: THREE.Object3D; update(dt: number, s: AnimState): void; dispose?(): void; readonly height?: number; /** length of the upper leg */ readonly thigh?: number; /** where the eyes are; returns the way the face looks */ eyes?(o: THREE.Vector3): number; readonly cradle?: Frame; readonly hipsAt?: Frame; wear?(outfit: string): void }
 export type FigureMaker = (p: WorldPerson, outfit: string) => Figure;
 
 /** Stand-in until the real characters are loaded: a peg doll. */
@@ -59,6 +59,7 @@ function tools(clip: string, [r, l]: [string | null, string | null], moving: boo
 interface Shift { key: string; up: boolean; lie: boolean; t0: number; from: THREE.Vector3; yaw0: number; seat: THREE.Vector3; yaw: number; edge: THREE.Vector3; eyaw: number; mirror: boolean; step: number; slide: number; scoot: number; chair: number; extra: number; part: string; age: number; fade: number }
 interface Actor { id: number; fig: Figure; info: WorldPerson; outfit: string; shift: Shift | null; seatWas: { p: Placed; pos: THREE.Vector3; yaw: number; lie: boolean; mirror: boolean } | null; key: string; shown: THREE.Vector3; yaw: number; state: AnimState; held: (string | null)[]; chair: number; real: boolean; hidden: boolean; mirror: boolean; waits?: boolean; cover?: THREE.Mesh | null; tucked?: boolean; abed?: number; away?: number; steps?: { x: number; z: number; f: (x: number, z: number) => number; body: (x: number, z: number) => number }; /** how far the arms are closed on a small one */ load?: number; lap?: { mode: string; t: number; from: Frame; now: Frame } }
 
+const tmpE = new THREE.Vector3();
 const wrap = (d: number) => { d %= Math.PI * 2; return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d; };
 const ease = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
 
@@ -222,7 +223,7 @@ export class PeopleLayer {
 
   private pose(a: Actor, L: LivePerson, now: number, dt: number) {
     const s = L.b, st = a.state, target = new THREE.Vector3(L.x, L.y, L.z), slot = this.slot(s.slot), tr = s.tr;
-    st.hips = null; st.hands = {}; st.feet = null; st.ground = s.v > 0.05 && Math.abs(L.y - Math.round(L.y / 3) * 3) > 0.03 ? this.treads(a, L) : null; if (st.ground) target.y = a.steps!.body(L.x, L.z); else if (a.steps) a.steps = undefined; st.legsOut = false; st.armrest = true; st.boost = 0; st.look = s.look ? new THREE.Vector3(s.look[0], s.look[1], s.look[2]) : null;
+    st.hips = null; st.hands = {}; st.feet = null; st.ground = s.v > 0.05 && Math.abs(L.y - Math.round(L.y / 3) * 3) > 0.03 ? this.treads(a, L) : null; if (st.ground) target.y = a.steps!.body(L.x, L.z); else if (a.steps) a.steps = undefined; st.legsOut = false; st.armrest = true; st.boost = 0; st.look = s.look ? this.gaze(a, s.look) : null;
     const key = tr ? `${tr.to}${tr.t0}` : a.key;
     if (tr && key !== a.key) { a.key = key; if (now - tr.t0 < 25) { a.shift = this.begin(a, s, tr, key, L.l3); if (a.shift?.lie && !a.shift.up) a.mirror = false; } }
     const h = a.shift; let inTr = false; a.waits = s.post === 'stand'; // the sim says 'lying' a moment after the picture is done
@@ -294,6 +295,15 @@ export class PeopleLayer {
     }
     return best;
   }
+  /** A look at a person goes to their eyes, whatever their height and posture. */
+  private gaze(a: Actor, l: number[] | [number, number, number]): THREE.Vector3 {
+    const v = new THREE.Vector3(l[0], l[1], l[2]); let best = 0.55, who = 0; for (const o of this.actors.values()) { if (o.id === a.id || o.hidden || Math.abs(o.shown.y - a.shown.y) > 1.5) continue; const d = Math.hypot(o.shown.x - v.x, o.shown.z - v.z); if (d < best) { best = d; who = o.id; } }
+    if (who && this.eyes(who, tmpE) !== null) v.copy(tmpE); return v;
+  }
+  /** Eyes and the way somebody looks, for the camera and for whoever talks to them. */
+  eyes(id: number, o: THREE.Vector3): number | null { const a = this.actors.get(id); if (!a || a.hidden) return null; if (a.fig.eyes) return a.fig.eyes(o); o.copy(a.shown).y += 1.5; return a.yaw; }
+  /** The head nearest to a point on the floor: its height above that floor, or nothing within a metre and a half. */
+  headNear(p: THREE.Vector3): number | null { let best = 1.5, y: number | null = null; for (const a of this.actors.values()) { if (a.hidden || Math.abs(a.shown.y - p.y) > 1.2) continue; const d = Math.hypot(a.shown.x - p.x, a.shown.z - p.z); if (d < best && this.eyes(a.id, tmpE) !== null) { best = d; y = tmpE.y - p.y; } } return y; }
   at(id: number): THREE.Vector3 | null { const a = this.actors.get(id); if (a && !a.hidden) return a.shown; const l = this.last.find(x => x.b.id === id); return l ? new THREE.Vector3(l.x, l.y, l.z) : null; }
   private last: LivePerson[] = [];
 }

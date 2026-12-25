@@ -57,7 +57,7 @@ export class World {
     this.objects = new ObjectLayer(this.store, this.lib, this.defs); this.objects.lodDist = q.lod;
     this.people = new PeopleLayer(this.objects); this.ghosts = new GhostLayer(q.ao);
     this.cam = new CameraRig(this.view.camera, canvas);
-    this.cam.blocked = p => this.solid(p);
+    this.cam.blocked = p => this.solid(p); this.cam.head = p => this.people.headNear(p);
     this.objects.visible = p => this.objectShown(p);
     this.people.visible = (x, z, l) => this.personShown(x, z, l);
     this.ghosts.visible = (x, z, l) => this.personShown(x, z, l);

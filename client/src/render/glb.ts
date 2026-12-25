@@ -30,7 +30,7 @@ export function parseGlb(name: string, buf: ArrayBuffer): Model {
 /** Join pieces that share a material. `keep` picks the parts; offsets are the parts' pivots. */
 export function joinParts(parts: Part[], lod: 0 | 1, name: (m: string) => string = m => m): Map<string, THREE.BufferGeometry> {
   const by = new Map<string, { p: Prim; o: THREE.Vector3 }[]>();
-  for (const part of parts) for (const [m, p] of part.lods[lod]) { const k = name(m); if (!k) continue; const a = by.get(k); if (a) a.push({ p, o: part.pivot }); else by.set(k, [{ p, o: part.pivot }]); }
+  for (const part of parts) for (const [m, p] of part.lods[lod]) { const k = name(m); if (!k || !p.idx.length) continue; const a = by.get(k); if (a) a.push({ p, o: part.pivot }); else by.set(k, [{ p, o: part.pivot }]); }
   const out = new Map<string, THREE.BufferGeometry>();
   for (const [m, l] of by) out.set(m, joinPrims(l));
   return out;

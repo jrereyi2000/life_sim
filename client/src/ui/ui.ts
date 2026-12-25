@@ -113,18 +113,27 @@ export class UI {
   // ---- right top: how the house is shown
   private viewBar() {
     const b = (id: string, ic: string, t: string) => `<button data-v="${id}" title="${t}" aria-label="${t}">${icon(ic)}</button>`;
-    this.parts.view.innerHTML = b('up', 'up', 'Up a floor (Page Up)') + '<span class="lvl"></span>' + b('down', 'down', 'Down a floor (Page Down)') + b('walls', 'wall', 'Walls: cut away, up, down (Home)') + b('roof', 'roof', 'Roof (R)') + '<hr>' + b('phone', 'phone', 'Telephone (P)') + b('homes', 'people', 'Households (H)') + b('build', 'build', 'Build and buy (B)') + b('log', 'list', 'Everything said and done (L)') + b('save', 'save', 'Saved games') + b('gear', 'gear', 'Settings');
+    this.parts.view.innerHTML = b('up', 'up', 'Up a floor (Page Up)') + '<span class="lvl"></span>' + b('down', 'down', 'Down a floor (Page Down)') + b('walls', 'wall', 'Walls: cut away, up, down (Home)') + b('roof', 'roof', 'Roof (R)') + b('face', 'eye', 'Close to the face, or to two who talk (V)') + '<hr>' + b('phone', 'phone', 'Telephone (P)') + b('homes', 'people', 'Households (H)') + b('build', 'build', 'Build and buy (B)') + b('log', 'list', 'Everything said and done (L)') + b('save', 'save', 'Saved games') + b('gear', 'gear', 'Settings');
     this.act('');
     this.parts.view.onclick = e => { const v = (e.target as HTMLElement).closest<HTMLElement>('[data-v]')?.dataset.v; if (v) this.act(v); };
   }
   /** Panels grow with the window; the setting comes on top. */
   private fit() { const want = this.settings.uiScale * Math.min(1.7, Math.max(0.94, Math.min(innerHeight / 860, innerWidth / 1500))), k = Math.min(want, innerWidth / 13.5 / 62); this.root.style.setProperty('--scale', k.toFixed(3)); this.root.classList.toggle('narrow', innerWidth / 13.5 / k < 90); }
+  /** The view for faces: from in front of one, from the side of two who have to do with each other. */
+  private faces2() {
+    const w = this.world, e = new THREE.Vector3(), o = new THREE.Vector3(), yaw = w.people.eyes(this.selected, e); if (yaw === null) return null;
+    const all = this.loop.b.p, me = all.find(p => p.id === this.selected); let mate = 0, best = 2; for (const p of all) { if (p.id === this.selected || !(me?.conv && p.conv === me.conv) && p.by !== this.selected && me?.by !== p.id) continue; if (w.people.eyes(p.id, o) === null) continue; const d = o.distanceTo(e); if (d < best) { best = d; mate = p.id; } }
+    if (!mate) return { x: e.x, y: e.y - 0.04, z: e.z, yaw: yaw + 0.32, dist: 1.25 };
+    w.people.eyes(mate, o); const line = Math.atan2(o.x - e.x, o.z - e.z), side = Math.cos(line + Math.PI / 2 - w.cam.yaw) > 0 ? 1 : -1;
+    return { x: (e.x + o.x) / 2, y: (e.y + o.y) / 2 - 0.08, z: (e.z + o.z) / 2, yaw: line + side * (Math.PI / 2 - 0.12), dist: 1.15 + best * 0.95 };
+  }
   act(v: string) {
     const w = this.world;
     if (v === 'up') { const max = Math.max(1, this.loop.static.lots.find(l => l.id === w.activeLot)?.levels ?? 1); if (w.cam.level < max - 1) w.cam.level++; else w.showRoof = true; }
     else if (v === 'down') { if (w.showRoof) w.showRoof = false; else w.cam.level = Math.max(0, w.cam.level - 1); }
     else if (v === 'walls') { w.mode = w.mode === 'cut' ? 'up' : w.mode === 'up' ? 'down' : 'cut'; this.toast(`Walls: ${{ cut: 'cut away', up: 'up', down: 'down' }[w.mode]}`, 'wall', 1800); }
     else if (v === 'roof') w.showRoof = !w.showRoof;
+    else if (v === 'face') { if (!w.cam.back() && !w.cam.face(() => this.faces2())) this.toast(this.selected ? 'Nobody to look at here.' : 'Choose somebody first.', 'eye', 2500); }
     else if (v === 'build') this.build.toggle();
     else if (v === 'homes') households(this); else if (v === 'phone') { if (this.phone.on) this.closeDialog(); else this.phone.open(); }
     else if (v === 'save') this.saves.openDialog();
@@ -199,12 +208,12 @@ export class UI {
       if (this.creator.on) return; const box = (e.target as HTMLElement).closest?.<HTMLInputElement>('input,textarea,select'); if (box && e.code !== 'Escape' && !['checkbox', 'button'].includes(box.type)) return; if (box && box.type === 'checkbox' && e.code === 'Space') return;
       if (this.build.on && this.build.key(e)) { e.preventDefault(); return; }
       const k = e.code, w = this.world;
-      if (k === 'Escape') { if (!this.closeMenu() && !this.closeDialog()) w.cam.follow = null; return; } if (this.title.on) return; if (k === 'Period' || k === 'Comma') w.cam.turn((k === 'Comma' ? -1 : 1) * Math.PI / 4);
+      if (k === 'Escape') { if (!this.closeMenu() && !this.closeDialog() && !w.cam.back()) w.cam.follow = null; return; } if (this.title.on) return; if (k === 'Period' || k === 'Comma') w.cam.turn((k === 'Comma' ? -1 : 1) * Math.PI / 4);
       const a = actionOf(k), foc = document.activeElement?.closest('button'); if (!a || e.ctrlKey || e.metaKey || (k === 'Tab' && this.dlg)) return; if (['Space', 'Tab', 'PageUp', 'PageDown', 'Home', 'F3'].includes(k) && !(k === 'Space' && foc && this.dlg)) e.preventDefault();
       if (a === 'pause') { if (!(foc && this.dlg)) this.setSpeed(0); } else if (a.startsWith('speed')) this.setSpeed(Number(a[5]));
       else if (a === 'next') { const m = this.home.members.filter(i => !this.personInfo(i)?.dead); this.select(m[(m.indexOf(this.selected) + (e.shiftKey ? m.length - 1 : 1)) % m.length]); }
       else if (['up', 'down', 'walls', 'roof', 'build', 'homes', 'phone'].includes(a)) this.act(a); else if (a === 'town') this.phone.open('town'); else if (a === 'log') this.logDialog(); else if (a === 'sound') this.toast(this.mute() ? 'Sound is off.' : 'Sound is on.', 'note', 1800); else if (a === 'life') { if (this.book.on) this.closeDialog(); else this.book.open(); }
-      else if (a === 'follow') w.cam.follow = w.cam.follow ? null : () => w.people.at(this.selected); else if (a === 'numbers') this.numbers.hidden = !this.numbers.hidden; else if (a === 'notebook') { this.open = !this.open; this.refresh(); }
+      else if (a === 'follow') w.cam.follow = w.cam.follow ? null : () => w.people.at(this.selected); else if (a === 'face') this.act('face'); else if (a === 'numbers') this.numbers.hidden = !this.numbers.hidden; else if (a === 'notebook') { this.open = !this.open; this.refresh(); }
     });
   }
   private hoverT = 0;

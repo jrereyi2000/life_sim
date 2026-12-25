@@ -43,6 +43,11 @@ export class Person3D {
   setAppearance(a: Partial<Appearance>) { this.appearance = complete(a); this.rebuild(); }
   wear(outfitName: string) { if (outfitName !== this.outfitName) { this.outfitName = outfitName; this.rebuild(); } }
   get height() { return this.built.height; }
+  /** Where the eyes are in the world, and which way the face looks. */
+  eyes(o: THREE.Vector3): number {
+    const { rig, P, Q } = this, h = rig.ix.Head, k = this.built.scale[h], a = this.object.rotation.y, c = Math.cos(a), s = Math.sin(a); qdiv(q0, 0, rig.tq, h * 4, IDQ, 0); qmul(q0, 0, Q, h * 4, q0, 0); qrot(v0, 0, q0, 0, 0, .09 * k, .08 * k);
+    const x = P[h * 3] + v0[0], y = P[h * 3 + 1] + v0[1], z = P[h * 3 + 2] + v0[2]; qrot(v0, 0, q0, 0, 0, 0, 1); o.set(x * c + z * s, y, z * c - x * s).add(this.object.position); return a + Math.atan2(v0[0], v0[2]);
+  }
   get thigh() { const i = this.rig.ix.calf_l * 3, t = this.built.lt; return Math.hypot(t[i], t[i + 1], t[i + 2]); }
   private rebuild() {
     this.drop(); const b = this.built = build(this.factory, this.appearance, this.stage, this.outfitName), mt = this.factory.materials; this.T.set(b.lt); this.posed = { rig: this.rig, L: this.L, P: this.P, Q: this.Q, T: this.T, scale: b.scale, height: b.height };
