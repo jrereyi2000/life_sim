@@ -142,7 +142,7 @@ Wall: one metre on tile edge (x,z); `dir` 0 runs along x, 1 along z; `paint` = [
   {"id":"improve_it","name":"Improve it","desc":"Now with fewer sparks.","icon":"wrench","enabled":false,"why":"Needs Repair level 4"}],
  "socials":[{"id":"small_talk","name":"Small talk","desc":"The weather and its friends.","tone":"friendly","icon":"talk","enabled":false,"why":"Dele is asleep","hint":"sure"}]}
 ```
-Grey out `enabled:false` with `why` as tooltip. `hint` = chance it lands: `sure` `likely` `risky` `unlikely`. With `choices`, open a second list and send `choice`. Actions with no object (`{"q":"menu","person":114,"target":114}`, click on oneself): walks, dances, phone.
+Grey out `enabled:false` with `why` as tooltip. `hint` = chance it lands: `sure` `likely` `risky` `unlikely`. With `choices`, open a second list and send its id as `choice` (recipes have `cost`, jobs in `find_job` have `pay`). Actions with no object (`{"q":"menu","person":114,"target":114}`, click on oneself): walks, dances, phone.
 
 **object** `{"q":"object","id":28}` → `{id,def,name,desc,swatch,swatches,sell,wear,dirt,broken,problem,state,items,users,owners,label}`.
 **fit** `{"q":"fit","lot":1,"def":"sofa_three","x":6.5,"z":8.5,"rot":0,"level":0,"object":0}` → `{"ok":false,"why":"Read Half of Them is in the way"}`; when ok `{"ok":true,"x":..,"z":..,"y":..,"parent":0}`, the snapped place. `object` = the one being moved. For the ghost while dragging.

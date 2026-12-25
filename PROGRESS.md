@@ -15,22 +15,28 @@ Level 1 (crates/simcore, simffi, simcli) and, in parallel, assets for level 2 (t
 - Headless Chromium has software WebGPU: launch args `--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --enable-unsafe-swiftshader`. No real GPU: never quote frame rates from here.
 
 ## Characters
-Owner: tools/blender/characters, assets/characters, assets/anims, client/src/characters, docs/SKELETON.md. Preview tools: preview_anim.py (clips), softrender (no GPU needed).
-- State: body.glb + skin textures; assets/anims/anims.glb + anims.json (all 131 ids) exported. clips.py/clips2.py define clips, export_anims.py writes and prints warnings.
-- Regenerate: `tools/blender/characters/run_all.sh` (all, ~14 min) or `run_all.sh export_body` etc. Cache in /tmp/alderwick_chars. `export_body.py notex` skips the 8 minute texture bake.
-- Next: client/src/characters (CharacterFactory, Person3D), then hair and clothes generators.
+Owner: tools/blender/characters, assets/characters, assets/anims, client/src/characters, client/charlab.html, docs/SKELETON.md (names, schema, API, how to test).
+- State: body, 131 clips, 61 wardrobe parts (clothes, shoes, 12 hair styles, beards, brows, lashes, glasses, hats), runtime (CharacterFactory, Person3D) and lab page work, in WebGPU and WebGL.
+- Regenerate: `tools/blender/characters/run_all.sh [stage...]` (all ~15 min). Only clothes and hair: `run_all.sh wardrobe` (20 s). `export_body.py notex` skips the 8 minute texture bake. Cache in /tmp/alderwick_chars (body stages must run once on a new machine).
+- Look: `node tools/blender/characters/labshot.cjs out.jpg cells.json 4 300 400`; sheets in docs/img/characters.
+- Client: set `factory.camera`; give `pos` = seat or bed during sit_down, stand_up, lie_down, get_up.
+- Next (polish): shoulders in arm-forward poses, LOD2 clothes edges, toddler necks, size of wardrobe.glb.
 
 ## Level 1
 Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, tools/wasm_hash.mjs.
-- Done: simcore (all systems), simffi (C and wasm), simcli (`check watch hash save ask bundle`), full first data set, docs/API.md.
-- Build: `cargo build --release`; wasm: `cargo build --release -p simffi --target wasm32-unknown-unknown`; look at a week: `target/release/simcli watch --days 7`; compare wasm: `node tools/wasm_hash.mjs 7 --compare`.
-- `--profile careful` = release speed with overflow and debug checks; use it for soaks.
-- Tests: `cargo test --release -p simcli` (12, all in crates/simcli/src/tests.rs). `simcli sweep` runs every interaction on every object; `simcli soak --households 100 --days 28 --threads 2` reports how families live; `simcli watch --family --seed N` shows one of them.
-- Next: read watch logs and fix silly things, 28-day soak, docs/CONTENT.md, PARITY.md statuses.
+- State: finished and tested. simcore (rules), simffi (C and wasm), simcli (tools and tests), full first data set, docs/API.md (for clients), docs/CONTENT.md (for writers of data).
+- Build: `cargo build --release`; wasm: `cargo build --release -p simffi --target wasm32-unknown-unknown` (2.8 MB before wasm-opt).
+- Tests: `cargo test --release -p simcli` (17, in crates/simcli/src/tests.rs), `node tools/wasm_hash.mjs 7 --compare` (native = wasm).
+- Tools: `target/release/simcli help`. `sweep` = every interaction on every object; `soak --households 100 --days 28 --threads 2` = report on how families live; `watch --family --seed N` = one of them; `watch --lots 5` and `bench --lots 11` = a street. `--profile careful` = release speed with overflow and debug checks.
+- Data in data/ is edited by hand, one entry per line.
+- Known gaps: work happens off screen (the work_* interactions run only on venue lots, none exist yet); unplayed families never buy furniture, so a family that grows can be short of beds (they use the sofa); money only piles up without a player; nobody but the player quits or changes jobs; traits easygoing_heart, family_minded, romantic, clumsy, bored_by_books hardly show in time use.
+- Next: level 4 and 5 systems in PARITY.md (venues, parties, fire, ghosts).
 
 ## Client
 Owner paths: client/** (not client/src/characters), root package.json, tools/start.mjs, tools/shots.
 - Run: `npm start` in the repo root (installs, compiles the wasm if older than crates/, serves on :5173). URL options: `?q=low|high|ultra`, `?mock` (canned house without the sim), `?webgl`, `?world=<name>`, `?set={"ao":false}` (override render/quality.ts).
 - Pictures: `node tools/shots/shot.mjs out.png --q=high --hour=19 --cam=x,z,dist,yaw,pitch,level --ui --js='...aw...'` (window.__aw, client/src/debug.ts). Headless Chromium crashes when WebGPU presents to a canvas, so `manual` mode renders off screen and lays the pixels over the view.
 - Map: sim/ (wasm bridge, fixed step + interpolation, mock) | render/ (materials, glb, objects, walls+cutaway, roof, field = room light on a 25 cm grid, ground, sky, shadow = soft sun shadows, view = renderer + post, camera, plants) | people/ (figures from snapshots, slots, posture transitions) | ui/ | build/ | world.ts ties it together.
-- State: rendering, cutaway, day/night, real sim and real characters work. Next: live-mode UI (ui/ui.ts is a stub), then build/buy mode, then polish.
+- Check: `node tools/shots/smoke.mjs [--shots=/tmp]` plays with a real mouse (orders, menus, notebook, every build tool, undo, saves).
+- State: rendering, live-mode UI, build and buy mode, saves all work with the real sim and characters. Models that are missing are drawn as grown plants or plain wooden boxes (render/plants.ts).
+- Next: polish: ultra tier check, evening light, pairs and bed poses, screens and fire on objects, upper floors.

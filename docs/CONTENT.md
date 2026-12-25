@@ -70,9 +70,9 @@ Food: `meal_start` `meal_cook` `meal_plate` `call_table` `meal_make` `seat_for_f
 ```json
 {"id":"tell_joke","name":"Tell a joke","desc":"...","tone":"funny","icon":"joke","anim":"talk_joke","chance":0.52,"skill":"humour","weight":1.4,
  "traits":{"playful":2},"moods":{"playful":1.5},"cooldown":3,"when":[],
- "good":{"friend":4,"fun":8,"company":6,"me":"good_joke","you":"laughed","react":"laugh","lines":["Stop, I have a stitch!"]},
- "bad":{"friend":-2,"me":"joke_flopped","react":"shrug","lines":["Was that the end?"]},
- "lines":["Why did {topic} cross the road?"]}
+ "good":{"friend":4,"fun":8,"company":6,"me":"told_joke","you":"laughed","react":"laugh","lines":["Stop, I have a stitch!"]},
+ "bad":{"friend":-2,"me":"joke_died","react":"shrug","lines":["Was that the end?"]},
+ "lines":["I used to be a {job}. Then I sat down."]}
 ```
 Tones: friendly, funny, deep, mean, romantic, family, kid. `chance` is for a neutral stranger; tone of the talk, traits, moods, skill, friendship and feelings move it. `pair` plays a two-person clip. **Romantic socials must have `ages` and `to` of young_adult and older only**: a test checks the data, and the core refuses romance that involves anyone younger whatever the data says. Lines may use `{you} {me} {they} {them} {their} {who} {topic} {thing} {dish} {place} {animal} {job} {day}`. All writing is our own.
 

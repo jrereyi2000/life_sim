@@ -366,3 +366,120 @@ fn nonsense_is_refused_politely() {
     assert_eq!(s.hash(), h, "a refused command changed something");
     assert!(Sim::resume(s.d.clone(), "{}").is_err());
 }
+
+#[test]
+fn the_manual_is_right() {
+    let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/API.md")).unwrap();
+    let mut n = 0;
+    let mut s = house(1);
+    for (i, _) in text.match_indices("{\"cmd\":").chain(text.match_indices("{\"q\":")) {
+        let Some(Ok(v)) = serde_json::Deserializer::from_str(&text[i..]).into_iter::<Value>().next() else { continue };
+        let r = if v["q"].is_null() { s.command(&v.to_string()) } else { s.query(&v.to_string()) };
+        if let Err(e) = r {
+            let wrong = ["unknown", "missing field", "invalid", "no query", "Unknown", "no object called", "is no such wall"].iter().any(|w| e.contains(w));
+            assert!(!wrong, "{v}: {e}");
+        }
+        n += 1;
+    }
+    assert!(n > 45, "only {n} examples found");
+}
+
+#[test]
+fn unpaid_bills_have_consequences() {
+    let mut r = test_room::room(&defs(), Stage::Adult, Stage::Adult);
+    let home = r.s.w.p(r.me).home;
+    let (mut dark, mut dry) = (0, 0);
+    for day in 0..24 {
+        // Nobody acts on their own here; keep them alive.
+        for p in [r.me, r.other] {
+            r.s.w.pm(p).needs = [90.0; 6];
+        }
+        r.s.step(TICKS_PER_DAY / 2);
+        for p in [r.me, r.other] {
+            r.s.w.pm(p).needs = [90.0; 6];
+        }
+        r.s.step(TICKS_PER_DAY / 2);
+        let h = r.s.w.homes.get(home).unwrap();
+        if !h.power && dark == 0 {
+            dark = day;
+        }
+        if !h.water && dry == 0 {
+            dry = day;
+        }
+    }
+    assert!(dark > 0 && dry > dark, "power off on day {dark}, water on day {dry}");
+    assert!(r.s.w.count.cutoffs >= 2);
+    let paid = cmd(&mut r.s, json!({"cmd":"pay_bills","home":home}))["paid"].as_i64().unwrap();
+    let h = r.s.w.homes.get(home).unwrap();
+    assert!(paid > 0 && h.power && h.water && h.bills.due == 0);
+}
+
+#[test]
+fn hunger_kills_slowly_and_with_warning() {
+    let mut r = test_room::room(&defs(), Stage::Adult, Stage::Adult);
+    let mut warned = 0;
+    for hour in 0..24 * 6 {
+        for p in [r.me, r.other] {
+            let food = r.s.w.p(p).needs[0];
+            r.s.w.pm(p).needs = [food, 90.0, 90.0, 90.0, 90.0, 90.0];
+        }
+        r.s.step(600);
+        for e in r.s.events() {
+            if e["k"] == "notice" && e["kind"] == "danger" && warned == 0 {
+                warned = hour;
+            }
+            if e["k"] == "died" {
+                assert!(warned > 0 && hour >= warned + 12, "warned at hour {warned}, dead at {hour}");
+                assert!(e["cause"].as_str().unwrap().contains("hung") || e["cause"].as_str().unwrap().contains("starv"), "{e}");
+                return;
+            }
+        }
+    }
+    panic!("nobody can starve");
+}
+
+#[test]
+fn upstairs_is_a_place() {
+    let mut r = test_room::room(&defs(), Stage::Adult, Stage::Adult);
+    let (me, lot) = (r.me, r.lot);
+    cmd(&mut r.s, json!({"cmd":"levels","lot":lot,"levels":2}));
+    let id = test_room::put(&mut r, "stairs_straight", &Default::default()).unwrap();
+    let e = r.s.command(&json!({"cmd":"room","lot":lot,"rect":[3,4,20,12],"level":1,"floor":"floor_oak"}).to_string());
+    assert!(e.is_ok(), "{e:?}");
+    let o = r.s.w.objects.get(id).unwrap();
+    let (x, z) = (o.x, o.z);
+    // Somewhere up there, away from the stairs.
+    let far = [(5.5, 6.5), (20.5, 6.5), (5.5, 14.0), (20.5, 14.0)].into_iter().max_by(|a, b| {
+        let f = |p: &(f32, f32)| (p.0 - x).powi(2) + (p.1 - z).powi(2);
+        f(a).total_cmp(&f(b))
+    }).unwrap();
+    cmd(&mut r.s, json!({"cmd":"go","person":me,"x":far.0,"z":far.1,"level":1}));
+    r.s.step(900);
+    let p = r.s.w.p(me);
+    assert_eq!(p.l, 1, "still at {:.1},{:.1} level {}", p.x, p.z, p.l);
+    assert!((p.x - far.0).abs() < 0.6 && (p.z - far.1).abs() < 0.6);
+    cmd(&mut r.s, json!({"cmd":"go","person":me,"x":12.5,"z":2.0,"level":0}));
+    r.s.step(900);
+    assert_eq!(r.s.w.p(me).l, 0);
+}
+
+#[test]
+fn families_come_and_go() {
+    let mut s = soak::town(&defs(), 3, 2);
+    let lots: Vec<u32> = s.w.lots.iter().map(|l| l.id).collect();
+    let homes: Vec<u32> = s.w.homes.iter().map(|h| h.id).collect();
+    let suggestion = cmd(&mut s, json!({"cmd":"random_person","stage":"adult"}));
+    assert!(suggestion["first"].is_string());
+    let new = json!({"cmd":"create_household","name":"Fox","lot":lots[1],"people":[{"first":"Ada","last":"Fox","pronoun":"she","stage":"adult","traits":["curious","tidy"],"skills":{"logic":2}}]});
+    assert!(s.command(&new.to_string()).is_err(), "the lot is taken");
+    cmd(&mut s, json!({"cmd":"move_out","home":homes[1]}));
+    let r = cmd(&mut s, new);
+    let (fox, ada) = (r["home"].as_u64().unwrap() as u32, r["people"][0].as_u64().unwrap() as u32);
+    assert_eq!(s.w.p(ada).lot, lots[1]);
+    cmd(&mut s, json!({"cmd":"set_looks","person":ada,"appearance":{"hair":"curls"}}));
+    assert_eq!(s.w.p(ada).appearance["hair"], "curls");
+    let who = s.w.homes.get(homes[0]).unwrap().members[0];
+    cmd(&mut s, json!({"cmd":"move_person","person":who,"home":fox}));
+    assert!(s.w.homes.get(fox).unwrap().members.contains(&who));
+    live(&mut s, 1.5);
+}
