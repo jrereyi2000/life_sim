@@ -50,7 +50,9 @@ Owner paths: client/** (not client/src/characters), root package.json, tools/sta
 - Check: `node tools/shots/smoke.mjs [--port=] [--shots=/tmp] [--only=live,build,saves,creator]` plays with a real mouse, parts in parallel.
 - State: town drawing done (render/town.ts = cars, bins, shop fronts, name boards; render/ground.ts = roads, crossings, pond, hills; render/field.ts = room light per lot in one array texture, `work(ms)` a few ms per frame; render/shadow.ts = nested sun shadow squares). Shaders may read only 16 textures: count before adding lamps or shadow rings. Build/buy level 3 done (smoke parts build, build2 run in `first_house`).
 - Seen only on a software renderer so far: frame rates on real graphics cards are unmeasured, and WebGPU presenting to a real canvas is untested.
-- Exact next step: 3 benchmark (`?bench=1`), 4 town UI, 5 replays, 6 accessibility, 7 rendering quality, 8 smoke.
+- Benchmark: bench/bench.ts, `?bench=1[&short=1][&tiers=low,high]`; result in window.__bench. GPU pass times come from timestamp queries (not yet seen filled in on the software renderer).
+- Town UI: ui/phone.ts (people, parties, map, paper, services, family tree), ui/live.ts (party panel, doorbell, plea, fire), ui/title.ts (front page, new game; `?menu=1`, skipped with manual/noui/world/play), ui/keys.ts (remap), text log (L). replay/replay.ts plays data/replays (`?replay=ID`).
+- Exact next step: check replays against the committed sim, contact sheet in tools/shots, creator from the new game page, doorbell by mouse; layouts 1024x640 to 2560x1440; 7 rendering quality; 8 smoke parts for town, phone, party, menu, replay.
 
 ## Level 4 (sim)
 Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, tools/town/**.

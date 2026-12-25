@@ -13,6 +13,9 @@ import { panel } from './panel';
 import { Creator } from '../creator/creator';
 import { Phone, familyTree } from './phone';
 import { Live } from './live';
+import { Title } from './title';
+import { ACTIONS, actionOf, codeOf, keyName, rebind, setKeys } from './keys';
+import type { Replay } from '../replay/replay';
 import { BuildMode } from '../build/build';
 import * as THREE from 'three/webgpu';
 
@@ -29,6 +32,10 @@ export class UI {
   readonly creator: Creator;
   readonly phone: Phone;
   readonly live: Live;
+  readonly title: Title;
+  replay: Replay | null = null;
+  /** Everything said and done, for reading later. */
+  readonly log: { t: number; who: number; text: string; ic: string }[] = [];
   person: PersonQ | null = null;
   private parts: Record<string, HTMLElement> = {};
   private bubbles: Bubble[] = [];
@@ -45,7 +52,7 @@ export class UI {
     this.studio = new Studio(world); this.saves = new Saves(this); this.build = new BuildMode(this); this.creator = new Creator(this);
     root.style.setProperty('--scale', String(settings.uiScale)); world.cam.edge = settings.edgeTurn;
     root.append(this.parts.bubbles = el('section.bubbles'), this.parts.day = el('section.day'), this.parts.house = el('section.house'), this.parts.doing = el('section.doing'), this.parts.panel = el('section.panel'), this.parts.view = el('section.viewbar'), this.parts.toasts = el('section.toasts', { role: 'log', 'aria-live': 'polite' }), this.hover = el('div.hover'), this.parts.tips = el('section.tips'));
-    this.phone = new Phone(this); this.live = new Live(this); this.dayBar(); this.viewBar(); this.input();
+    this.phone = new Phone(this); this.live = new Live(this); this.title = new Title(this); setKeys(settings.keys); root.classList.toggle('safe', settings.safeColours); root.classList.toggle('calm', settings.reducedMotion); this.dayBar(); this.viewBar(); this.input();
     this.parts.panel.onclick = e => this.panelClick(e); this.parts.house.onclick = e => this.houseClick(e); this.parts.doing.onclick = e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-cancel]'); if (b) { this.loop.command({ cmd: 'cancel', person: this.selected, order: Number(b.dataset.cancel) }); this.refresh(); } };
     // the marker: a soft ring of light on the floor, in the colour of the mood
     const mark = (r: number, w: number, o: number) => { const m = new THREE.Mesh(new THREE.RingGeometry(r, r + w, 48), new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: o, depthWrite: false, color: '#ffe9b8' })); m.rotation.x = -Math.PI / 2; m.renderOrder = 3; m.visible = false; world.view.scene.add(m); return m; };
@@ -95,7 +102,7 @@ export class UI {
   // ---- right top: how the house is shown
   private viewBar() {
     const b = (id: string, ic: string, t: string) => `<button data-v="${id}" title="${t}" aria-label="${t}">${icon(ic)}</button>`;
-    this.parts.view.innerHTML = b('up', 'up', 'Up a floor (Page Up)') + '<span class="lvl"></span>' + b('down', 'down', 'Down a floor (Page Down)') + b('walls', 'wall', 'Walls: cut away, up, down (Home)') + b('roof', 'roof', 'Roof (R)') + '<hr>' + b('phone', 'phone', 'Telephone (P)') + b('homes', 'people', 'Households (H)') + b('build', 'build', 'Build and buy (B)') + b('save', 'save', 'Saved games') + b('gear', 'gear', 'Settings');
+    this.parts.view.innerHTML = b('up', 'up', 'Up a floor (Page Up)') + '<span class="lvl"></span>' + b('down', 'down', 'Down a floor (Page Down)') + b('walls', 'wall', 'Walls: cut away, up, down (Home)') + b('roof', 'roof', 'Roof (R)') + '<hr>' + b('phone', 'phone', 'Telephone (P)') + b('homes', 'people', 'Households (H)') + b('build', 'build', 'Build and buy (B)') + b('log', 'list', 'Everything said and done (L)') + b('save', 'save', 'Saved games') + b('gear', 'gear', 'Settings');
     this.act('');
     this.parts.view.onclick = e => { const v = (e.target as HTMLElement).closest<HTMLElement>('[data-v]')?.dataset.v; if (v) this.act(v); };
   }
@@ -108,6 +115,7 @@ export class UI {
     else if (v === 'build') this.build.toggle();
     else if (v === 'homes') households(this); else if (v === 'phone') { if (this.phone.on) this.closeDialog(); else this.phone.open(); }
     else if (v === 'save') this.saves.openDialog();
+    else if (v === 'log') this.logDialog();
     else if (v === 'gear') this.settingsDialog();
     this.parts.view.querySelector('.lvl')!.textContent = w.showRoof ? 'roof' : w.cam.level ? `${w.cam.level + 1}nd` : '1st';
   }
@@ -178,11 +186,12 @@ export class UI {
       if (this.creator.on || (e.target as HTMLElement).closest?.('input,textarea,select')) return;
       if (this.build.on && this.build.key(e)) { e.preventDefault(); return; }
       const k = e.code, w = this.world;
-      if (k === 'Space') { e.preventDefault(); this.setSpeed(0); } else if (/^Digit[123]$/.test(k)) this.setSpeed(Number(k[5]));
-      else if (k === 'Tab') { e.preventDefault(); const m = this.home.members.filter(i => !this.personInfo(i)?.dead); this.select(m[(m.indexOf(this.selected) + (e.shiftKey ? m.length - 1 : 1)) % m.length]); }
-      else if (k === 'PageUp') this.act('up'); else if (k === 'PageDown') this.act('down'); else if (k === 'Home') this.act('walls'); else if (k === 'KeyR') this.act('roof'); else if (k === 'KeyB') this.act('build'); else if (k === 'KeyH') this.act('homes'); else if (k === 'KeyP') this.act('phone'); else if (k === 'KeyM') this.phone.open('town');
-      else if (k === 'KeyF') { w.cam.follow = w.cam.follow ? null : () => w.people.at(this.selected); } else if (k === 'Escape') { if (!this.closeMenu() && !this.closeDialog()) w.cam.follow = null; } else if (k === 'F3') { this.numbers.hidden = !this.numbers.hidden; } else if (k === 'KeyN') { this.open = !this.open; this.refresh(); }
-      else if (k === 'Period' || k === 'Comma') w.cam.turn((k === 'Comma' ? -1 : 1) * Math.PI / 4);
+      if (k === 'Escape') { if (!this.closeMenu() && !this.closeDialog()) w.cam.follow = null; return; } if (this.title.on) return; if (k === 'Period' || k === 'Comma') w.cam.turn((k === 'Comma' ? -1 : 1) * Math.PI / 4);
+      const a = actionOf(k), foc = document.activeElement?.closest('button'); if (!a || e.ctrlKey || e.metaKey || (k === 'Tab' && this.dlg)) return; if (['Space', 'Tab', 'PageUp', 'PageDown', 'Home', 'F3'].includes(k) && !(k === 'Space' && foc && this.dlg)) e.preventDefault();
+      if (a === 'pause') { if (!(foc && this.dlg)) this.setSpeed(0); } else if (a.startsWith('speed')) this.setSpeed(Number(a[5]));
+      else if (a === 'next') { const m = this.home.members.filter(i => !this.personInfo(i)?.dead); this.select(m[(m.indexOf(this.selected) + (e.shiftKey ? m.length - 1 : 1)) % m.length]); }
+      else if (['up', 'down', 'walls', 'roof', 'build', 'homes', 'phone'].includes(a)) this.act(a); else if (a === 'town') this.phone.open('town'); else if (a === 'log') this.logDialog();
+      else if (a === 'follow') w.cam.follow = w.cam.follow ? null : () => w.people.at(this.selected); else if (a === 'numbers') this.numbers.hidden = !this.numbers.hidden; else if (a === 'notebook') { this.open = !this.open; this.refresh(); }
     });
   }
   private hoverT = 0;
@@ -243,14 +252,21 @@ export class UI {
     }
   }
   private bubble(who: number, text: string, ic: string, tone: string, quiet: boolean) {
-    if (quiet) return;
+    const me = this.loop.b.p.find(p => p.id === this.selected), it = this.loop.b.p.find(p => p.id === who); if (it && (it.lot === me?.lot || this.home?.members.includes(who))) this.note(text, ic, who); if (quiet) return;
     this.bubbles.filter(b => b.who === who).forEach(b => { b.until = 0; });
     const e = el(`div.bubble.${tone ?? 'friendly'}`, { html: `${icon(ic, 16)}<span>${esc(text)}</span>` }); this.parts.bubbles.append(e);
     const n = this.life; this.bubbles.push({ e, who, born: n, until: n + 2200 + text.length * 45 });
   }
   private spark(who: number, ic: string, good: boolean) { const e = el(`div.spark.${good ? 'good' : 'bad'}`, { html: icon(ic, 18) + (good ? '+' : '-') }); this.parts.bubbles.append(e); const n = this.life; this.bubbles.push({ e, who, born: n, until: n + 1400 }); }
   private float(n: number) { const e = el(`div.cash.${n > 0 ? 'good' : 'bad'}`, null, `${n > 0 ? '+' : ''}${money(n)}`); this.parts.house.after(e); setTimeout(() => e.remove(), 1900); this.house(); }
+  private note(text: string, ic: string, who = 0) { this.log.push({ t: this.loop.b.tick, who, text, ic }); if (this.log.length > 600) this.log.splice(0, 100); }
+  /** The text log: what was said and what happened, newest first. */
+  logDialog() {
+    const row = (l: { t: number; who: number; text: string; ic: string }) => `<li><em>${hhmm(l.t / 10)}</em>${icon(l.ic, 16)}<span>${l.who ? `<b>${esc(this.personInfo(l.who)?.first ?? '')}</b> ` : ''}${esc(l.text)}</span></li>`;
+    const b = this.dialog('Everything said and done', `<p><label><input type="checkbox" checked> With small talk</label></p><ul class="log"></ul>`), draw = () => { const all = b.querySelector('input')!.checked; b.querySelector('.log')!.innerHTML = this.log.filter(l => all || !l.who).slice(-300).reverse().map(row).join('') || '<li class="none">Nothing yet. Give it a minute.</li>'; }; b.querySelector('input')!.onchange = draw; draw();
+  }
   toast(text: string, ic = 'paper', ms = 5000, who?: number) {
+    this.note(text, ic);
     const e = el('button.toast', { html: `${icon(ic)}<span>${esc(text)}</span>`, onclick: () => { if (who) this.select(who); e.remove(); } });
     this.parts.toasts.append(e); while (this.parts.toasts.children.length > 5) this.parts.toasts.firstElementChild!.remove();
     setTimeout(() => { e.classList.add('bye'); setTimeout(() => e.remove(), 500); }, ms);
@@ -271,6 +287,7 @@ export class UI {
       <label>Size of the panels <input type="range" name="uiScale" min="0.8" max="1.5" step="0.05" value="${s.uiScale}"></label>
       <label><input type="checkbox" name="reducedMotion"${s.reducedMotion ? ' checked' : ''}> Less movement on screen</label>
       <label><input type="checkbox" name="edgeTurn"${s.edgeTurn ? ' checked' : ''}> Turn the view at the screen edge</label>
+      <label><input type="checkbox" name="safeColours"${s.safeColours ? ' checked' : ''}> Colours that are easy to tell apart</label>
       <label><input type="checkbox" name="autosave"${s.autosave ? ' checked' : ''}> Save by itself every morning</label>
       <h3>The town</h3>
       <label>People decide for themselves <select name="autonomy">${opt('0', 'Never, they only obey', String(w.autonomy))}${opt('1', 'When a need is pressing', String(w.autonomy))}${opt('2', 'Always', String(w.autonomy))}</select></label>
@@ -279,15 +296,18 @@ export class UI {
       <label><input type="checkbox" name="fires"${(w as any).fires !== false ? ' checked' : ''}> Things can catch fire</label>
       <label><input type="checkbox" name="death"${w.death ? ' checked' : ''}> People can die</label>
       <label><input type="checkbox" name="neighbours"${w.neighbours ? ' checked' : ''}> Neighbours' lives move on</label>
-      <h3>Keys</h3><dl class="keys">${[['W A S D, arrows', 'move the view'], ['Q E, right drag', 'turn the view'], ['Wheel', 'closer, further'], ['Space, 1 2 3', 'pause, speeds'], ['Tab', 'next person'], ['F', 'follow'], ['Page Up, Page Down', 'floors'], ['Home', 'walls'], ['R', 'roof'], ['B', 'build and buy'], ['H', 'households'], ['N', 'notebook'], ['Shift + click', 'do it at once'], ['F3', 'drawing numbers']].map(([k, t]) => `<dt>${k}</dt><dd>${t}</dd>`).join('')}</dl>
-      <p><button data-tutorial>Show the first steps again</button> <button data-bench>Measure this computer</button></p></div>`);
+      <h3>Keys <button data-reset>As they were</button></h3><dl class="keys">${ACTIONS.map(([a, , t]) => `<dt>${t}</dt><dd><button data-key="${a}">${esc(keyName(codeOf(a)))}</button></dd>`).join('')}<dt>Turn the view</dt><dd>right mouse button</dd><dt>Closer, further</dt><dd>wheel</dd><dt>Do it at once</dt><dd>Shift and click</dd></dl>
+      <p><button data-tutorial>Show the first steps again</button> <button data-bench>Measure this computer</button> <button data-menu>To the front page</button></p></div>`);
     b.querySelector<HTMLElement>('[data-bench]')!.onclick = () => { this.saves.quick(); setTimeout(() => { location.search = 'bench=1'; }, 400); };
     b.onchange = e => {
       const i = e.target as HTMLInputElement, n = i.name as keyof Settings, v = i.type === 'checkbox' ? i.checked : i.type === 'range' ? Number(i.value) : i.value;
       if (['autonomy', 'lifespan', 'death', 'neighbours', 'ageing', 'fires'].includes(n)) { const r = this.loop.command({ cmd: 'settings', [n]: ['autonomy', 'ageing'].includes(n) ? Number(v) : v }); if (!r.ok) this.toast(r.error!, 'gear'); this.loop.refreshStatic(); return; }
-      (s as any)[n] = v; saveSettings(s); this.root.style.setProperty('--scale', String(s.uiScale)); this.world.reducedMotion = s.reducedMotion; this.world.cam.edge = s.edgeTurn;
+      (s as any)[n] = v; saveSettings(s); this.root.style.setProperty('--scale', String(s.uiScale)); this.root.classList.toggle('safe', s.safeColours); this.root.classList.toggle('calm', s.reducedMotion); this.world.reducedMotion = s.reducedMotion; this.world.cam.edge = s.edgeTurn;
       if (n === 'quality') { this.saves.quick(); this.toast('The picture changes when the page is loaded again.', 'eye'); const g = el('button', { onclick: () => { sessionStorage.setItem('alderwick.resume', 'quick'); location.reload(); } }, 'Load it now'); b.querySelector('label')!.after(g); }
     };
+    b.querySelector<HTMLElement>('[data-menu]')!.onclick = () => { this.closeDialog(); if (this.replay) location.search = '?menu=1'; else void this.saves.store('auto-c', 'Before the front page').catch(() => {}).then(() => this.title.open()); };
+    b.querySelector<HTMLElement>('.keys')!.onclick = e => { const k = (e.target as HTMLElement).closest<HTMLElement>('[data-key]'); if (!k) return; b.querySelectorAll('.wait').forEach(x => x.classList.remove('wait')); k.classList.add('wait'); k.textContent = 'press a key'; const names = () => b.querySelectorAll<HTMLElement>('[data-key]').forEach(x => { x.textContent = keyName(codeOf(x.dataset.key!)); x.classList.remove('wait'); }); const take = (v: KeyboardEvent) => { v.preventDefault(); v.stopPropagation(); removeEventListener('keydown', take, true); if (v.code !== 'Escape' && b.isConnected) { s.keys = rebind(k.dataset.key!, v.code); saveSettings(s); } names(); }; addEventListener('keydown', take, true); };
+    b.querySelector<HTMLElement>('[data-reset]')!.onclick = () => { s.keys = {}; setKeys({}); saveSettings(s); this.settingsDialog(); };
     b.querySelector<HTMLElement>('[data-tutorial]')!.onclick = () => { s.tutorial = 0; saveSettings(s); this.closeDialog(); tips(this, this.parts.tips); };
   }
 
@@ -323,6 +343,6 @@ export class UI {
     const me = this.world.people.actors.get(this.selected); this.ring.visible = !!me && !me.hidden && !this.build.on;
     if (me) { this.ring.position.set(me.shown.x, me.shown.y + 0.025, me.shown.z); const s = me.state.posture === 'lie' ? 2.2 : 1 + Math.sin(n / 500) * (this.settings.reducedMotion ? 0 : 0.035); this.ring.scale.setScalar(s); ((this.ring.material as THREE.MeshBasicNodeMaterial).color as THREE.Color).set(this.moodColor(me.state.mood)).lerp(new THREE.Color('#fff4d8'), 0.45); }
     if (this.goal.visible) { this.goal.userData.t -= dt * 0.8; (this.goal.material as any).opacity = Math.max(0, this.goal.userData.t); this.goal.scale.setScalar(2 - this.goal.userData.t); if (this.goal.userData.t <= 0) this.goal.visible = false; }
-    this.build.frame(dt); this.live.frame(); this.phone.frame(); this.saves.frame(); this.creator.frame(dt);
+    this.build.frame(dt); this.live.frame(); this.phone.frame(); this.title.frame(dt); this.replay?.frame(); if (!this.replay && !this.title.on) this.saves.frame(); this.creator.frame(dt);
   }
 }

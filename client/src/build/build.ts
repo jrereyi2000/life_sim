@@ -1,3 +1,4 @@
+import { codeOf } from '../ui/keys';
 import * as THREE from 'three/webgpu';
 import type { UI } from '../ui/ui';
 import type { LotS, ObjDef, SurfaceDef } from '../sim/types';
@@ -168,7 +169,7 @@ export class BuildMode {
 
   key(e: KeyboardEvent): boolean {
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { this.back(e.shiftKey); return true; } if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') { this.back(true); return true; }
-    if (e.code === 'KeyR') { this.turn(e.shiftKey ? -1 : 1); return true; } if (e.code === 'Delete' || e.code === 'Backspace') { this.sell(); return true; }
+    if (e.code === codeOf('roof')) { this.turn(e.shiftKey ? -1 : 1); return true; } if (e.code === 'Delete' || e.code === 'Backspace') { this.sell(); return true; }
     if (e.code === 'Escape') { if (this.def || this.moving || this.from || this.plan) { this.drop(); this.plan = null; this.goods(); } else if (this.chosen) { this.chosen = 0; this.card(); } else this.leave(); return true; }
     if (e.code === 'KeyI') { this.drop(); this.tool = 'sample'; this.draw(); return true; } if (e.code === 'KeyC' && this.chosen) { this.again(); return true; }
     if (e.code === 'Space') return true;

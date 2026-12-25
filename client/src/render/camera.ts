@@ -1,3 +1,4 @@
+import { codeOf } from '../ui/keys';
 import * as THREE from 'three/webgpu';
 
 /** Dollhouse camera: orbits a point on the floor. */
@@ -46,10 +47,10 @@ export class CameraRig {
     if (o.now) { this.target.copy(this.aim).setY(this.level * 3); this.dist = this.gDist; this.yaw = this.gYaw; this.pitch = this.gPitch; this.place(); }
   }
   update(dt: number) {
-    const k = this.keys, m = (a: string, b: string) => (k.has(a) || k.has(b) ? 1 : 0), v = 750 * dt * (k.has('ShiftLeft') ? 2 : 1);
-    const x = m('KeyD', 'ArrowRight') - m('KeyA', 'ArrowLeft'), z = m('KeyS', 'ArrowDown') - m('KeyW', 'ArrowUp');
+    const k = this.keys, c = codeOf, m = (a: string, b: string) => (k.has(a) || k.has(b) ? 1 : 0), v = 750 * dt * (k.has('ShiftLeft') ? 2 : 1);
+    const x = m(c('right'), 'ArrowRight') - m(c('left'), 'ArrowLeft'), z = m(c('backward'), 'ArrowDown') - m(c('forward'), 'ArrowUp');
     if (x || z) this.pan(x * v, z * v);
-    if (k.has('KeyQ')) this.gYaw -= dt * 1.7; if (k.has('KeyE')) this.gYaw += dt * 1.7;
+    if (k.has(c('turnleft'))) this.gYaw -= dt * 1.7; if (k.has(c('turnright'))) this.gYaw += dt * 1.7;
     if (this.edge && this.mouse.in && document.hasFocus()) { if (this.mouse.x <= 1) this.gYaw -= dt * 1.1; else if (this.mouse.x >= innerWidth - 2) this.gYaw += dt * 1.1; }
     const f = this.follow?.(); if (f) this.aim.set(f.x, 0, f.z);
     this.aim.x = THREE.MathUtils.clamp(this.aim.x, this.bounds.x0, this.bounds.x1); this.aim.z = THREE.MathUtils.clamp(this.aim.z, this.bounds.z0, this.bounds.z1);

@@ -9,6 +9,7 @@ import { figures } from './people/figures';
 import { UI } from './ui/ui';
 import { loadSettings } from './ui/settings';
 import { debugApi } from './debug';
+import { Replay, scenes } from './replay/replay';
 import { Bench, benchTier } from './bench/bench';
 
 const url = new URLSearchParams(location.search);
@@ -24,12 +25,13 @@ async function start() {
   if (url.has('set')) Object.assign(q, JSON.parse(url.get('set')!));
   const bundle = await (await fetch('data.json')).json();
   // the start world: data/worlds/<name>.json
-  const worlds = Object.keys(bundle).filter(k => k.startsWith('worlds/')), pick = `worlds/${url.get('world') ?? 'alderwick'}.json`;
+  const scene = url.has('replay') ? scenes(bundle).find(s => s.id === url.get('replay')) : undefined; if (url.has('replay') && !scene) console.warn(`No scene called ${url.get('replay')}`);
+  const worlds = Object.keys(bundle).filter(k => k.startsWith('worlds/')), pick = `worlds/${scene?.world ?? url.get('world') ?? 'alderwick'}.json`;
   if (worlds.length) bundle.world = worlds.includes(pick) ? pick : worlds[0];
   say('Setting the clock');
   let mod: SimModule | null = null, sim: Sim | null = null;
   if (!url.has('mock')) {
-    try { mod = await SimModule.load('alderwick.wasm', bundle); sim = mod?.create(Number(url.get('seed') ?? 7)) ?? null; } catch (e) { console.warn('sim:', e); }
+    try { mod = await SimModule.load('alderwick.wasm', bundle); sim = mod?.create(scene?.seed ?? Number(url.get('seed') ?? 7)) ?? null; } catch (e) { console.warn('sim:', e); }
   }
   const loop = new SimLoop(sim ?? new MockSim());
   const world = new World(document.getElementById('view') as HTMLCanvasElement, q, loop, bundle, 'assets/');
@@ -41,7 +43,8 @@ async function start() {
   const ui = new UI(document.getElementById('ui')!, world, loop, mod, bundle, settings);
   if (url.has('noui')) document.getElementById('ui')!.style.display = 'none';
   ui.focusHome();
-  const back = sessionStorage.getItem('alderwick.resume'); if (back && !bench) { sessionStorage.removeItem('alderwick.resume'); await ui.saves.load(back).catch(() => {}); }
+  if (scene) { say(`Going to day ${Math.floor(scene.start / 14400) + 1}`); await new Promise(r => setTimeout(r, 30)); ui.replay = new Replay(ui, scene); ui.replay.begin(); }
+  const back = sessionStorage.getItem('alderwick.resume'); let begun = !!scene || bench; if (back && !bench && !scene) { begun = true; sessionStorage.removeItem('alderwick.resume'); await ui.saves.load(back).catch(() => {}); }
   addEventListener('resize', () => world.view.resize());
   const api = debugApi(world, loop, ui, bundle);
   (window as any).__aw = api;
@@ -53,6 +56,7 @@ async function start() {
     loop.frame(dt); world.frame(dt); ui.frame(dt);
   };
   if (url.has('manual')) api.manual = true;
+  if (url.has('menu') || (!begun && !['manual', 'noui', 'world', 'mock', 'play'].some(k => url.has(k)))) ui.title.open();
   say('Nearly there'); await world.settled(8000); await ui.faces(6000);
   boot.classList.add('gone'); setTimeout(() => boot.remove(), 700);
   api.ready = true;
