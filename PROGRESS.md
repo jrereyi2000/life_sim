@@ -66,7 +66,11 @@ Owner: client/src/render/**, client/src/world.ts, assets/{textures,town,objects}
 - [x] Materials: wear and anti-tiling (materials.ts), mirrors (mirror.ts)
 - [x] Lamp penumbra (Ultra, `softLamp` in shadow.ts), flicker of fire and TV
 - [x] Clutter inside (clutter.ts: shapes per house, one mesh per material and storey; never on the sim's surface points)
-- [ ] quality.ts costs, warnings, memory; final pictures in docs/img/scenes
+- [x] quality.ts says what each switch costs; `pixels` caps the picture size; shaders are built while the start picture shows (`View.warm`)
+- [ ] Final pictures in docs/img/scenes; counts per tier
+- Estimated cost at Ultra on a 1440p screen (3200x1800 drawn; sums, not measurements): scene pass with 6 lamps the largest, then SSGI (140 M reads), GTAO (93 M), SSR, TRAA, bloom. If a real card misses 12 ms: turn off first `pixelRatio` 1.25 -> 1 (-36 %), then `gi`, then `lampSoft`.
+- Never seen on real hardware: noise of SSGI/soft shadows in motion (TRAA has to hide it), bandwidth of four targets (32 bytes a pixel, the WebGPU limit for colour attachments: no room for a fifth), the mirror's second pass.
+- Rules: at most 16 textures per material (count before adding); anything drawn by the client only must keep off the sim's surface points; outside trims go through `exterior` so that they follow the wall cut.
 
 ## Level 4 (sim)
 Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, docs/SOAK.md, tools/town/**. **Done**: Level 4 (town, venues, visits, love and family, parties, unplayed homes, five replays, casts/household/lot files, fire, trait readability) and the Level 5 sim systems: ambitions + sparks shop, works to sell/publish/hang, garden/fishing/collection, ghosts, lasting feelings, upgrades and shocks, fears, lot traits. Newest soak at the top of docs/SOAK.md.
