@@ -13,7 +13,7 @@ pub const CALLS: &[&str] = &[
     "converse", "seat_beside", "meal_start", "meal_cook", "meal_plate", "call_table", "seat_for_food", "take_leftover",
     "chill", "commute", "odd_jobs", "pay_bills", "find_job", "repaired", "claim_bed", "chess", "fish", "harvest",
     "pick_baby", "lay_baby", "visit", "go_home", "put_out", "wash_up", "clean_done", "birthday", "wait_mate",
-    "check_homework", "lamp", "upgrade", "tips", "go_point",
+    "check_homework", "lamp", "upgrade", "tips", "go_point", "meal_make", "mopped",
 ];
 
 impl World {
@@ -33,6 +33,15 @@ impl World {
                 let stove = self.p(pid).slot.map(|s| s.0).unwrap_or(0);
                 let stat = self.stat(d, stove, "cook");
                 self.meal_cook(d, pid, stat)
+            }
+            "meal_make" => self.meal_make(d, pid),
+            "mopped" => {
+                let i = self.p(pid).hands[0];
+                self.remove_item(i);
+                if let Target::Item(i) = target {
+                    self.remove_item(i);
+                }
+                Flow::Next
             }
             "meal_plate" => self.meal_plate(d, pid),
             "call_table" => self.call_table(d, pid),

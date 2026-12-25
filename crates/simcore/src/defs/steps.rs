@@ -107,8 +107,10 @@ pub struct LoopDef {
     pub piece: String,
     /// Moodlet refreshed while it lasts.
     pub buff: BuffKey,
-    /// The same end minute applies to the target person's action too.
+    /// The effects go to the target person: caring for somebody.
     pub care: bool,
+    /// "chop" or "cook": the length comes from the recipe, within `minutes`.
+    pub recipe: String,
 }
 
 pub type RoleIx = u8;
@@ -168,6 +170,7 @@ pub struct LoopOp {
     pub piece: String,
     pub buff: BuffKey,
     pub care: bool,
+    pub recipe: String,
 }
 
 /// Flatten nested steps. `roles` are the names a step may refer to besides "target".
@@ -236,6 +239,7 @@ fn emit(steps: &[StepDef], roles: &[String], out: &mut Vec<Op>) -> Result<(), St
                     piece: l.piece.clone(),
                     buff: l.buff,
                     care: l.care,
+                    recipe: l.recipe.clone(),
                 }))
             }
             StepDef::Spawn { item } => Op::Spawn(*item),

@@ -1,0 +1,12 @@
+[
+{"id": "grieving", "name": "Grieving", "why": "misses {them} terribly", "days": 10, "accept": 0.0, "moodlet": "grief"},
+{"id": "heartbroken", "name": "Heartbroken", "why": "was left by {you}", "days": 8, "accept": -0.2, "moodlet": "heartbreak"},
+{"id": "jealous", "name": "Jealous", "why": "does not like how close {they} got", "days": 4, "accept": -0.15, "moodlet": "jealousy"},
+{"id": "betrayed", "name": "Betrayed", "why": "trusted {you}, and should not have", "days": 10, "accept": -0.35, "moodlet": "betrayal"},
+{"id": "in_love", "name": "In love", "why": "is completely gone on {you}", "days": 8, "accept": 0.15, "moodlet": "love_glow"},
+{"id": "hurt", "name": "Hurt", "why": "has not got over what {you} said", "days": 4, "accept": -0.16, "moodlet": "grudge"},
+{"id": "furious", "name": "Furious", "why": "is furious with {you}", "days": 3, "accept": -0.25, "moodlet": "grudge"},
+{"id": "grateful", "name": "Grateful", "why": "will not forget that kindness", "days": 6, "accept": 0.12, "moodlet": "gratitude"},
+{"id": "admires", "name": "Admires", "why": "thinks {you} is quite something", "days": 6, "accept": 0.1, "moodlet": "admiration"},
+{"id": "close", "name": "Close", "why": "told {you} things nobody else knows", "days": 10, "accept": 0.12, "moodlet": "deep_talk"}
+]

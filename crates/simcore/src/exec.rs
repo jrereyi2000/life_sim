@@ -824,7 +824,12 @@ impl World {
         if phase == 0 {
             let id = *self.rng.pick(&l.anims).unwrap();
             self.play(d, pid, id, 0, true);
-            let span = self.rng.range(l.minutes[0], l.minutes[1]);
+            let mut span = self.rng.range(l.minutes[0], l.minutes[1]);
+            if !l.recipe.is_empty() {
+                let r = d.recipes.get(self.p(pid).action.as_ref().unwrap().recipe.i());
+                let want = r.map(|r| if l.recipe == "chop" { r.chop } else { r.cook }).unwrap_or(l.minutes[0]);
+                span = want.clamp(l.minutes[0], l.minutes[1]);
+            }
             let hi = if l.until.is_empty() && !l.eat { span } else { l.minutes[1] };
             // Pick up where an interrupted attempt left off.
             let act = self.p(pid).action.as_ref().unwrap().order.act;

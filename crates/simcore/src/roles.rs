@@ -53,7 +53,7 @@ impl World {
     /// The slot an interaction wants on its target object: found by looking at its first walking step.
     pub fn target_want(it: &InteractionDef) -> Option<&str> {
         it.ops.iter().find_map(|o| match o {
-            Op::Goto { role: 0, slot } => Some(slot.as_str()),
+            Op::Goto { role: 0, slot } if slot != "near" => Some(slot.as_str()),
             _ => None,
         })
     }

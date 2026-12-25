@@ -332,7 +332,31 @@ impl World {
         if mates > 0 {
             self.buff(d, pid, d.buff("ate_together"), 0, "");
         }
+        match def.leaves {
+            Some(k) => {
+                self.turn_item(d, item, k);
+                // A drink on the go: nobody owns the empty mug any more.
+                if let Some(i) = self.items.get_mut(item) {
+                    i.recipe = RecipeKey::NONE;
+                }
+            }
+            None => self.remove_item(item),
+        }
         true
+    }
+
+    /// A quick dish without a stove: straight onto a plate in the hand.
+    pub fn meal_make(&mut self, d: &Defs, pid: u32) -> Flow {
+        let recipe = self.p(pid).action.as_ref().unwrap().recipe;
+        let Some(r) = d.recipes.get(recipe.i()) else { return Flow::Fail("nobody knows the recipe".into()) };
+        let lv = self.p(pid).skill(d.skill("cooking")) as f32;
+        let q = (36.0 + lv * 4.0 + self.rng.range(-8.0, 10.0)).clamp(5.0, 80.0);
+        let id = self.spawn_in_hand(d, pid, r.plate);
+        let i = self.items.get_mut(id).unwrap();
+        i.quality = q;
+        i.recipe = recipe;
+        i.claim = pid;
+        Flow::Next
     }
 
     /// Take the best leftovers out of the target fridge.

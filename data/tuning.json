@@ -1,0 +1,12 @@
+{
+"bill_rate": 0.0065,
+"commute_minutes": 30,
+"eat_minutes": 14,
+"plan_days": 10,
+"power_days": 5,
+"water_days": 7,
+"pregnancy_days": 3,
+"room_lovely": 14,
+"room_messy": 5,
+"starve_hours": 36
+}

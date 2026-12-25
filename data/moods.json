@@ -1,0 +1,15 @@
+[
+{"id": "fine", "name": "Fine", "feel": "even", "color": "#cfd6cf", "desc": "Nothing to report.", "idle": "idle", "walk": "walk", "skills": {}, "tones": {}},
+{"id": "happy", "name": "Happy", "feel": "good", "color": "#f2c14e", "desc": "Things are going well and it shows.", "idle": "idle_happy", "walk": "walk_happy", "skills": {"all": 1.05}, "tones": {"friendly": 0.08, "funny": 0.1, "family": 0.08, "kid": 0.1, "romantic": 0.06}},
+{"id": "lively", "name": "Lively", "feel": "good", "color": "#f08a4b", "desc": "Too much energy for one body.", "idle": "idle_happy", "walk": "walk_happy", "skills": {"fitness": 1.35}, "tones": {"funny": 0.08, "kid": 0.1}},
+{"id": "playful", "name": "Playful", "feel": "good", "color": "#ef6f9a", "desc": "Everything is slightly funny.", "idle": "idle_happy", "walk": "walk_happy", "skills": {"humour": 1.35}, "tones": {"funny": 0.2, "kid": 0.15, "deep": -0.05}},
+{"id": "inspired", "name": "Inspired", "feel": "good", "color": "#4fb3a5", "desc": "An idea has moved in.", "idle": "idle_happy", "walk": "walk_happy", "skills": {"painting": 1.3, "music": 1.3, "writing": 1.3, "cooking": 1.2, "woodwork": 1.2}, "tones": {"deep": 0.1}},
+{"id": "focused", "name": "Focused", "feel": "good", "color": "#4f86c6", "desc": "The world has gone usefully quiet.", "idle": "idle", "walk": "walk", "skills": {"logic": 1.35, "coding": 1.35, "repair": 1.25, "writing": 1.15, "fishing": 1.2}, "tones": {"funny": -0.05}},
+{"id": "confident", "name": "Confident", "feel": "good", "color": "#8e6fd1", "desc": "Shoulders back, chin up.", "idle": "idle_happy", "walk": "walk_formal", "skills": {"charm": 1.35}, "tones": {"romantic": 0.12, "friendly": 0.05}},
+{"id": "flirty", "name": "Flirty", "feel": "good", "color": "#e0527e", "desc": "Smiling at nothing in particular.", "idle": "idle_happy", "walk": "walk_happy", "skills": {"charm": 1.1}, "tones": {"romantic": 0.25}},
+{"id": "sad", "name": "Sad", "feel": "bad", "color": "#6d86a8", "desc": "It will pass. Not yet.", "idle": "idle_sad", "walk": "walk_sad", "skills": {"all": 0.85, "writing": 1.1}, "tones": {"funny": -0.15, "romantic": -0.12, "deep": 0.12, "friendly": 0.0}},
+{"id": "angry", "name": "Angry", "feel": "bad", "color": "#c8453a", "desc": "Doors are closed with emphasis.", "idle": "idle_angry", "walk": "walk_angry", "skills": {"all": 0.8, "fitness": 1.25}, "tones": {"friendly": -0.15, "funny": -0.22, "romantic": -0.3, "deep": -0.1, "family": -0.12}},
+{"id": "tense", "name": "Tense", "feel": "bad", "color": "#b98a3d", "desc": "Shoulders near the ears.", "idle": "idle", "walk": "walk", "skills": {"all": 0.88}, "tones": {"funny": -0.05, "friendly": -0.04, "romantic": -0.12}},
+{"id": "embarrassed", "name": "Embarrassed", "feel": "bad", "color": "#d98cae", "desc": "Would like to be a houseplant for a while.", "idle": "idle_shy", "walk": "walk_sad", "skills": {"all": 0.9}, "tones": {"romantic": -0.15, "funny": -0.08}},
+{"id": "bored", "name": "Bored", "feel": "bad", "color": "#a39a8c", "desc": "Has read the cereal box twice.", "idle": "idle", "walk": "walk", "skills": {"all": 0.92}, "tones": {"funny": 0.08, "deep": -0.05}}
+]

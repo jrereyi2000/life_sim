@@ -35,7 +35,14 @@ impl World {
         }
         let a = self.p(pid).action.as_ref().unwrap();
         let (social, src) = (a.order.social, a.order.source);
-        let Target::Person(q) = a.order.target else { return Flow2::No("nobody to talk to") };
+        let Target::Person(q) = a.order.target else {
+            // The one being talked to: stays as long as the talk does.
+            if self.p(pid).conv == 0 {
+                return Flow2::Over;
+            }
+            self.set_phase(pid, 1);
+            return Flow2::Wait(t + 30);
+        };
         if self.p(pid).conv == 0 {
             if !self.can_talk(d, q) {
                 return Flow2::No("they are busy");

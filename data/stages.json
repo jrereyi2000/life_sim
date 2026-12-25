@@ -1,0 +1,9 @@
+[
+{"id": "baby", "name": "Baby", "days": 2, "height": 0.62, "walk": 0.4, "traits": 0},
+{"id": "toddler", "name": "Toddler", "days": 4, "height": 0.88, "walk": 0.8, "traits": 1},
+{"id": "child", "name": "Child", "days": 8, "height": 1.28, "walk": 1.35, "traits": 2},
+{"id": "teen", "name": "Teenager", "days": 10, "height": 1.64, "walk": 1.4, "traits": 3},
+{"id": "young_adult", "name": "Young adult", "days": 20, "height": 1.72, "walk": 1.4, "traits": 3},
+{"id": "adult", "name": "Adult", "days": 24, "height": 1.72, "walk": 1.4, "traits": 3},
+{"id": "elder", "name": "Elder", "days": 14, "height": 1.68, "walk": 1.1, "traits": 3}
+]
