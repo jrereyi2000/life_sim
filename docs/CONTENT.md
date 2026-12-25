@@ -1,0 +1,80 @@
+# Adding content
+
+Everything below is data in `data/`. No engine change, no compile: add an entry, then
+```
+target/release/simcli check                       # names every mistake by file, entry and field
+target/release/simcli sweep --only my_interaction # does it run to the end on every object that offers it?
+target/release/simcli watch --days 3 --family --seed 4   # do people use it?
+target/release/simcli soak --households 40 --days 14     # does the town still live well?
+```
+Every file is a list `[{"id": ...}, ...]` (except `tuning`, `names`, `texts`). Ids are lower_snake_case and are what saves refer to: rename never, delete with care. Misspelt fields and unknown ids are refused. The exact field lists, with comments, are the structs in `crates/simcore/src/defs/`.
+
+| File | One entry is |
+|---|---|
+| `needs.json` | how fast a meter falls per hour (awake, asleep, by stage) and which moodlet each band gives |
+| `stages.json` | life stage: days, height, walking speed, number of traits |
+| `moods.json` | mood: colour, idle and walk clip, skill gain, effect on talk; `weight` = how much its moodlets count |
+| `moodlets.json` | `{id, name, mood, strength, hours, why, diary}`; `hours` 0 = lasts while its cause lasts; `why` may use `{who}` `{what}` |
+| `traits.json` | multipliers: `activities`, `interactions`, `decay`, `moods`, `says` and `hears` (by tone), `skills`; plus `whims`, `after`, `during`, `swaps`, `bedtime`, `tidy`, `work`, `excludes` |
+| `skills.json` | 10 `unlocks` lines, whether children can learn it |
+| `careers.json` | 10 `ranks` (title, pay, hours, days, needs), `task`, ideal `mood`, `venue`, `stations`, `anecdotes`, `likes` by trait |
+| `recipes.json` | `kind` (meal, snack, grill), `level`, `cost`, `filling`, `chop` and `cook` minutes, `plate` item |
+| `items.json` | small things: `model`, `tags`, `spoils`, `leaves` (what remains), `mess`, `stack`, `abandon` |
+| `wants.json` | small wishes: `goal`, `when`, `traits`, `weight`, `sparks` |
+| `feelings.json` | lasting feelings about a person: `days`, `accept` (easier or harder to please), `moodlet` |
+| `activities.json` | groups of interactions; `stale` = hours until it feels fresh again |
+| `socials.json` | things to say, see below |
+| `interactions/*.json` | things to do, see below |
+| `objects/*.json` | things to place; format in docs/ARCHITECTURE.md |
+| `worlds/*.json` | lots with walls and furniture, households with people and ties |
+
+## An interaction
+```json
+{"id":"play_piano","name":"Play the piano","doing":"playing the piano","desc":"...","icon":"music","activity":"music",
+ "on":{"tag":"piano"}, "ages":["child","teen","young_adult","adult","elder"], "chatty":true, "resume":true,
+ "when":[{"if":"need","need":"rest","min":10,"why":"Too tired to play"}],
+ "roles":{"seat":{"tag":["chair","seat"],"slot":"sit","within":3,"optional":true}},
+ "steps":[{"do":"goto"},{"do":"loop","anim":"play_piano","minutes":[20,60],"until":{"fun":95},"per_hour":{"fun":26},"stat":"fun","skill":{"music":1}},{"do":"wear","amount":0.4}],
+ "auto":{"offers":{"fun":30},"base":0.03,"hours":[[22,8,0.1]],"moods":{"inspired":1.6},"traits":{"musical":3},"cooldown":120,"skill":"music"}}
+```
+- `on`: `{"tag":...}` objects, `{"item":...}` loose things, `"person"`, `"me"`, `"broken"`. A new object with the tag gets the interaction at once.
+- `ages` default: teen and older. `private`: others keep out of the room. `anyway`: works on broken or dirty objects. `hidden`: never in menus. `choices`: `recipe:meal` or `career`.
+- `roles`: further objects found nearby. `slot` a slot id or kind, `"near"` = stand beside it. `later` = a call step picks it. `table` = seat with a free place at a table.
+- `auto`: left out = nobody does it unasked. `offers` = promised gain per need; `for_them` = for the person cared for; `base` = pull without need; `hours` `[from, to, factor]`, first match counts; `only_below`; `limit` per household and `group`. Typical `base`: 0.02 to 0.1 for hobbies, 0.2 to 0.4 for chores.
+
+### Steps
+| step | does |
+|---|---|
+| `goto {role, slot}` | walk to a slot and take its posture (`role` left out = the target) |
+| `goto_item`, `goto_person {near}`, `wander {to: near, indoors, outdoors, gate}`, `stand` | moving |
+| `anim {id, times, upper}` | play a clip (a list = one at random) |
+| `loop {anim, minutes, until, per_hour, stat, skill, eat, asleep, piece, buff, care, recipe}` | go on doing something |
+| `spawn {item}`, `take {more}`, `put {role, surface}`, `take_back`, `turn {item}`, `discard` | things in the hands |
+| `set {role, key, value, hold}`, `add`, `dirty {add}`, `wear {amount}` | change the object; `hold` is taken back when the action ends in any way |
+| `if {cond, then, else}`, `chance {p, skill, per_level, traits, then, else}` | branches |
+| `buff {id, who}`, `need {who, add}`, `skill {id, minutes}`, `money {amount, why}`, `friend {add}` | consequences; `who`: me, target, room, home |
+| `outfit {set}`, `say {line, icon}`, `diary {text, weight}`, `event {name}` | looks and words; `line` = a list in `texts.json` |
+| `then {interaction, p, tidy}`, `invite {interaction, wait}` | what follows, who joins |
+| `call {name, arg, n}` | native code, below |
+| `end` | stop here |
+
+An interruption at any step cleans up: held slots and `hold` values are given back, items follow their `abandon` rule.
+
+### Conditions
+`{"if": kind, ..., "why": "shown in the menu"}`. Mine: `need` `skill` `trait` `money` `mood` `moodlet` `job` `homework` `at_home` `somebody_in` `indoors` `bills_due` `stage` `alone` `people_home`. World: `hour` `season`. Target object: `state` `dirt` `has_tag`; item: `item_age` `item_ok`. Target person: `friend` `romance` `met` `family` `partner` `married` `single` `could_love` `same_home` `their_stage` `their_mood` `their_need` `their_skill` `they_feel` `i_feel`. Logic: `not {cond}`, `any {of}`; after a call, `result {is}`.
+
+### Calls
+Food: `meal_start` `meal_cook` `meal_plate` `call_table` `meal_make` `seat_for_food` `take_leftover` `chill` `wash_up`. Home: `clean_done` `mopped` `repaired` `upgrade` `lamp` `claim_bed` `pay_bills` `put_out`. Work: `commute` `find_job` `odd_jobs` `tips` `check_homework`. Hobbies: `chess` `wait_mate` `fish` `harvest`. People: `converse` `seat_beside` `pick_baby` `lay_baby` `visit` `greet_host` `go_home` `birthday` `go_point`. New ones: a function in `hooks.rs` plus its name in `CALLS`.
+
+## A social
+```json
+{"id":"tell_joke","name":"Tell a joke","desc":"...","tone":"funny","icon":"joke","anim":"talk_joke","chance":0.52,"skill":"humour","weight":1.4,
+ "traits":{"playful":2},"moods":{"playful":1.5},"cooldown":3,"when":[],
+ "good":{"friend":4,"fun":8,"company":6,"me":"good_joke","you":"laughed","react":"laugh","lines":["Stop, I have a stitch!"]},
+ "bad":{"friend":-2,"me":"joke_flopped","react":"shrug","lines":["Was that the end?"]},
+ "lines":["Why did {topic} cross the road?"]}
+```
+Tones: friendly, funny, deep, mean, romantic, family, kid. `chance` is for a neutral stranger; tone of the talk, traits, moods, skill, friendship and feelings move it. `pair` plays a two-person clip. **Romantic socials must have `ages` and `to` of young_adult and older only**: a test checks the data, and the core refuses romance that involves anyone younger whatever the data says. Lines may use `{you} {me} {they} {them} {their} {who} {topic} {thing} {dish} {place} {animal} {job} {day}`. All writing is our own.
+
+## A trait
+Give it at least one thing that shows from outside: an `activities` factor of 2.5 or more, a `during` or `after` moodlet, or another bedtime. The soak prints how well each trait can be told from behaviour; under 60 % it is only a word on a panel.
