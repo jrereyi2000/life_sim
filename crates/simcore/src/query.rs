@@ -148,6 +148,24 @@ impl World {
                 false => "out".into(),
             };
         }
+        // On the way to another lot it matters where to; there, where they are.
+        let on_way = p.walk.as_ref().and_then(|w| w.path.last()).map(|x| x.lot).filter(|l| *l != p.lot && *l != 0);
+        let home = self.home_lot(pid);
+        let line = self.doing_here(d, pid);
+        if let Some(to) = on_way.filter(|to| *to != home) {
+            return match p.action.as_ref().map(|a| (a, d.act(a.order.act))) {
+                Some((a, it)) if it.activity == d.k.work || it.activity == d.k.school || !a.caption.is_empty() => line,
+                _ => self.going_to(d, to),
+            };
+        }
+        if on_way.is_none() && p.lot != 0 && p.lot != home && !line.contains(" at ") && !line.contains(" to work") && self.venue_of(d, p.lot).is_some() {
+            return format!("{line} {} {}", if self.lot(p.lot).unwrap().kind == "park" { "on" } else { "at" }, self.place_name(d, p.lot));
+        }
+        line
+    }
+
+    fn doing_here(&self, d: &Defs, pid: u32) -> String {
+        let p = self.p(pid);
         let talk = || {
             let c = self.convs.get(p.conv)?;
             let l: Vec<&str> = c.members.iter().filter(|m| m.id != pid).map(|m| self.p(m.id).first.as_str()).collect();
@@ -159,9 +177,10 @@ impl World {
                 if self.is_talk(d, a.order.act) {
                     return talk().unwrap_or(it.doing.clone());
                 }
+                let doing = if a.caption.is_empty() { &it.doing } else { &a.caption };
                 match talk() {
-                    Some(t) => format!("{} and {t}", it.doing),
-                    None => it.doing.clone(),
+                    Some(t) => format!("{doing} and {t}"),
+                    None => doing.clone(),
                 }
             }
             None => talk().unwrap_or(if p.walk.is_some() { "taking a stroll".into() } else { "standing about".into() }),
@@ -170,7 +189,10 @@ impl World {
 
     fn order_json(&self, d: &Defs, o: &Order) -> Value {
         let it = d.act(o.act);
-        json!({"id": o.id, "act": it.id, "name": it.name, "icon": it.icon, "by": o.source, "target": o.target.id(), "on": self.target_name(d, o.target)})
+        // "Go to the café" instead of "Go somewhere".
+        let place = o.choice.parse::<u32>().ok().filter(|_| it.id == "go_out").or_else(|| self.lots.iter().find(|l| l.kind == o.choice && l.kind != "home" && it.id == "go_out").map(|l| l.id));
+        let name = place.map(|l| self.going_to(d, l).replacen("going", "Go", 1)).unwrap_or(it.name.clone());
+        json!({"id": o.id, "act": it.id, "name": name, "icon": it.icon, "by": o.source, "target": o.target.id(), "on": self.target_name(d, o.target)})
     }
 
     fn q_person(&self, d: &Defs, pid: u32) -> Result<Value, String> {

@@ -169,7 +169,6 @@ impl World {
         let mut street = vec![Way::at(at, 0, 0)];
         self.street.route(at, goal, &mut street);
         street.push(Way::at(goal, 0, 0));
-        crate::town::ride(&mut street);
         out.extend(street);
         if dest.lot != 0 {
             out.push(Way::at(goal, 0, dest.lot));
@@ -205,12 +204,58 @@ impl World {
         v
     }
 
-    /// Game minutes from one lot to another, on foot or by bus.
+    /// Metres per second in the street: people step out there, short of running.
+    pub fn street_speed(v: f32) -> f32 {
+        if v > 1.6 { v } else { (v * STRIDE).min(1.95) }
+    }
+
+    /// Game minutes from one lot to another on foot. `to` 0 = to the bus out of town.
     pub fn trip_minutes(&self, from: u32, to: u32) -> i32 {
-        let (Some(a), Some(b)) = (self.lot(from), self.lot(to)) else { return 0 };
-        let (a, b) = (a.gate_world(), b.gate_world());
-        let far = (a.x - b.x).abs() + (a.z - b.z).abs();
-        if far < 48.0 { (far / 1.9) as i32 } else { 18 + (far / 14.0) as i32 }
+        let Some(a) = self.lot(from).map(|l| l.gate_world()) else { return 0 };
+        let b = match to {
+            0 => self.street.stop(a),
+            _ => self.lot(to).map(|l| l.gate_world()),
+        };
+        let Some(b) = b else { return 0 };
+        (((a.x - b.x).abs() + (a.z - b.z).abs()) / 1.75) as i32
+    }
+
+    /// A place in the queue at the bus stop nearest to them.
+    pub fn bus_queue(&mut self, pid: u32) -> Option<Dest> {
+        let s = self.street.stop(self.p(pid).pos())?;
+        let end = s + v2(self.rng.range(-2.0, 2.0), self.rng.range(-0.4, 0.4));
+        Some(Dest { lot: 0, l: 0, near: s, end })
+    }
+
+    /// The bus takes somebody out of town, from where they stand.
+    pub fn board(&mut self, pid: u32) {
+        let p = self.pm(pid);
+        p.out = true;
+        let (lot, x, z) = (p.lot, p.x, p.z);
+        if lot == 0 {
+            self.event(serde_json::json!({"t": self.tick, "k": "bus", "who": pid, "to": "out", "at": [x, z]}));
+        }
+        self.mark_id(pid);
+    }
+
+    /// And brings them back; from the stop they walk home.
+    pub fn alight(&mut self, d: &Defs, pid: u32) {
+        let gate = self.lot(self.home_lot(pid)).map(|l| l.gate_world());
+        let stop = gate.and_then(|g| self.street.stop(g));
+        let away = self.lodging(pid) || self.p(pid).stage == crate::defs::Stage::Baby;
+        let Some(s) = stop.filter(|_| !away) else { return self.come_back(d, pid) };
+        let s = s + v2(self.rng.range(-2.0, 2.0), self.rng.range(-0.4, 0.4));
+        let id = self.new_id();
+        let act = d.act_named("go_home");
+        let p = self.pm(pid);
+        p.out = false;
+        p.outfit = "everyday".into();
+        (p.lot, p.l, p.x, p.z) = (0, 0, s.x, s.z);
+        if let Some(act) = act {
+            p.queue.insert(0, crate::person::Order { id, act, source: Source::Duty, ..Default::default() });
+        }
+        self.mark_id(pid);
+        self.event(serde_json::json!({"t": self.tick, "k": "bus", "who": pid, "to": "home", "at": [s.x, s.z]}));
     }
 
     /// One tick of walking for the person at index `i`.
@@ -225,21 +270,7 @@ impl World {
         };
         let here = me.p;
         // Out in the street people step out.
-        let mut left = w.speed * 0.1 * if me.lot == 0 { STRIDE } else { 1.0 };
-        if next.bus && me.lot == 0 {
-            if !w.aboard {
-                if w.bus_at == 0 {
-                    w.bus_at = tick + crate::town::BUS_WAIT;
-                }
-                if tick < w.bus_at {
-                    return;
-                }
-                w.aboard = true;
-            }
-            left = crate::town::BUS * 0.1;
-        } else {
-            w.aboard = false;
-        }
+        let mut left = 0.1 * if me.lot == 0 { World::street_speed(w.speed) } else { w.speed };
         let goal = next.p();
         let gap = here.dist(goal);
         let step = if gap <= left { goal } else { here + (goal - here) * (left / gap) };
@@ -298,10 +329,6 @@ impl World {
             if gap <= left {
                 pos = n.p();
                 left -= gap;
-                if n.bus && w.path.get(w.i + 1).is_some_and(|x| !x.bus) {
-                    // Off the bus.
-                    left = 0.0;
-                }
                 p.lot = n.lot;
                 w.i += 1;
                 if left <= 0.0 {

@@ -243,7 +243,7 @@ impl World {
                     self.random_spot(venue, Some(true)).or_else(|| self.random_spot(venue, None))
                 } else {
                     let lot = if self.p(pid).lot != 0 { self.p(pid).lot } else { self.home_lot(pid) };
-                    self.lot(lot).map(|l| l.gate_world()).and_then(|g| self.stand_by(pid, lot, 0, g, 1.2))
+                    self.bus_queue(pid).or_else(|| self.lot(lot).map(|l| l.gate_world()).and_then(|g| self.stand_by(pid, lot, 0, g, 1.2)))
                 };
                 self.pm(pid).outfit = "work".into();
                 match dest {
@@ -281,9 +281,7 @@ impl World {
                     // Hand over to visible work; the shift ends through `shift_check`.
                     return Flow::Next;
                 }
-                let p = self.pm(pid);
-                p.out = true;
-                self.mark_id(pid);
+                self.board(pid);
                 self.set_phase(pid, 3);
                 Flow::Wait(end)
             }
@@ -291,7 +289,7 @@ impl World {
                 if t < j.until {
                     return Flow::Wait(j.until);
                 }
-                self.come_back(d, pid);
+                self.alight(d, pid);
                 self.end_shift(d, pid);
                 Flow::Next
             }

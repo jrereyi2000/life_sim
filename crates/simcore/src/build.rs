@@ -64,6 +64,7 @@ impl World {
     /// Run an edit; charge for it or put everything back.
     pub fn edit(&mut self, d: &Defs, lot: u32, why: &str, f: impl FnOnce(&mut World) -> Built) -> Result<Vec<u32>, String> {
         let mut u = self.before(lot)?;
+        let faults = self.faults(d, lot);
         match f(self) {
             Ok((cost, ids)) => {
                 let have = self.homes.get(u.home).map(|h| h.funds).unwrap_or(0);
@@ -82,6 +83,7 @@ impl World {
                 }
                 self.redo.clear();
                 self.after_edit(d, lot);
+                self.warnings = World::news_of(&faults, self.faults(d, lot));
                 Ok(ids)
             }
             Err(e) => {

@@ -245,7 +245,8 @@ impl World {
                         f.until = t + (f.until.saturating_sub(t)) / 2;
                     }
                 }
-                self.rel_mut(pid, who).friend += 4.0;
+                let r = self.rel_mut(pid, who);
+                r.friend = (r.friend + 4.0).min(100.0);
                 self.buff(d, pid, d.buff("talked_to_ghost"), who, "");
                 let l = d.texts.get("ghost_words").cloned().unwrap_or_default();
                 let say = self.rng.pick(&l).cloned().unwrap_or_default();

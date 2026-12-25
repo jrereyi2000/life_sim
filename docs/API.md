@@ -207,6 +207,7 @@ Building and buying (money comes off the household on the lot; every one of thes
 {"cmd":"levels","lot":1,"levels":2}   {"cmd":"rename_lot","lot":1,"name":"Fern House"}
 {"cmd":"undo"}   {"cmd":"redo"}
 ```
+Nonsense is allowed, but not without a word: any of these may answer with `"warnings":[{"level":0,"at":[4,4],"text":"This door opens onto the edge of the plot, so nobody can use it. Try another wall."}]` (`at` = tile on the lot): doors without use, rooms without a door or stairs, things nobody can get to any more. Only what this command has caused is named; show it as a toast.
 `undo` gives everything back for one game hour (as long as one likes while paused); after that the thing counts as used. The query `undo` counts only steps that still work. Undo and redo send `money` events and are refused when the purse cannot pay for them.
 `place` answers `{"object":260}`. Walls go between tile corners in a straight line; `rect` = [x, z, width, depth] in tiles. Material ids are in `data/surfaces.json`.
 
@@ -265,7 +266,7 @@ Draw roads first, then crossings (zebra stripes across the road; `rot` 0 = one w
 Lots gain `kind` (`home`, `cafe`, `shop`, `clinic`, `school`, `gym`, `library`, `office`, `park`), `turn`, `open` (bool now), `hours` `[from,to]`, `blueprint`, `for_rent` (home nobody lives in).
 
 ## Snapshot additions
-People: `guest` (lot id they are visiting), `door` true (waiting at the front door), `party` (party id), `panic` true, `duty` true (working in a visible venue). Objects: `fire` 0..100. Top level: `parties:[{id,kind,lot,on}]` while one is planned or on (`on` false = planned). `dying` true = can still be pleaded for. `bus` true (always with `out`) = riding between lots: do not draw them, `x`,`z` still move.
+People: `guest` (lot id they are visiting), `door` true (waiting at the front door), `party` (party id), `panic` true, `duty` true (working in a visible venue). Objects: `fire` 0..100. Top level: `parties:[{id,kind,lot,on}]` while one is planned or on (`on` false = planned). `dying` true = can still be pleaded for. In town everybody walks. Who works out of town walks to the bus stop (`street.stops:[[x,z],...]`, two in Alderwick, on the pavement at x 66) and rides from there: event `{"k":"bus","who","to":"out"|"home","at":[x,z]}` in the tick they get on (`out` from then on) or off (they stand at the stop and walk home). A bus may be drawn for it. Captions (`doing`) name the place: "going to the café", "having a coffee at the Copper Kettle".
 
 ## New events
 | k | fields | use |

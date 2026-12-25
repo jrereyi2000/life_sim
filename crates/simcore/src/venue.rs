@@ -141,6 +141,9 @@ impl World {
         if phase == 1 {
             let p = self.pm(pid);
             let lot = p.lot;
+            if let Some(a) = &mut p.action {
+                a.caption = "looking round".into();
+            }
             p.trips.retain(|x| t - x.1 < 60_000 && x.0 != lot);
             p.trips.push((lot, t));
             let span = self.venue_of(d, lot).map(|v| v.stay).unwrap_or([30.0, 80.0]);
@@ -183,6 +186,10 @@ impl World {
         }
         self.release_slot(pid);
         self.set_phase(pid, 1);
+        let going = self.going_to(d, to);
+        let a = self.pm(pid).action.as_mut().unwrap();
+        a.caption = going;
+        a.order.choice = to.to_string();
         // Parents take the small ones along.
         if auto && self.p(pid).stage.grown() && (park || self.rng.chance(0.3)) {
             let (home, lot) = (self.p(pid).home, self.home_lot(pid));
@@ -211,6 +218,25 @@ impl World {
         self.pm(pid).queue.insert(0, Order { id, act, source, choice: lot.to_string(), ..Default::default() });
         if self.p(pid).mode() == Source::Auto && self.p(pid).pair == 0 {
             self.interrupt(d, pid);
+        }
+    }
+
+    /// "the Copper Kettle", "Pocket & Daughters": a place in the middle of a sentence.
+    pub fn place_name(&self, d: &Defs, lot: u32) -> String {
+        let Some(l) = self.lot(lot) else { return "nowhere".into() };
+        if let Some(rest) = l.name.strip_prefix("The ") {
+            return format!("the {rest}");
+        }
+        match d.venue(&l.kind) {
+            Some(v) if v.name.eq_ignore_ascii_case(&l.name) || l.name.is_empty() => format!("the {}", v.name.to_lowercase()),
+            _ => l.name.clone(),
+        }
+    }
+    /// "going to the café", "going to Maple Cottage".
+    pub fn going_to(&self, d: &Defs, lot: u32) -> String {
+        match self.venue_of(d, lot) {
+            Some(v) if !v.verb.is_empty() => v.verb.clone(),
+            _ => format!("going to {}", self.place_name(d, lot)),
         }
     }
 
@@ -388,7 +414,9 @@ impl World {
                         self.befriend(d, pid, q, 0.8, 0.0);
                     }
                 }
-                self.pm(pid).action.as_mut().unwrap().n = res;
+                let a = self.pm(pid).action.as_mut().unwrap();
+                a.n = res;
+                a.caption = m.doing.clone();
                 Flow::Next
             }
         }

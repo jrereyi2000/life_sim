@@ -383,7 +383,7 @@ impl World {
                     return Flow::Wait(end);
                 }
                 self.set_phase(pid, 1);
-                if let Some(x) = g.and_then(|g| self.stand_by(pid, lot, 0, g, 1.2)) {
+                if let Some(x) = self.bus_queue(pid).or_else(|| g.and_then(|g| self.stand_by(pid, lot, 0, g, 1.2))) {
                     if self.walk_to(d, pid, x) {
                         self.release_slot(pid);
                         return Flow::Walk;
@@ -392,13 +392,12 @@ impl World {
                 Flow::Wait(t + 5)
             }
             1 => {
-                self.pm(pid).out = true;
-                self.mark_id(pid);
+                self.board(pid);
                 self.set_phase(pid, 2);
                 Flow::Wait(t + (hours * 600.0) as u32)
             }
             _ => {
-                self.come_back(d, pid);
+                self.alight(d, pid);
                 let pay = (hours * self.rng.range(9.0, 15.0)) as i32;
                 self.earn(d, pid, pay, "odd jobs");
                 self.write_diary(pid, 1, "Did odd jobs. The odd part was the goose.".into());

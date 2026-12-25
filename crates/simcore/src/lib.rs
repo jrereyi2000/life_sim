@@ -15,6 +15,7 @@ pub mod defs;
 pub mod exec;
 pub mod family;
 pub mod fears;
+pub mod faults;
 pub mod finds;
 pub mod fire;
 pub mod gen;

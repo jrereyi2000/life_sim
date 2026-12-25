@@ -103,7 +103,7 @@ impl World {
         }
         for r in &self.rels {
             if !(-100.0..=100.0).contains(&r.friend) || !(-100.0..=100.0).contains(&r.romance) || self.people.get(r.a).is_none() || self.people.get(r.b).is_none() {
-                return Some("a relationship makes no sense".into());
+                return Some(format!("a relationship makes no sense: {} and {}, {} {}", r.a, r.b, r.friend, r.romance));
             }
         }
         if !self.rels.windows(2).all(|w| (w[0].a, w[0].b) < (w[1].a, w[1].b)) {

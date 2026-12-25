@@ -205,6 +205,9 @@ impl HasId for Pair {
 pub struct Street {
     pub nodes: Vec<[f32; 2]>,
     pub edges: Vec<[u32; 2]>,
+    /// Where people wait for the bus out of town. None: they vanish at their own gate.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stops: Vec<[f32; 2]>,
     /// How the streets look: roads, sidewalks, crossings, props... Passed through to clients, see docs/API.md.
     #[serde(flatten)]
     pub looks: std::collections::BTreeMap<String, Value>,
@@ -292,6 +295,9 @@ pub struct World {
     pub asked: Vec<(String, u32, u32, u32)>,
     pub count: Counters,
 
+    /// What the last build command has spoilt.
+    #[serde(skip)]
+    pub warnings: Vec<Value>,
     #[serde(skip)]
     pub cache: Vec<LotCache>,
     #[serde(skip)]

@@ -131,12 +131,9 @@ impl World {
             let _ = write!(s, ",\"y\":{}", f3(p.y));
         }
         if let Some(w) = &p.walk {
-            let _ = write!(s, ",\"v\":{}", f3(if w.wait > 0 || (w.bus_at > self.tick && !w.aboard) { 0.0 } else if w.aboard { crate::town::BUS } else if p.lot == 0 { w.speed * crate::body::STRIDE } else { w.speed }));
+            let _ = write!(s, ",\"v\":{}", f3(if w.wait > 0 { 0.0 } else if p.lot == 0 { World::street_speed(w.speed) } else { w.speed }));
         } else {
             s.push_str(",\"v\":0");
-        }
-        if p.walk.as_ref().is_some_and(|w| w.aboard) {
-            s.push_str(",\"out\":true,\"bus\":true");
         }
         if p.out {
             s.push_str(",\"out\":true");

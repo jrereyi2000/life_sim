@@ -446,6 +446,8 @@ pub struct VenueDef {
 pub struct MenuDef {
     pub id: String,
     pub name: String,
+    /// "having a coffee": what they are doing once it is theirs.
+    pub doing: String,
     pub price: i32,
     /// Handed over: an item, or a plate of a recipe.
     pub item: Option<ItemKey>,

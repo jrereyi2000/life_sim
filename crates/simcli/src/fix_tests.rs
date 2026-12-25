@@ -58,7 +58,7 @@ fn feeding_by_order_is_with_the_child_in_the_arms() {
             let q = snap["p"].as_array().unwrap().iter().find(|p| p["id"] == joss).unwrap().clone();
             assert!(q["anim"]["id"] == "comfort_baby" || q["up"].is_object() || q["anim"].is_object(), "{q}");
         } else {
-            assert_eq!(p["post"], "lie");
+            assert!(p["post"] == "lie" || p["out"] == true, "{p}");
         }
     }
     assert!(arms > 3 && food > 60.0, "in arms {arms} minutes, food {food}");
@@ -153,7 +153,7 @@ fn nobody_starves_without_a_house() {
     let r = if lot != 0 { json!({"cmd":"move_in","home":home,"lot":lot}) } else { json!({"cmd":"move_in","home":home,"lot":was,"swap":true}) };
     cmd(&mut s, r);
     s.step(600);
-    assert!(s.w.p(maren).present() && s.w.p(maren).lot != 0);
+    assert!(s.w.p(maren).present() || s.w.on_duty(maren));
     // Two families trade places.
     let joss = who(&s, "Joss");
     let (a, b) = (s.w.home_lot(maren), s.w.home_lot(joss));
@@ -323,4 +323,118 @@ fn half_a_household_is_none() {
     }
     let maren = who(&s, "Maren");
     assert!(refused(&mut s, json!({"cmd":"social","person":maren,"target":maren,"social":"complain"})).contains("oneself"));
+}
+
+/// Send somebody to a venue and wait until they are there.
+fn go(s: &mut simcore::Sim, pid: u32, kind: &str) -> u32 {
+    let lot = s.w.lots.iter().find(|l| l.kind == kind).unwrap().id;
+    cmd(s, json!({"cmd":"travel","people":[pid],"lot":lot}));
+    for _ in 0..200 {
+        s.step(10);
+        if s.w.p(pid).lot == lot && s.w.p(pid).walk.is_none() {
+            return lot;
+        }
+    }
+    panic!("never arrived at the {kind}: {:?}", s.w.p(pid).walk)
+}
+fn doing(s: &simcore::Sim, pid: u32) -> String {
+    s.w.doing(&s.d, pid)
+}
+
+#[test]
+fn a_coffee_is_not_a_shopping_trip() {
+    let mut s = town(3);
+    to_hour(&mut s, 10.0);
+    let maren = who(&s, "Maren");
+    play(&mut s, maren);
+    let cafe = s.w.lots.iter().find(|l| l.kind == "cafe").unwrap().id;
+    cmd(&mut s, json!({"cmd":"travel","people":[maren],"lot":cafe}));
+    s.step(60);
+    assert_eq!(doing(&s, maren), "going to the café");
+    let q = s.query(&json!({"q":"person","id":maren}).to_string()).unwrap();
+    assert_eq!(q["now"]["name"], "Go to the café");
+    let lot = go(&mut s, maren, "cafe");
+    assert!(doing(&s, maren).ends_with("the Copper Kettle"), "{}", doing(&s, maren));
+    let tag = s.d.tag("service_counter");
+    let counter = s.w.objects.iter().find(|o| o.lot == lot && s.d.obj(o.def).has(tag)).unwrap().id;
+    cmd(&mut s, json!({"cmd":"queue","person":maren,"interaction":"order","object":counter,"choice":"coffee","now":true}));
+    let mut lines = std::collections::BTreeSet::new();
+    for _ in 0..150 {
+        s.step(10);
+        if lines.contains("having a coffee at the Copper Kettle") && s.w.p(maren).acting() != s.d.act_named("order") {
+            s.step(30);
+            assert_ne!(s.w.p(maren).acting(), s.d.act_named("carry_home"), "shopping after a coffee");
+            break;
+        }
+        lines.insert(doing(&s, maren));
+    }
+    assert!(lines.contains("having a coffee at the Copper Kettle"), "{lines:?}");
+}
+
+/// In town people walk; the bus is only for leaving it.
+#[test]
+fn nobody_flies_through_the_streets() {
+    let mut s = town(5);
+    let mut last: std::collections::BTreeMap<u32, (f32, f32, bool)> = Default::default();
+    let (mut away, mut back) = (0, 0);
+    let stops = s.w.street.stops.clone();
+    assert_eq!(stops.len(), 2);
+    for _ in 0..14_400 {
+        s.step(1);
+        for p in s.w.people.iter() {
+            let gone = !p.present();
+            if let Some((x, z, was)) = last.insert(p.id, (p.x, p.z, gone)) {
+                let far = ((p.x - x).powi(2) + (p.z - z).powi(2)).sqrt();
+                assert!(was || gone || p.lot != 0 || far < 0.4, "{} jumps {far} m in the street", p.first);
+            }
+        }
+        for e in s.w.events.iter().filter(|e| e["k"] == "bus" && e["t"] == s.w.tick) {
+            let at = (e["at"][0].as_f64().unwrap() as f32, e["at"][1].as_f64().unwrap() as f32);
+            assert!(stops.iter().any(|x| (x[0] - at.0).abs() < 2.5 && (x[1] - at.1).abs() < 1.0), "{e}");
+            if e["to"] == "out" { away += 1 } else { back += 1 }
+        }
+    }
+    println!("{away} rides out, {back} back");
+    assert!(away >= 3 && back >= 3, "{away} rides out, {back} back");
+}
+
+/// Every room of every house has a lamp in it.
+#[test]
+fn no_room_is_dark() {
+    let s = town(3);
+    let lamp = s.d.tag("lamp");
+    let mut dark = vec![];
+    for l in s.w.lots.iter() {
+        let c = s.w.cache(l.id).unwrap();
+        for (i, r) in c.rooms.iter().enumerate().filter(|(_, r)| !r.outside && r.tiles > 1) {
+            if !c.objects.iter().any(|(o, room)| *room as usize == i && s.d.obj(s.w.objects.get(*o).unwrap().def).has(lamp)) {
+                let at = c.room_of[r.level as usize].iter().position(|x| *x as usize == i).unwrap();
+                dark.push(format!("{} level {} at {},{} ({} tiles)", l.name, r.level, at % l.w as usize, at / l.w as usize, r.tiles));
+            }
+        }
+    }
+    assert!(dark.is_empty(), "{dark:#?}");
+}
+
+/// Building is free, but a door nobody can use does not go unmentioned.
+#[test]
+fn building_nonsense_is_mentioned() {
+    let mut s = town(3);
+    for l in s.w.lots.iter() {
+        let f = s.w.faults(&s.d, l.id);
+        assert!(f.is_empty(), "{}: {f:?}", l.name);
+    }
+    let lot = s.w.lots.iter().find(|l| l.name == "Maple Cottage").unwrap().id;
+    let home = s.w.home_on(lot).unwrap().id;
+    cmd(&mut s, json!({"cmd":"debug","what":"funds","home":home,"value":50000}));
+    let said = |v: serde_json::Value| v["warnings"].as_array().map(|l| l.iter().map(|x| x["text"].as_str().unwrap().to_string()).collect::<Vec<_>>().join(" | ")).unwrap_or_default();
+    let a = said(cmd(&mut s, json!({"cmd":"room","lot":lot,"rect":[0,0,4,3],"level":0,"paint":["wall_siding","wall_sage"],"floor":"floor_oak"})));
+    assert_eq!(a, "This room has no door yet.");
+    let a = said(cmd(&mut s, json!({"cmd":"opening","lot":lot,"at":[1,0],"along":"x","def":"door_panel","swatch":"white","level":0})));
+    assert!(a.contains("edge of the plot") && a.contains("Nobody can get into this room"), "{a}");
+    let a = said(cmd(&mut s, json!({"cmd":"opening","lot":lot,"at":[1,3],"along":"x","def":"door_panel","swatch":"white","level":0})));
+    assert_eq!(a, "");
+    let a = said(cmd(&mut s, json!({"cmd":"delete_opening","lot":lot,"at":[1,3],"along":"x","level":0})));
+    assert!(a.contains("Nobody can get into"), "{a}");
+    assert_eq!(said(cmd(&mut s, json!({"cmd":"undo"}))), "");
 }

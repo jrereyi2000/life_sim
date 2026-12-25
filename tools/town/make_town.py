@@ -47,10 +47,11 @@ def line(pts):
         if a != b: edges.add((min(a, b), max(a, b)))
 G = [g for l in lots for g in gates(l)]
 W, E_ = -3, 153
+STOP = 66  # where the bus out of town stops, on both long roads
 xs = lambda z0, z1, lo, hi: [x for x, z in G if z0 <= z <= z1 and lo <= x <= hi]
 zs = lambda x0, x1, lo, hi: [z for x, z in G if x0 <= x <= x1 and lo <= z <= hi]
-line([(x, 23) for x in sorted({W, 37, 45, 105, 113, 75.5, E_, *xs(20, 23, W, E_)})])
-line([(x, 83) for x in sorted({W, 37, 45, 105, 113, 75.5, E_, *xs(83, 86, W, E_)})])
+line([(x, 23) for x in sorted({W, 37, 45, 105, 113, 75.5, STOP, E_, *xs(20, 23, W, E_)})])
+line([(x, 83) for x in sorted({W, 37, 45, 105, 113, 75.5, STOP, E_, *xs(83, 86, W, E_)})])
 for z in (31, 75):
     line([(x, z) for x in (W, 37)]); line([(x, z) for x in sorted({45, 105, 75.5})]); line([(113, z), (E_, z)])
 for x, lo, hi in ((37, 35, 37), (45, 45, 47), (105, 103, 105), (113, 113, 115)):
@@ -78,7 +79,7 @@ for i, x in enumerate((-4, 8, 20, 120, 132, 146)): props += [['tree_oak' if i % 
 for z in (36, 44, 60, 68): props += [['lamp_street', 37.6, z, 90, 1], ['lamp_street', 112.4, z, 270, 1]]
 for x in (4, 10, 126, 140): props.append(['bench_park', x, 32.8, 180, 1])
 green = next(l for l in lots if l['id'] == 'green')
-street = {'nodes': nodes, 'edges': [list(e) for e in sorted(edges)], 'bounds': [-6, 0, 162, 106], 'roads': roads, 'sidewalks': walks, 'crossings': crossings,
+street = {'nodes': nodes, 'edges': [list(e) for e in sorted(edges)], 'bounds': [-6, 0, 162, 106], 'roads': roads, 'sidewalks': walks, 'crossings': crossings, 'stops': [[STOP, 23.2], [STOP, 82.8]],
           'water': [{'points': ell(w, green['origin']), 'depth': .5} for w in B['green']['water']],
           'paths': [{'width': 3, 'mat': 'floor_stone', 'points': [[75.5, 32], [75.5, 74]]}, {'width': 3, 'mat': 'floor_stone', 'points': [[46, 53.5], [104, 53.5]]}], 'props': props}
 

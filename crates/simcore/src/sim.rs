@@ -75,7 +75,13 @@ impl Sim {
             if let Some(m) = take_missing().first() {
                 return Err(m.clone());
             }
-            self.w.run(&d, c)
+            self.w.warnings.clear();
+            let mut out = self.w.run(&d, c)?;
+            let l = std::mem::take(&mut self.w.warnings);
+            if let (false, Some(o)) = (l.is_empty(), out.as_object_mut()) {
+                o.insert("warnings".into(), l.into());
+            }
+            Ok(out)
         })
     }
 

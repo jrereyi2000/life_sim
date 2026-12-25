@@ -380,9 +380,11 @@ fn ask_until(s: &mut Sim, a: u32, b: u32, social: &str, tries: u32, done: impl F
             }
         }
         if s.w.p(a).lot != s.w.p(b).lot {
+            println!("{social}: not together: {} / {}", s.w.doing(&s.d, a), s.w.doing(&s.d, b));
             continue;
         }
-        if s.command(&json!({"cmd":"social","person":a,"target":b,"social":social}).to_string()).is_err() {
+        if let Err(e) = s.command(&json!({"cmd":"social","person":a,"target":b,"social":social}).to_string()) {
+            println!("{social}: {e}");
             s.step(10 * TICKS_PER_MIN);
             continue;
         }

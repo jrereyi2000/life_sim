@@ -98,9 +98,15 @@ impl World {
                 let home = self.home_on(lot).map(|h| h.id).unwrap_or(0);
                 self.pm(pid).guest = Some(Guest { lot, home, host, state: 0, since: t, until: 0, night });
                 self.set_phase(pid, 1);
+                let caption = match self.people.get(host) {
+                    Some(q) => format!("going to see {}", q.first),
+                    None => self.going_to(d, lot),
+                };
+                self.pm(pid).action.as_mut().unwrap().caption = caption;
                 Flow::Walk
             }
             1 => {
+                self.pm(pid).action.as_mut().unwrap().caption = "at the door".into();
                 let Some(g) = self.p(pid).guest.clone() else { return Flow::Fail("the plan changed".into()) };
                 if self.walks_in(pid, &g) {
                     return self.step_inside(d, pid);

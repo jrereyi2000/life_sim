@@ -245,7 +245,7 @@ impl World {
 
     /// A dinner is planned or on, and nobody has sat down yet.
     pub fn dinner_waits(&self, d: &Defs, party: u32) -> bool {
-        self.parties.get(party).is_some_and(|p| p.state < 2 && p.ate.is_empty() && self.tick < p.start + 1_100 && self.party_kind(d, p).cook)
+        self.parties.get(party).is_some_and(|p| p.state < 2 && p.ate.is_empty() && self.tick < p.start + 1_300 && self.party_kind(d, p).cook)
     }
 
     /// Multiplier on an activity, and on a tone, for people at a party.
@@ -279,7 +279,9 @@ impl World {
             for q in all {
                 // Whoever gives a dinner is home in time to cook it.
                 let early = q == p.host && k.cook && self.home_lot(q) == p.lot;
-                if p.sent.contains(&q) || !early && t + 700 <= p.start {
+                // A long walk wants an early start.
+                let way = (self.trip_minutes(self.p(q).lot, p.lot).max(0) as u32 * 10 + 250).clamp(700, 1_200);
+                if p.sent.contains(&q) || !early && t + way <= p.start {
                     continue;
                 }
                 let g = self.p(q);
@@ -441,7 +443,7 @@ impl World {
         let p = self.parties.get(id).unwrap().clone();
         let all_in = p.came.len() >= p.guests.len();
         let near = p.guests.iter().any(|q| !p.came.contains(q) && p.sent.contains(q) && self.p(*q).party == id);
-        if seated && !all_in && t < p.start + if near { 800 } else { 420 } {
+        if seated && !all_in && t < p.start + if near { 1_000 } else { 420 } {
             return;
         }
         let mut plates = self.party_food(d, p.lot);
