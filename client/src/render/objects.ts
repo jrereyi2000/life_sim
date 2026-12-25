@@ -93,7 +93,7 @@ export class ObjectLayer {
   private read(p: Placed) {
     const st = (p.live?.st ?? p.s.state ?? {}) as Record<string, number | boolean>, t = p.def.tags, n = (k: string) => Number(st[k] ?? 0);
     const on = p.def.light ? this.lampOn(p) : n('on') > 0;
-    p.look = { on, water: on && (t.includes('sink') || t.includes('shower') || t.includes('bathtub')) || n('water') > 0, flame: on && (t.includes('stove') || t.includes('fireplace') || p.def.id === 'candles' || t.includes('grill')) || p.def.id === 'candles' && this.night > 0.5, closed: t.includes('curtains') && this.night > 0.7, made: st.made === undefined || n('made') > 0 };
+    p.look = { on, water: t.includes('pool') || on && (t.includes('sink') || t.includes('shower') || t.includes('bathtub')) || n('water') > 0, flame: on && (t.includes('stove') || t.includes('fireplace') || p.def.id === 'candles' || t.includes('grill')) || p.def.id === 'candles' && this.night > 0.5, closed: t.includes('curtains') && this.night > 0.7, made: st.made === undefined || n('made') > 0 };
   }
 
   /** Smooth 0..1 opening of doors, lids and drawers. Things that move are drawn one by one, everything else in batches. */

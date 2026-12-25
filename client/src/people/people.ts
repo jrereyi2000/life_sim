@@ -249,10 +249,10 @@ export class PeopleLayer {
     }
     if (s.post !== 'stand' && slot) a.seatWas = { p: slot.p, pos: (st.hips ?? slot.pos).clone(), yaw: slot.yaw, lie: s.post === 'lie', mirror: a.mirror }; else if (!tr && !a.shift) a.seatWas = null;
     if (s.post === 'lie' && !a.shift && a.mirror && !slot) a.mirror = false;
-    // hands reach what the slot says, once the body has arrived
+    // hands reach what the slot says, once the body has arrived; in a paddling pool one arm lies on the rim, the other hand trails in the water
     const use = this.slot(s.anim?.obj ? [s.anim.obj, s.anim.slot ?? ''] : s.slot);
     if (use && !inTr && s.v < 0.05 && s.anim) {
-      const h = use.def.hands, put = (v?: V3) => (v ? new THREE.Vector3(...v).applyMatrix4(use.p.matrix) : null);
+      const side = Math.sign(use.def.pos[0]) || 1, h = use.def.hands ?? (use.p.def.tags.includes('pool') ? { [side > 0 ? 'l' : 'r']: [side * 0.82, 0.37, -0.4] as V3, [side > 0 ? 'r' : 'l']: [side * 0.08, 0.2, -0.14] as V3 } as { l: V3; r: V3 } : null), put = (v?: V3) => (v ? new THREE.Vector3(...v).applyMatrix4(use.p.matrix) : null);
       if (h) st.hands = { l: put(h.l), r: put(h.r) };
       if (!st.look && use.def.look) st.look = new THREE.Vector3(...use.def.look).applyMatrix4(use.p.matrix);
     }
