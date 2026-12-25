@@ -11,7 +11,7 @@ home 113, Maren 114, Dele 115, Wren 116 (child), lot 1.
 {"needs.json": [...], "objects/kitchen.json": [...], "interactions/cooking.json": [...], "world": "worlds/first_house.json"}
 ```
 Files may come in any order; all files of one folder are joined. `simcli bundle out.json` writes one.
-`*_index`/unknown files are refused by name, so only put `data/` in.
+Put only `data/` in: unknown files are refused by name.
 
 ```js
 const {instance:{exports:s}} = await WebAssembly.instantiateStreaming(fetch('simffi.wasm'), {}); // no imports
@@ -142,10 +142,10 @@ Wall: one metre on tile edge (x,z); `dir` 0 runs along x, 1 along z; `paint` = [
   {"id":"improve_it","name":"Improve it","desc":"Now with fewer sparks.","icon":"wrench","enabled":false,"why":"Needs Repair level 4"}],
  "socials":[{"id":"small_talk","name":"Small talk","desc":"The weather and its friends.","tone":"friendly","icon":"talk","enabled":false,"why":"Dele is asleep","hint":"sure"}]}
 ```
-Grey out `enabled:false` with `why` as tooltip. `hint` = chance it lands: `sure` `likely` `even` `risky`. With `choices`, open a second list and send `choice`. Actions with no object (`{"q":"menu","person":114,"target":114}`, click on oneself): walks, dances, phone.
+Grey out `enabled:false` with `why` as tooltip. `hint` = chance it lands: `sure` `likely` `risky` `unlikely`. With `choices`, open a second list and send `choice`. Actions with no object (`{"q":"menu","person":114,"target":114}`, click on oneself): walks, dances, phone.
 
 **object** `{"q":"object","id":28}` → `{id,def,name,desc,swatch,swatches,sell,wear,dirt,broken,problem,state,items,users,owners,label}`.
-**fit** `{"q":"fit","lot":1,"def":"sofa_three","x":6.5,"z":8.5,"rot":0,"level":0,"object":0}` → `{"ok":false,"why":"Read Half of Them is in the way"}`; when ok also the snapped place. `object` = the one being moved. For the ghost while dragging.
+**fit** `{"q":"fit","lot":1,"def":"sofa_three","x":6.5,"z":8.5,"rot":0,"level":0,"object":0}` → `{"ok":false,"why":"Read Half of Them is in the way"}`; when ok `{"ok":true,"x":..,"z":..,"y":..,"parent":0}`, the snapped place. `object` = the one being moved. For the ghost while dragging.
 **jobs** `{"q":"jobs","person":114}` → `[{id,name,desc,title,pay,hours,days,suits}]`, best first.
 **family** `{"q":"family","id":114}` → `{person, people:[{id,name,is,stage,pronoun,partner,parents,children,dead}]}`.
 **notices** → last 60 `[{t,kind,who,home,text}]`. **undo** → `{undo:3,redo:0}` steps available. **counters** → totals for tests.
@@ -190,18 +190,18 @@ Building and buying (money comes off the household on the lot; every one of thes
 {"cmd":"sell","object":28}
 {"cmd":"recolour","object":28,"swatch":"walnut"}
 {"cmd":"wall","lot":1,"from":[3,4],"to":[9,4],"level":0,"paint":["wall_siding","wall_sage"]}
-{"cmd":"room","lot":1,"rect":[3,4,9,8],"level":0,"paint":["wall_siding","wall_sage"],"floor":"floor_oak"}
+{"cmd":"room","lot":1,"rect":[3,4,6,4],"level":0,"paint":["wall_siding","wall_sage"],"floor":"floor_oak"}
 {"cmd":"delete_wall","lot":1,"from":[3,4],"to":[9,4],"level":0}
 {"cmd":"opening","lot":1,"at":[4,4],"along":"x","def":"window_tall","swatch":"white","level":0}
 {"cmd":"delete_opening","lot":1,"at":[4,4],"along":"x","level":0}
-{"cmd":"floor","lot":1,"rect":[3,4,9,8],"mat":"floor_oak","level":0}
+{"cmd":"floor","lot":1,"rect":[3,4,6,4],"mat":"floor_oak","level":0}
 {"cmd":"paint_wall","lot":1,"from":[3,4],"to":[9,4],"side":1,"mat":"wall_sage","level":0}
 {"cmd":"paint_room","lot":1,"at":[5,6],"mat":"wall_sage","level":0}
 {"cmd":"roof","lot":1,"roof":{"style":"gable","pitch":30,"overhang":0.45,"color":"#8a4a3a"}}
 {"cmd":"levels","lot":1,"levels":2}   {"cmd":"rename_lot","lot":1,"name":"Fern House"}
 {"cmd":"undo"}   {"cmd":"redo"}
 ```
-`place` answers `{"object":260}`. Walls go between tile corners in a straight line; `rect` = [x0,z0,x1,z1], the last ones not included. Material ids are in `data/surfaces.json`.
+`place` answers `{"object":260}`. Walls go between tile corners in a straight line; `rect` = [x, z, width, depth] in tiles. Material ids are in `data/surfaces.json`.
 
 Cheats and tests: `{"cmd":"debug","what":"need","person":114,"key":"food","value":20}`; what = need, skill, funds (home), moodlet, birthday, die, due, friend, romance (key = other id), break (key = object id).
 
@@ -214,4 +214,5 @@ An outside mind (a language model or a script) may steer one person. `mind_attac
 {"cmd":"mind","person":114,"act":{"do":"cancel"}}
 {"cmd":"mind_release","person":114,"plan":[{"what":"music","weight":1.0,"hours":6}]}
 ```
-`observe` gives: name, stage, pronoun, traits, needs, `mood:{is,strength,because}`, time, money, job, doing, queue, talking, `here` (who is around), `people` (ties), diary, `options:[{id,what,on,score}]` (the only acts allowed now) and `say` (socials open per person). Only listed ids work; anything else is refused with a reason.
+`observe` gives: name, stage, pronoun, traits, needs, `mood:{is,strength,because}`, time, money, job, doing, queue, talking, `here` (who is around), `people` (ties), diary, `options:[{id,what,on,score}]` (the only acts allowed now) and `say` (socials open per person). A plan entry `what` is an interaction id, an activity id (`data/activities.json`) or `talk:116`; weight -1..3 makes it rarer or more likely for `hours`.
+Only listed ids work; anything else is refused with a reason.
