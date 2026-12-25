@@ -2,7 +2,7 @@
 export const ACTIONS: [string, string, string][] = [
   ['forward', 'KeyW', 'Move the view forward'], ['backward', 'KeyS', 'Move back'], ['left', 'KeyA', 'Move left'], ['right', 'KeyD', 'Move right'], ['turnleft', 'KeyQ', 'Turn left'], ['turnright', 'KeyE', 'Turn right'],
   ['pause', 'Space', 'Pause'], ['speed1', 'Digit1', 'Normal speed'], ['speed2', 'Digit2', 'Fast'], ['speed3', 'Digit3', 'Very fast'], ['next', 'Tab', 'Next person'], ['follow', 'KeyF', 'Follow the person'], ['notebook', 'KeyN', 'Notebook'],
-  ['up', 'PageUp', 'Up a floor'], ['down', 'PageDown', 'Down a floor'], ['walls', 'Home', 'Walls'], ['roof', 'KeyR', 'Roof; turn a thing while building'], ['build', 'KeyB', 'Build and buy'], ['homes', 'KeyH', 'Households'], ['phone', 'KeyP', 'Telephone'], ['town', 'KeyM', 'Map of the town'], ['log', 'KeyL', 'Everything said and done'], ['numbers', 'F3', 'Drawing numbers'],
+  ['up', 'PageUp', 'Up a floor'], ['down', 'PageDown', 'Down a floor'], ['walls', 'Home', 'Walls'], ['roof', 'KeyR', 'Roof; turn a thing while building'], ['build', 'KeyB', 'Build and buy'], ['homes', 'KeyH', 'Households'], ['phone', 'KeyP', 'Telephone'], ['town', 'KeyM', 'Map of the town'], ['life', 'KeyO', 'The book of a life'], ['log', 'KeyL', 'Everything said and done'], ['numbers', 'F3', 'Drawing numbers'],
 ];
 const DEFAULT = new Map(ACTIONS.map(a => [a[0], a[1]])); let own: Record<string, string> = {}, back = new Map<string, string>();
 export function setKeys(k: Record<string, string> = {}) { own = k; back = new Map(ACTIONS.map(([a]) => [codeOf(a), a])); }

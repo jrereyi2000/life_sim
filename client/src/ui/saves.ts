@@ -18,7 +18,7 @@ export class Saves {
   /** The newest of them all. */
   async last(): Promise<Slot | undefined> { return (await tx<Slot[]>('readonly', x => x.getAll()).catch(() => [] as Slot[])).sort((a, b) => b.when - a.when)[0]; }
   /** Another town in place of this one. */
-  swap(sim: Sim) { const ui = this.ui; ui.loop.replace(sim); ui.world.people.remakeAll(); ui.world.people.sync(ui.loop.world.people); this.lastDay = -1; ui.log.length = 0; }
+  swap(sim: Sim) { const ui = this.ui; ui.loop.replace(sim); ui.world.people.remakeAll(); ui.world.ghosts.clear(); ui.world.people.sync(ui.loop.world.people); this.lastDay = -1; ui.log.length = 0; }
   restore(data: string) {
     const ui = this.ui; if (!ui.mod) { ui.toast('There is no real town to load into.', 'save'); return; }
     try { this.swap(ui.mod.restore(data)); ui.focusHome(); ui.closeDialog(); ui.title.close(); ui.toast('Welcome back.', 'home'); } catch (e) { ui.toast(`That save cannot be opened: ${(e as Error).message}`, 'save', 8000); }

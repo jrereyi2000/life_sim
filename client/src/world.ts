@@ -13,6 +13,7 @@ import { boards, dress, type Prop } from './render/town';
 import type { Quality } from './render/quality';
 import { joinParts } from './render/glb';
 import { PeopleLayer } from './people/people';
+import { GhostLayer } from './people/ghosts';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -24,6 +25,7 @@ export class World {
   readonly store: ModelStore;
   readonly objects: ObjectLayer;
   readonly people: PeopleLayer;
+  readonly ghosts: GhostLayer;
   readonly cam: CameraRig;
   readonly lots = new Map<number, { view: LotView; key: string }>();
   readonly defs = new Map<string, ObjDef>();
@@ -47,11 +49,12 @@ export class World {
     this.lib = new MaterialLibrary(assets, q); this.store = new ModelStore(assets);
     this.effects = new Effects(q); this.view = new View(canvas, q, this.field);
     this.objects = new ObjectLayer(this.store, this.lib, this.defs); this.objects.lodDist = q.lod;
-    this.people = new PeopleLayer(this.objects);
+    this.people = new PeopleLayer(this.objects); this.ghosts = new GhostLayer(q.ao);
     this.cam = new CameraRig(this.view.camera, canvas);
     this.cam.blocked = p => this.solid(p);
     this.objects.visible = p => this.objectShown(p);
     this.people.visible = (x, z, l) => this.personShown(x, z, l);
+    this.ghosts.visible = (x, z, l) => this.personShown(x, z, l);
     this.people.item = m => this.itemMesh(m);
   }
 
@@ -59,7 +62,7 @@ export class World {
     progress('Mixing paint'); await this.lib.load();
     progress('Opening the curtains'); await this.view.init();
     this.ground = new Ground(this.lib, this.q, this.defs);
-    this.view.scene.add(this.ground.group, this.objects.group, this.people.group, this.loose, this.effects.mesh);
+    this.view.scene.add(this.ground.group, this.objects.group, this.people.group, this.ghosts.group, this.loose, this.effects.mesh);
     this.loop.on({ static: (s, w) => this.setStatic(s, w), snapshot: s => this.snapshot(s), events: e => this.events(e) });
   }
 
@@ -223,8 +226,9 @@ export class World {
     const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2), this.view.camera); return r.ray;
   }
   floorPoint(px: number, py: number, level = this.cam.level): THREE.Vector3 | null { return this.ray(px, py).intersectPlane(new THREE.Plane(UP, -level * 3), new THREE.Vector3()); }
-  pick(px: number, py: number): { kind: 'person' | 'object' | 'floor'; id: number; at: THREE.Vector3; placed?: Placed } | null {
-    const ray = this.ray(px, py), p = this.people.pick(ray), o = this.objects.pick(ray), f = this.floorPoint(px, py);
+  pick(px: number, py: number): { kind: 'person' | 'object' | 'floor' | 'ghost'; id: number; at: THREE.Vector3; placed?: Placed } | null {
+    const ray = this.ray(px, py), p = this.people.pick(ray), o = this.objects.pick(ray), f = this.floorPoint(px, py), g = this.ghosts.pick(ray);
+    if (g && (!p || g.t < p.t) && (!o || g.t < o.t + 1)) return { kind: 'ghost', id: g.id, at: this.ghosts.shades.get(g.id)!.shown.clone() };
     if (p && (!o || p.t < o.t + 0.6)) return { kind: 'person', id: p.id, at: this.people.at(p.id)!.clone() };
     const tf = f ? f.distanceTo(ray.origin) : 1e9;
     if (o && o.t < tf + 0.25) return { kind: 'object', id: o.p.s.id, at: o.p.pos.clone(), placed: o.p };
@@ -246,11 +250,11 @@ export class World {
     this.objects.refresh(view.camera, cam.target);
     this.objects.update(dt, minute);
     if (!this.looseKey) this.placeItems(loop.b);
-    this.people.perFrame = this.instant ? 99 : 1; this.people.pace = loop.pace; this.people.update(dt, loop.now, loop.people());
+    this.people.perFrame = this.instant ? 99 : 1; this.people.pace = loop.pace; this.people.update(dt, loop.now, loop.people()); this.ghosts.update(loop.pace ? Math.min(0.1, dt * Math.min(3, loop.pace)) : 0, loop, this.people.make, this.instant);
     this.ground.update(view.camera.position, cam.target, cam.dist);
     // lamps and soft light
     this.effects.sources = this.objects.sources(); this.effects.update(this.reducedMotion ? dt * 0.4 : dt, view.camera);
-    const lamps = [...this.objects.lamps(), ...this.effects.lamps()], lk = lamps.map(l => l.id).join();
+    const lamps = [...this.objects.lamps(), ...this.effects.lamps(), ...this.ghosts.lamps()], lk = lamps.map(l => l.id).join();
     if (lk !== this.lampKey || Math.abs(minute - this.fieldAt) > 6) {
       const lampsChanged = lk !== this.lampKey; this.lampKey = lk; this.fieldAt = minute;
       this.field.update(lamps, view.sky.toSun, view.sky.sunE, this.q.lamps ? 0.62 : 1.15, minute, this.activeLot);

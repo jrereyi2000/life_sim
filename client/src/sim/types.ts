@@ -35,10 +35,13 @@ export interface SnapPerson {
 }
 /** items: [surface id, point index, item model, item id] */
 export interface SnapObj { id: number; st?: Record<string, number>; items?: [string, number, string, number][]; dirt?: number; broken?: boolean; fire?: number }
+/** Somebody who has died, back for an hour or two. */
+export interface GhostS { id: number; lot: number; l: number; x: number; z: number; yaw: number; v: number; mood: string }
 export interface Snapshot {
   tick: number; day: number; min: number; p: SnapPerson[]; o: SnapObj[]; rev: number;
   /** items on the floor: [id, model, lot, level, x, z] */
   f?: [number, string, number, number, number, number][];
+  ghosts?: GhostS[];
 }
 
 /** The answer to {"q":"person"}. */
@@ -49,12 +52,13 @@ export interface PersonQ {
   skills: { id: string; name: string; level: number; progress: number; next?: string | null; unlocked?: string[] }[];
   job: null | { career: string; name: string; kind: string; title: string; rank: number; ranks: number; pay: number; hours: [number, number]; days: number[]; performance: number; best_mood: string; task: { text: string; done: number; of: number }; next_title: string | null; needs: { skill: string; level: number; have: number }[]; at_work: boolean; homework?: number };
   sparks: number; wants: { id: string; text: string; sparks: number; pinned: boolean; got: number | boolean }[];
-  ties: { id: number; name: string; label: string; friend: number; romance: number; bond: string; dead: boolean; feelings: { id: string; name: string; mine: boolean; why: string }[] }[];
+  ties: { id: number; name: string; label: string; friend: number; romance: number; bond: string; dead: boolean; feelings: { id: string; name: string; mine: boolean; why: string; left?: number }[] }[];
   diary: { t: number; day: number; clock: string; weight: number; text: string }[]; doing: string; now: OrderQ | null; queue: OrderQ[];
+  ambition?: { id: string; name: string; step: string } | null; fears?: { id: string; name: string; desc: string; cure: string; got: number; need: number }[];
   conversation: null | { id: number; tone: string; with: number[] }; autonomy: number; pieces?: { kind: string; progress: number }[];
 }
 export interface OrderQ { id: number; act: string; name: string; icon: string; by: string; target: number; on: string }
-export interface MenuLine { id: string; name: string; desc: string; icon: string; enabled: boolean; why: string | null; tone?: string; hint?: string; choices?: { id: string; name: string; desc: string; cost: number; enabled: boolean; why: string | null }[] }
+export interface MenuLine { id: string; name: string; desc: string; icon: string; enabled: boolean; why: string | null; tone?: string; hint?: string; choices?: { id: string; name: string; desc: string; cost?: number; days?: number; enabled: boolean; why: string | null }[] }
 export interface MenuQ { title: string; actions: MenuLine[]; socials: MenuLine[] }
 
 export type SimEvent = { t: number; k: string; who?: number; to?: number; text?: string; [k: string]: any };

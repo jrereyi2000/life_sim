@@ -24,6 +24,15 @@ export class Live {
       else if (e.k === 'party' && e.state === 'goal' && this.mine()?.id === e.id) { const g = this.mine()!.goals.find(x => x.id === e.goal); if (g) ui.toast(`${g.text}: done`, 'star', 3500); }
       else if (e.k === 'party' && e.state === 'ends' && e.id === this.last) { ui.toast(`The party is over: ${e.tier ?? ''}`, 'gift', 7000); this.last = 0; }
       else if (e.k === 'cake' && e.lot === home?.lot) ui.toast(`Candles for ${name(e.who!)}!`, 'gift', 5000);
+      else if (e.k === 'ambition' && home?.members.includes(e.who!)) ui.toast(e.done ? `${name(e.who!)} has done it: ${e.name}. +${e.sparks} sparks` : `${name(e.who!)}: a step on the way, ${e.name}. +${e.sparks} sparks`, 'star', 9000, e.who);
+      else if (e.k === 'perk' && home?.members.includes(e.who!) && e.id !== 'new_leaf') ui.toast(`${name(e.who!)} has a gift for life now: ${e.name}`, 'gift', 7000, e.who);
+      else if (e.k === 'find' && home?.members.includes(e.who!) && (e.new || e.rare || e.record)) ui.toast(`${name(e.who!)} ${e.kind === 'crop' ? 'has grown' : e.kind === 'fish' ? 'has caught' : 'has found'}: ${e.name}${e.kind === 'fish' && e.size ? `, ${Number(e.size).toFixed(1)} kg` : ''}${e.rare ? '. That is a rare one!' : e.new ? '. The first!' : e.record ? '. A record!' : ''}`, e.kind === 'fish' ? 'fish' : e.kind === 'crop' ? 'seed' : 'search', e.rare ? 9000 : 5000, e.who);
+      else if (e.k === 'upgrade' && home?.members.includes(e.who!)) ui.toast(`${ui.world.objects.placed.get(Number(e.object))?.def.name ?? 'It'}: ${String(e.name).toLowerCase()} from now on.`, 'wrench', 5000);
+      else if (e.k === 'zap' && home?.members.includes(e.who!)) ui.toast(`${name(e.who!)} got a shock. The plug has won this round.`, 'bolt', 7000, e.who);
+      else if (e.k === 'piece' && home?.members.includes(e.who!) && e.work) this.ask(`work${e.work}`, e.who!, `${name(e.who!)} has finished "${e.title}".`, [['Have a look', () => { ui.book.open('works'); return null; }], ['Later', () => null]], 400);
+      else if (e.k === 'work_sold' && home?.members.includes(e.who!)) ui.toast(`"${e.title}" is sold.`, 'coin', 4000);
+      else if (e.k === 'ghost' && e.lot === home?.lot) { const p = ui.personInfo(e.who!); if (e.state === 'comes') ui.toast(`It has become cold in the house. ${p ? `${p.first} ${p.last}` : 'Somebody'} is back${{ sad: ', and sad', angry: ', and not pleased', playful: ', and in a playful mood' }[e.mood as string] ?? ''}.`, 'ghost', 9000); else ui.toast('The house is only a house again.', 'ghost', 4000); }
+      else if (e.k === 'ghost_seen' && home?.members.includes(e.who!)) ui.toast(e.dear ? `${name(e.who!)} has seen ${name(Number(e.ghost))} again.` : `${name(e.who!)} has seen a ghost.`, 'ghost', 6000, e.who);
       else if (e.k === 'wedding') ui.toast(`${name(Number(e.a))} and ${name(Number(e.b))} are married.`, 'ring', 7000);
     }
   }
