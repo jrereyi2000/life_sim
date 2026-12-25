@@ -2,6 +2,7 @@
 use crate::town_tests::*;
 use serde_json::json;
 use simcore::works::Fate;
+use simcore::clock::TICKS_PER_DAY;
 
 #[test]
 fn an_ambition_and_what_it_gives() {
@@ -376,4 +377,30 @@ fn who_moves_while_out_still_comes_home() {
     }
     s.step(200);
     assert!(!s.w.p(pid).out && s.w.p(pid).lot == home, "{}", s.w.doing(&s.d, pid));
+}
+
+/// Leftovers were nobody's while being eaten: others sat down to the same plate, or put it into the fridge empty.
+#[test]
+fn nobody_dines_on_an_empty_plate() {
+    let mut s = town(100);
+    let d = s.d.clone();
+    let food = d.tag("food");
+    let mut meals = 0;
+    while s.w.tick < 20 * TICKS_PER_DAY {
+        s.step(10);
+        s.w.events.clear();
+        for i in s.w.items.iter().filter(|i| matches!(i.loc, simcore::place::ItemLoc::In(_))) {
+            let fridge = matches!(i.loc, simcore::place::ItemLoc::In(o) if d.obj(s.w.objects.get(o).unwrap().def).has(d.tag("fridge")));
+            assert!(!fridge || d.item(i.def).tags.contains(&food), "{} in the fridge", d.item(i.def).id);
+        }
+        let mut plates = std::collections::BTreeMap::new();
+        for p in s.w.people.iter() {
+            let Some(a) = p.action.as_ref().filter(|a| a.looping && a.item != 0 && d.act(a.order.act).activity == d.activity("eat")) else { continue };
+            meals += 1;
+            if let Some(q) = plates.insert(a.item, p.first.clone()) {
+                panic!("{q} and {} eat from one plate on day {}", p.first, s.w.tick / TICKS_PER_DAY + 1);
+            }
+        }
+    }
+    assert!(meals > 1_000);
 }

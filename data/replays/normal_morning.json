@@ -70,7 +70,7 @@
     }
   ],
   "from": "1 05:50",
-  "hash": "5ec5d923e148c7a4",
+  "hash": "8308ee817f92cca6",
   "id": "normal_morning",
   "length": 1900,
   "milestones": [
@@ -90,7 +90,7 @@
         "who": 1130
       },
       "text": "Otto leaves for school",
-      "tick": 18797
+      "tick": 18802
     },
     {
       "event": {

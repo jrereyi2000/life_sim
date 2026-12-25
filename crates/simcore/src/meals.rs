@@ -332,7 +332,13 @@ impl World {
         let feast = self.parties.get(self.p(pid).party).is_some_and(|p| p.state == 1 && self.party_kind(d, p).cook);
         let pace = 1.0 / d.tune("eat_minutes", 14.0) * if feast { 0.5 } else { 1.0 };
         let bite = pace.min(i.left);
-        let filling = d.recipes.get(i.recipe.i()).map(|r| r.filling).unwrap_or(0.0);
+        let food = def.tags.contains(&d.k.tag_food);
+        if !food && def.gives.is_empty() {
+            // An empty plate stays empty, however long one sits over it.
+            return true;
+        }
+        // Food of no recipe is a cake whose candles were interrupted.
+        let filling = d.recipes.get(i.recipe.i()).map(|r| r.filling).unwrap_or(if food { 40.0 } else { 0.0 });
         let (quality, recipe) = (i.quality, i.recipe);
         let foodie = self.p(pid).has(d.trait_("foodie"));
         if filling > 0.0 {
@@ -402,15 +408,17 @@ impl World {
     }
 
     /// Take the best leftovers out of the target fridge.
-    pub fn take_leftover(&mut self, _d: &Defs, pid: u32) -> Flow {
+    pub fn take_leftover(&mut self, d: &Defs, pid: u32) -> Flow {
         let Target::Object(f) = self.p(pid).action.as_ref().unwrap().order.target else { return Flow::Next };
         let best = self
             .items_in(f)
-            .filter(|i| i.claim == 0 || i.claim == pid)
+            .filter(|i| (i.claim == 0 || i.claim == pid) && d.item(i.def).tags.contains(&d.k.tag_food))
             .max_by(|a, b| a.quality.total_cmp(&b.quality).then(b.id.cmp(&a.id)))
             .map(|i| i.id);
         let Some(i) = best else { return Flow::Fail("the fridge is empty".into()) };
         self.to_hand(pid, i);
+        // Theirs now: nobody else sits down to it or clears it away.
+        self.items.get_mut(i).unwrap().claim = pid;
         let a = self.pm(pid).action.as_mut().unwrap();
         a.item = i;
         Flow::Next
