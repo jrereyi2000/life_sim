@@ -6,8 +6,8 @@ use crate::state::*;
 use serde_json::json;
 
 /// Romance one pair can win in a day before every further line is worth only a little; an evening out counts for more.
-const DAY: f32 = 15.0;
-const DATE: f32 = 24.0;
+const DAY: f32 = 18.0;
+const DATE: f32 = 28.0;
 /// The same for friendship.
 const KIND: f32 = 22.0;
 

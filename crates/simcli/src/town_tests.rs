@@ -373,11 +373,12 @@ fn ask_until(s: &mut Sim, a: u32, b: u32, social: &str, tries: u32, done: impl F
         s.w.rel_mut(a, b).won = 0.0;
         if s.w.p(a).lot != s.w.p(b).lot || s.w.p(b).asleep {
             let lot = s.w.p(a).lot;
-            let sent = s.w.send_to(&defs(), b, lot, simcore::person::Source::Duty);
-            if sent.is_err() {
-                let p = s.w.p(a);
-                println!("{sent:?} a at {} {:.0} {:.0} walk {} out {} guest {} queue {}", p.lot, p.x, p.z, p.walk.is_some(), p.out, p.guest.is_some(), p.queue.len());
+            // Whoever is told to do nothing by themselves may be left on the pavement: both to the park then.
+            let lot = if lot == 0 { s.w.lots.iter().find(|l| l.kind == "park").map_or(0, |l| l.id) } else { lot };
+            if s.w.p(a).lot != lot {
+                let _ = s.w.send_to(&defs(), a, lot, simcore::person::Source::Duty);
             }
+            let _ = s.w.send_to(&defs(), b, lot, simcore::person::Source::Duty);
             for _ in 0..180 {
                 s.step(TICKS_PER_MIN);
                 if s.w.p(a).lot == s.w.p(b).lot && s.w.p(a).lot != 0 && s.w.p(b).guest.as_ref().is_none_or(|g| g.state == 2) {
