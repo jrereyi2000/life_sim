@@ -259,7 +259,8 @@ impl World {
                 continue;
             }
             let ob = self.objects.get(*o).unwrap();
-            looks += d.obj(ob.def).stats.decor;
+            // Something they made themselves is worth more than its frame.
+            looks += d.obj(ob.def).stats.decor + ob.get("art") * 0.05;
             if ob.dirt > 45.0 {
                 mess += (ob.dirt - 45.0) * 0.08;
             }

@@ -27,7 +27,7 @@ Status: `todo` not started, `part` works in part, `done` works and is tested. Pr
 | 19 | Careers | Clear ladder | 8+ jobs, 10 ranks, schedules, ideal mood, daily task, skill gates, promotions, firing; done in real buildings where the town has one | P1 | 1/4 | done (sim) |
 | 20 | Doing two things at once | Efficiency joy | Talk while eating, watching, bathing nearby; phone while seated | P1 | 1 | done |
 | 21 | Wants (small wishes) | "What now?" | 3 wishes from mood, traits, job, people; pin, drop; pay sparks | P1 | 1 | done |
-| 22 | Life ambitions and perks | Long arc | Tiered goals; completion gives a permanent perk; sparks shop | P1 | 5 | todo |
+| 22 | Life ambitions and perks | Long arc | Tiered goals; completion gives a permanent perk; sparks shop | P1 | 5 | done (sim) |
 | 23 | Life stages and ageing | A clock on everything | Baby, toddler, child, teen, young adult, adult, elder; short / normal / long / off | P1 | 1/4 | done |
 | 24 | Pregnancy, children, genetics, family tree | Generations | 3-day pregnancy; looks and traits inherited; kinship by permanent ids; adoption | P1 | 4 | done (sim) |
 | 25 | School and homework | Childhood stakes | School as a job with grades and homework | P1 | 4 | done |
@@ -43,7 +43,7 @@ Status: `todo` not started, `part` works in part, `done` works and is tested. Pr
 | 35 | Town venues and travel | Go out | Cafe, shop, gym, library, clinic, school, office, park | P2 | 4 | done (sim) |
 | 36 | Parties and dates | Time-boxed challenge | Host, guest list, scored goals, three tiers, reward | P2 | 4 | done (sim) |
 | 37 | Lasting feelings, attraction, jealousy | Why, not just how much | Named feelings with causes ("betrayed: saw the kiss"), attraction by taste, jealousy | P2 | 4 | part (sim: named feelings with causes, attraction, jealousy; more in Level 5) |
-| 38 | Painting, writing, music, code income | Creative living | Works with quality and mood; sell or keep; royalties | P2 | 5 | part |
+| 38 | Painting, writing, music, code income | Creative living | Works with quality and mood; sell or keep; royalties | P2 | 5 | done (sim) |
 | 39 | Gardening, fishing, collecting | Calm loops | Plants grow, harvest, cook or sell; fishing spot; finds | P2 | 5 | part |
 | 40 | Neighbour life goes on | Town feels alive | Jobs, love, babies, moves, deaths for unplayed homes; toggles; town news | P2 | 4/5 | done (sim) |
 | 41 | Garden and landscaping tools | Curb appeal | Outdoor objects, paths, fences, styled rooms; pools later | P2 | 5 | todo |

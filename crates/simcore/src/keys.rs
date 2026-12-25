@@ -120,6 +120,8 @@ keys! {
     Tag tags "object or item tag",
     SurfKey surfaces "floor or wall surface",
     WantKey wants "want",
+    AmbitionKey ambitions "ambition",
+    PerkKey perks "perk",
     FeelKey feelings "feeling",
 }
 

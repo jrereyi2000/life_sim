@@ -142,6 +142,10 @@ pub struct PersonFile {
     pub turn_offs: Vec<TraitKey>,
     pub appearance: Value,
     pub needs: BTreeMap<Need, f32>,
+    /// What they live for; chosen by their traits when left out.
+    pub ambition: AmbitionKey,
+    pub perks: Vec<PerkKey>,
+    pub sparks: u32,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -376,6 +380,11 @@ impl World {
         }
         // Older pages come first; ticks before the story began all read as its first moment.
         p.diary = x.diary.iter().map(|e| Entry { t: self.tick.saturating_sub((e.0 * 14_400.0) as u32), w: e.1.clamp(1, 5), text: e.2.clone() }).collect();
+        p.perks = x.perks.iter().copied().filter(|k| !k.is_none()).collect();
+        p.sparks = x.sparks;
+        if let Some(a) = x.ambition.some() {
+            p.lives.push(crate::ambition::Life { def: a, tier: 0, got: vec![0; d.ambitions[a.i()].tiers[0].goals.len()] });
+        }
         let id = self.settle_in(d, p, home);
         if !x.career.is_none() {
             self.hire(d, id, x.career)?;

@@ -16,6 +16,9 @@ impl World {
             for t in &p.traits {
                 m *= d.traits[t.i()].decay.get(&n).copied().unwrap_or(1.0);
             }
+            for k in p.perks.iter().filter(|k| !k.is_none()) {
+                m *= d.perks[k.i()].decay.get(&n).copied().unwrap_or(1.0);
+            }
             p.rate[0][n.i()] = def.per_hour / 60.0 * m;
             p.rate[1][n.i()] = def.asleep / 60.0 * m;
         }
@@ -232,6 +235,9 @@ impl World {
         let mut n = def.strength;
         for tr in &p.traits {
             n *= d.traits[tr.i()].moods.get(&def.mood).copied().unwrap_or(1.0);
+        }
+        for x in self.perks(d, pid) {
+            n *= x.moods.get(&d.moods[def.mood.i()].feel).copied().unwrap_or(1.0);
         }
         let until = if def.hours > 0.0 { t + (def.hours * 600.0) as u32 } else { 0 };
         let p = self.pm(pid);
@@ -513,6 +519,9 @@ impl World {
         let mut k = mood.skills.get(id).or(mood.skills.get("all")).copied().unwrap_or(1.0);
         for t in &p.traits {
             k *= d.traits[t.i()].skills.get(&s).copied().unwrap_or(1.0);
+        }
+        for x in self.perks(d, pid) {
+            k *= x.skills.get(id).or(x.skills.get("all")).copied().unwrap_or(1.0);
         }
         if p.stage == Stage::Child {
             k *= 0.6;

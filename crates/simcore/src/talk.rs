@@ -552,6 +552,9 @@ impl World {
             c += 0.025 * p.skill(def.skill) as f32;
         }
         c += 0.01 * p.skill(d.skill("charm")) as f32;
+        for x in self.perks(d, me) {
+            c += x.charm.get(&def.tone).or(x.charm.get("all")).copied().unwrap_or(0.0);
+        }
         if let Some(cv) = self.convs.get(conv) {
             let tone = tone_label(&cv.tone);
             c += match (tone, def.tone.as_str()) {
@@ -729,6 +732,7 @@ impl World {
             r.feelings.iter().any(|x| x.of == me && d.feelings[x.def.i()].accept < -0.05)
         });
         let feel = d.moods[p.mood.i()].id.as_str();
+        let dreams: Vec<(&str, SocialKey)> = self.open_goals(d, me).filter_map(|g| if let Goal::Say { tone, social, .. } = g { Some((tone.as_str(), *social)) } else { None }).collect();
         let mut w = vec![0.0f32; d.socials.len()];
         for (i, s) in d.socials.iter().enumerate() {
             if s.weight <= 0.0 || !s.ages.contains(&p.stage) || !s.to.contains(&q.stage) {
@@ -743,6 +747,9 @@ impl World {
                 x *= s.traits.get(tr).copied().unwrap_or(1.0);
             }
             x *= s.moods.get(&p.mood).copied().unwrap_or(1.0);
+            if dreams.iter().any(|(tone, social)| social.is_none() && *tone == s.tone || social.i() == i) {
+                x *= 1.5;
+            }
             if p.party != 0 {
                 x *= self.party_tone(d, p.party, &s.tone);
                 if s.event == "gift" {

@@ -71,7 +71,9 @@ impl World {
             if t % TICKS_PER_DAY == 6 * TICKS_PER_HOUR {
                 self.day_money(d);
                 self.day_bonds(d);
+                self.day_works(d);
                 self.day_life(d);
+                self.day_ambitions(d);
                 self.day_family(d);
             }
         }
@@ -118,6 +120,7 @@ impl World {
         }
         if m % 90 == 0 {
             self.new_wants(d, id);
+            self.ambition_check(d, id);
         }
     }
 }

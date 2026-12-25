@@ -58,6 +58,13 @@ pub enum Command {
     PayBills { home: u32 },
     PinWant { person: u32, want: String, pinned: bool },
     DropWant { person: u32, want: String },
+    SetAmbition { person: u32, ambition: String },
+    SellWork { work: u32 },
+    PublishWork { work: u32 },
+    /// Without `at` ([x, z], town metres) a free piece of wall is looked for.
+    HangWork { work: u32, #[serde(default)] at: Option<[f32; 2]>, #[serde(default)] rot: u8, #[serde(default)] level: u8 },
+    /// `drop`: for a new leaf, the trait to give up.
+    BuyPerk { person: u32, perk: String, #[serde(default)] drop: String },
     SetLooks { person: u32, #[serde(default)] appearance: Value, #[serde(default)] outfit: String, #[serde(default)] first: String, #[serde(default)] last: String },
     // Settings
     SetAutonomy { #[serde(default)] person: u32, #[serde(default)] home: u32, level: u8 },
@@ -398,6 +405,18 @@ impl World {
                 self.pm(person).wants.retain(|w| w.def != k);
                 ok
             }
+            Command::SetAmbition { person, ambition } => {
+                self.alive(person)?;
+                self.set_ambition(d, person, &ambition)?;
+                ok
+            }
+            Command::BuyPerk { person, perk, drop } => {
+                self.alive(person)?;
+                self.buy_perk(d, person, &perk, &drop)
+            }
+            Command::SellWork { work } => Ok(json!({"pay": self.sell_work(d, work)?})),
+            Command::PublishWork { work } => Ok(json!({"pay": self.publish_work(d, work)?})),
+            Command::HangWork { work, at, rot, level } => Ok(json!({"object": self.hang_work(d, work, at.map(|a| (a[0], a[1], rot, level)))?})),
             Command::SetLooks { person, appearance, outfit, first, last } => {
                 self.alive(person)?;
                 let p = self.pm(person);

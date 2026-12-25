@@ -157,6 +157,9 @@ impl World {
             }
         }
         self.enrol(d, id);
+        if self.p(id).lives.is_empty() && !self.p(id).stage.small() {
+            self.choose_ambition(d, id);
+        }
         id
     }
 

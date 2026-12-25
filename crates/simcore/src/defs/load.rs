@@ -52,6 +52,8 @@ pub struct Defs {
     pub activities: Vec<ActivityDef>,
     pub surfaces: Vec<SurfaceMat>,
     pub wants: Vec<WantDef>,
+    pub ambitions: Vec<crate::ambition::AmbitionDef>,
+    pub perks: Vec<crate::ambition::PerkDef>,
     pub feelings: Vec<FeelingDef>,
     pub people_names: NameLists,
     /// Word lists for speech and diary, by key.
@@ -185,6 +187,8 @@ impl Defs {
         let l_activities = raw.list("activities");
         let l_surfaces = raw.list("surfaces");
         let l_wants = raw.list("wants");
+        let l_ambitions = raw.list("ambitions");
+        let l_perks = raw.list("perks");
         let l_feelings = raw.list("feelings");
         let lots: Vec<Value> = raw.list("lots").into_iter().map(|x| x.1.clone()).collect();
         let casts: Vec<Value> = raw.list("casts").into_iter().map(|x| x.1.clone()).collect();
@@ -215,6 +219,8 @@ impl Defs {
             add(&mut n.activities, &l_activities);
             add(&mut n.surfaces, &l_surfaces);
             add(&mut n.wants, &l_wants);
+            add(&mut n.ambitions, &l_ambitions);
+            add(&mut n.perks, &l_perks);
             add(&mut n.feelings, &l_feelings);
         }
         for (_, v) in l_objects.iter().chain(&l_items) {
@@ -248,6 +254,8 @@ impl Defs {
                 activities: typed(&l_activities, e),
                 surfaces: typed(&l_surfaces, e),
                 wants: typed(&l_wants, e),
+                ambitions: typed(&l_ambitions, e),
+                perks: typed(&l_perks, e),
                 feelings: typed(&l_feelings, e),
                 ..Defs::default()
             }
@@ -297,7 +305,10 @@ impl Defs {
             let role_names: Vec<String> = roles.iter().map(|r| r.0.clone()).collect();
             it.role_list = roles;
             match compile(&it.steps, &role_names) {
-                Ok(ops) => it.ops = ops,
+                Ok(ops) => {
+                    it.piece = ops.iter().find_map(|o| if let Op::Loop(l) = o { Some(l.piece.clone()).filter(|p| !p.is_empty()) } else { None }).unwrap_or_default();
+                    it.ops = ops
+                }
                 Err(x) => e.push(format!("interactions > {}: {x}", it.id)),
             }
             match &it.on {

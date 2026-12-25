@@ -168,6 +168,7 @@ impl World {
         let skills: BTreeMap<String, u8> = (0..d.skills.len()).map(|i| (d.skills[i].id.clone(), p.skill(SkillKey(i as u16)))).filter(|x| x.1 > 0).collect();
         let mut v = json!({"first": p.first, "last": p.last, "pronoun": p.pronoun, "stage": p.stage, "age": p.age, "traits": p.traits, "skills": skills,
             "likes": p.likes, "turn_ons": p.turn_ons, "turn_offs": p.turn_offs, "appearance": p.appearance,
+            "ambition": p.lives.last().map(|l| l.def).unwrap_or_default(), "perks": p.perks, "sparks": p.sparks,
             "diary": p.diary.iter().map(|e| json!([(self.tick - e.t.min(self.tick)) as f32 / TICKS_PER_DAY as f32, e.w, e.text])).collect::<Vec<_>>()});
         if let Some(j) = p.job.as_ref().filter(|j| d.careers[j.career.i()].kind != "school") {
             v["career"] = json!(d.careers[j.career.i()].id);

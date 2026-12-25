@@ -46,7 +46,11 @@ impl World {
 
     /// Add progress to every wish the test accepts.
     fn advance(&mut self, d: &Defs, pid: u32, test: impl Fn(&Goal) -> Option<u32>) {
-        let Some(p) = self.people.get_mut(pid) else { return };
+        if self.people.get(pid).is_none_or(|p| p.dead) {
+            return;
+        }
+        self.ambition_count(d, pid, &test);
+        let p = self.pm(pid);
         if p.wants.is_empty() {
             return;
         }
@@ -55,12 +59,7 @@ impl World {
             let def = &d.wants[w.def.i()];
             if let Some(n) = test(&def.goal) {
                 w.got += n;
-                let need = match &def.goal {
-                    Goal::Do { times, .. } | Goal::Say { times, .. } => *times,
-                    Goal::Earn { amount } => *amount as u32,
-                    _ => 1,
-                };
-                if w.got >= need {
+                if w.got >= def.goal.need() {
                     won.push(w.def);
                 }
             }
@@ -115,11 +114,30 @@ impl World {
         }
     }
 
-    /// Does a wish lean towards this interaction? Used by the wits.
-    pub fn wished(&self, d: &Defs, pid: u32, act: ActKey, activity: ActivityKey) -> bool {
-        self.p(pid).wants.iter().any(|w| match &d.wants[w.def.i()].goal {
+    pub fn want_made(&mut self, d: &Defs, pid: u32, kind: &str, q: f32) {
+        self.advance(d, pid, |g| matches!(g, Goal::Make { piece, quality, .. } if piece == kind && q >= *quality).then_some(1));
+    }
+    pub fn want_party(&mut self, d: &Defs, pid: u32, kind: &str, t: u8) {
+        self.advance(d, pid, |g| matches!(g, Goal::Party { party, tier } if (party.is_empty() || party == kind) && t >= *tier).then_some(1));
+    }
+
+    /// How much a wish or a life's ambition leans towards this interaction. Used by the wits.
+    pub fn wished(&self, d: &Defs, pid: u32, act: ActKey, activity: ActivityKey) -> f32 {
+        let it = d.act(act);
+        let sk = it.auto.as_ref().map(|a| a.skill).unwrap_or_default();
+        let fits = |g: &Goal| match g {
             Goal::Do { interaction, activity: a, .. } => *interaction == act || *a == activity,
+            Goal::Level { skill, .. } => *skill == sk && !sk.is_none(),
+            Goal::Make { piece, .. } => it.piece == *piece,
             _ => false,
-        })
+        };
+        let mut x = 1.0;
+        if self.p(pid).wants.iter().any(|w| fits(&d.wants[w.def.i()].goal)) {
+            x *= 1.35;
+        }
+        if self.open_goals(d, pid).any(fits) {
+            x *= 2.2;
+        }
+        x
     }
 }

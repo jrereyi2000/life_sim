@@ -21,6 +21,8 @@ Every file is a list `[{"id": ...}, ...]` (except `tuning`, `names`, `texts`). I
 | `recipes.json` | `kind` (meal, snack, grill), `level`, `cost`, `filling`, `chop` and `cook` minutes, `plate` item |
 | `items.json` | small things: `model`, `tags`, `spoils`, `leaves` (what remains), `mess`, `stack`, `abandon` |
 | `wants.json` | small wishes: `goal`, `when`, `traits`, `weight`, `sparks` |
+| `ambitions.json` | what people live for: `ages`, `traits` (who chooses it), `tools` (objects neighbours buy for it), `tiers` of `goals`, `perk` at the end |
+| `perks.json` | lasting gifts: `cost` in sparks (0 = only by an ambition), `decay`, `skills`, `moods` (by feel), `charm` (by tone), `earn`, `bills`, `burn`, `work`, `quality`; or `once` with `now` |
 | `feelings.json` | lasting feelings about a person: `days`, `accept` (easier or harder to please), `moodlet` |
 | `activities.json` | groups of interactions; `stale` = hours until it feels fresh again |
 | `socials.json` | things to say, see below |
@@ -89,3 +91,6 @@ Small habits (`interactions/self.json`: humming, straightening pictures, practis
 
 ## A party goal
 `{"id","text","hit","need","points"}`. `hit`: `arrive` `eat` `together` (most people at the table at once) `talk` (exchanges that went well) `tone:funny` `act:dance` (an activity or interaction) `candles` `gift` `kiss` `vows`. Points of all goals add to 100; `tiers` are chosen by `score`.
+
+## A goal (wishes and ambitions)
+`{"kind": ...}`: `do {interaction | activity, times}` `say {tone | social, times}` `learn {skill}` `own {tag}` `earn {amount}` `befriend {value}` `mood {mood}` `promotion` `party {party, tier}` `make {piece, quality, times}`; and states of affairs, for ambitions only: `level {skill, level}` `savings {amount}` `friends {value, count}` `rank {rank}` `children {count}` `partner {married}` `collect {what, count}`.

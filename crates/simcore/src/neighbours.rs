@@ -109,6 +109,20 @@ impl World {
                 out.push((tag, find(if rich { dear } else { cheap })));
             }
         }
+        // Then, with money to spare, the tools for what they live for.
+        if out.is_empty() && h.funds > 2_000 {
+            for m in &h.members {
+                if self.step_of(d, *m).is_none() {
+                    continue;
+                }
+                for t in &d.ambitions[self.p(*m).lives.last().unwrap().def.i()].tools {
+                    let o = d.obj(*t);
+                    if h.funds > o.price * 3 && c.tagged(o.tags[0]).is_empty() {
+                        out.push(("tool", *t));
+                    }
+                }
+            }
+        }
         out
     }
 
@@ -142,30 +156,34 @@ impl World {
         if lot == 0 {
             return;
         }
-        for (_, def) in self.shortages(d, home).into_iter().take(1) {
-            if def.is_none() {
-                continue;
-            }
+        let t = self.tick;
+        self.homes.get_mut(home).unwrap().no_room.retain(|x| x.1 > t);
+        let full: Vec<ObjKey> = self.homes.get(home).unwrap().no_room.iter().map(|x| x.0).collect();
+        for (_, def) in self.shortages(d, home).into_iter().filter(|x| !x.1.is_none() && !full.contains(&x.1)).take(1) {
             let price = d.obj(def).price;
             if self.homes.get(home).unwrap().funds < price + 60 {
                 continue;
             }
-            if self.put_somewhere(d, lot, def) {
+            if self.put_somewhere(d, lot, def).is_some() {
                 self.money(home, -price, &d.obj(def).name.to_lowercase());
                 self.count.add("furniture");
             } else {
                 self.count.add("no_room");
+                // Tried again every few days at once for beds, much later for a piano.
+                let wait = if d.obj(def).has(d.tag("sleepable")) || d.obj(def).has(d.tag("crib")) { 600 } else { 6 * TICKS_PER_DAY };
+                self.homes.get_mut(home).unwrap().no_room.push((def, t + wait));
             }
         }
     }
 
     /// Find a sensible free place for a thing: against a wall, in a room of its kind, blocking nothing.
-    pub fn put_somewhere(&mut self, d: &Defs, lot: u32, def: ObjKey) -> bool {
-        let Some(l) = self.lot(lot) else { return false };
+    pub fn put_somewhere(&mut self, d: &Defs, lot: u32, def: ObjKey) -> Option<u32> {
+        let l = self.lot(lot)?;
         let (w, dd, levels, org) = (l.w as i32, l.d as i32, l.levels, l.origin());
         let half = d.obj(def).half();
+        let garden = d.obj(def).has(d.tag("outdoor"));
         let kin: Vec<Tag> = d.obj(def).tags.iter().copied().filter(|t| *t != d.k.tag_child_only).collect();
-        let Some(c) = self.cache(lot) else { return false };
+        let c = self.cache(lot)?;
         // Rooms that already hold something alike come first; for a crib, any bedroom.
         let mut like: Vec<u16> = vec![];
         for (o, room) in &c.objects {
@@ -181,7 +199,7 @@ impl World {
                 for j in 0..dd * 2 {
                     let q = v2(i as f32 * 0.5 + 0.25, j as f32 * 0.5 + 0.25);
                     let room = self.room_of(lot, lv, org + q);
-                    if room == 0 || self.outside(lot, room) || !self.cache(lot).unwrap().nav.free(lv, q) {
+                    if room == 0 || self.outside(lot, room) != garden || !self.cache(lot).unwrap().nav.free(lv, q) {
                         continue;
                     }
                     let base = if like.contains(&room) { 0.0 } else { 10.0 };
@@ -210,7 +228,7 @@ impl World {
             let Some(p) = ok else { continue };
             tries += 1;
             if tries > 6 {
-                return false;
+                return None;
             }
             let Ok((_, ids)) = self.place(d, lot, def, lv, p.x, p.z, rot, "") else { continue };
             self.rebuild_lot(d, lot);
@@ -219,12 +237,12 @@ impl World {
             let need = d.obj(def).slots.len().min(1);
             if after >= before + own && own >= need {
                 self.rev += 1;
-                return true;
+                return Some(ids[0]);
             }
             self.objects.remove(ids[0]);
             self.rebuild_lot(d, lot);
         }
-        false
+        None
     }
 
     fn slot_ok(&self, d: &Defs, lot: u32, obj: u32, slot: u8) -> bool {

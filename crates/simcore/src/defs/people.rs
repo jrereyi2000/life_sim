@@ -323,6 +323,50 @@ pub enum Goal {
     Befriend { value: f32 },
     Mood { mood: MoodKey },
     Promotion,
+    // For ambitions: states of affairs, looked at when they matter
+    Level { skill: SkillKey, level: u32 },
+    Savings { amount: i32 },
+    /// This many people liked at least this much.
+    Friends { value: f32, count: u32 },
+    Rank { rank: u32 },
+    /// Children and grandchildren.
+    Children { count: u32 },
+    Partner {
+        #[serde(default)]
+        married: bool,
+    },
+    /// Host a party that ends in at least this tier (1 to 3).
+    Party {
+        #[serde(default)]
+        party: String,
+        tier: u8,
+    },
+    /// Finish a painting, novel, song or program of at least this quality.
+    Make {
+        piece: String,
+        #[serde(default)]
+        quality: f32,
+        #[serde(default = "one_u")]
+        times: u32,
+    },
+    /// Find or catch different things of a collection (any, if left out).
+    Collect {
+        #[serde(default)]
+        what: String,
+        count: u32,
+    },
+}
+impl Goal {
+    pub fn need(&self) -> u32 {
+        match self {
+            Goal::Do { times, .. } | Goal::Say { times, .. } | Goal::Make { times, .. } => *times,
+            Goal::Earn { amount } | Goal::Savings { amount } => *amount as u32,
+            Goal::Level { level, .. } => *level,
+            Goal::Friends { count, .. } | Goal::Children { count } | Goal::Collect { count, .. } => *count,
+            Goal::Rank { rank } => *rank,
+            _ => 1,
+        }
+    }
 }
 fn one_u() -> u32 {
     1

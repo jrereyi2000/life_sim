@@ -541,6 +541,7 @@ impl World {
             ("focused", "program" | "novel") => 1.3,
             _ => 1.0,
         };
+        let more: f32 = self.perks(d, pid).map(|x| x.quality).sum();
         let step = (1.0 + lv * 0.05) / (hours * 60.0);
         let q = (18.0 + lv * 7.0 + self.rng.range(-10.0, 14.0)) * boost;
         let p = self.pm(pid);
@@ -557,27 +558,14 @@ impl World {
         if w.progress < 1.0 {
             return false;
         }
-        let quality = w.quality.clamp(5.0, 100.0);
+        let quality = (w.quality + more).clamp(5.0, 100.0);
         p.pieces.remove(i);
         let title = match d.texts.get(&format!("titles_{kind}")) {
             Some(l) if !l.is_empty() => l[self.rng.below(l.len())].clone(),
             _ => "Untitled".into(),
         };
         let title = self.fill(d, pid, 0, &title);
-        let worth = quality * quality * 0.030 * hours / 4.0 + 8.0;
-        let pay = (worth * self.rng.range(0.8, 1.25)) as i32;
-        self.earn(d, pid, pay, &format!("{kind} sold"));
-        let word = match quality {
-            q if q < 30.0 => "brave",
-            q if q < 55.0 => "decent",
-            q if q < 80.0 => "very good",
-            _ => "a masterpiece",
-        };
-        self.write_diary(pid, 2, format!("Finished a {kind}: \"{title}\". It is {word}. Sold it for {pay}."));
-        self.buff(d, pid, d.buff(if quality > 75.0 { "made_masterpiece" } else { "finished_piece" }), 0, &format!("\"{title}\""));
-        self.event(json!({"t": self.tick, "k": "piece", "who": pid, "kind": kind, "title": title, "quality": quality, "pay": pay}));
-        let first = self.p(pid).first.clone();
-        self.notice("piece", pid, format!("{first} finished a {kind}, \"{title}\", and sold it for {pay}."));
+        self.finish_work(d, pid, kind, title, quality);
         true
     }
 

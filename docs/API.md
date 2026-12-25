@@ -300,3 +300,26 @@ Answers: `host_party` `{"party":300}`; `import_household` `{"home","lot","people
  "hash":"1509004cf61c42f8"}
 ```
 `world` = file in `data/worlds/` without ending; angles are radians; `hash` is hexadecimal. Load the world with `seed`, step to `start` unseen (commands before it included, each at its own tick), then show `length` ticks. `hash` = `aw_hash` at the end. `script`, `views`, `expect`, `from`, `to` are the source these come from: edit them, then `simcli replay breakup --record`. `simcli replay all` checks all of them. Any change of rules or data asks for a new recording.
+
+# Level 5: a longer life
+Everything here works.
+
+## Ambitions, gifts, sparks
+Everybody from child up lives for something: an ambition with two or three steps, each with goals. A finished step pays sparks; the last one also gives a lasting gift (perk). Neighbours choose, progress and spend by themselves; the player's people get one by their traits and may be given another at any time (progress is kept).
+- `{"q":"ambitions","person":114}` → `{person, sparks, current, list:[{id,name,desc,step,done,steps:[{name,sparks,done,goals:[{text,got,need,done}]}],perk:{id,name,desc}}], perks:[{id,name,desc}], shop:[{id,name,desc,cost,once,have,enabled,why}]}`. `step` = how many are finished. The list holds those for this age.
+- `person` gains `ambition: {id,name,step}|null` (null once fulfilled).
+```json
+{"cmd":"set_ambition","person":114,"ambition":"kitchen_legend"}
+{"cmd":"buy_perk","person":114,"perk":"new_leaf","drop":"tidy"}
+```
+`drop` only for `new_leaf` (the trait to give up; answer `{"gave_up","trait"}`). Events: `ambition` {who,id,name,step,tier,tiers,sparks,done}, `perk` {who,id,name}. `create_household` people and household files may carry `ambition`, `perks`, `sparks`.
+
+## Works
+A finished painting, novel, song or program of the player's household is **kept until somebody decides** (after two days a person with full autonomy decides alone). `{"q":"works","person":114}` or `"home":113` → `[{id,kind,title,by,home,quality,verdict,day,fate,object,worth,earned,royalty_days}]`, newest first; `fate`: `kept` `hung` `sold` `published`.
+```json
+{"cmd":"sell_work","work":300}
+{"cmd":"publish_work","work":300}
+{"cmd":"hang_work","work":300}
+{"cmd":"hang_work","work":300,"at":[6.5,8.0],"rot":0,"level":0}
+```
+Sell = money now. Publish (not paintings) = a small advance, then falling royalties for 14 days, more in all. Hang (paintings) = a real picture on the wall: `move` it like any other, `sell` takes the price of the work; the `object` query has `work` and `label` (title and maker), its state `art` is the quality. Events: `piece` {who,work,kind,title,quality,worth}, `work_sold`, `work_published` {who,work,title,pay}, `work_hung` {who,work,title,object}. Reviews appear in the news (`kind` `review`).

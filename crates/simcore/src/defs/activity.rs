@@ -251,6 +251,9 @@ pub struct InteractionDef {
     pub role_list: Vec<(String, RoleDef)>,
     #[serde(skip)]
     pub ops: Vec<Op>,
+    /// The kind of work a step of it makes, if any.
+    #[serde(skip)]
+    pub piece: String,
 }
 pub fn grown_ages() -> Vec<Stage> {
     vec![Stage::Teen, Stage::YoungAdult, Stage::Adult, Stage::Elder]

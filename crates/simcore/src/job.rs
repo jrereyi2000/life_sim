@@ -316,6 +316,7 @@ impl World {
         for tr in &p.traits {
             perf += d.traits[tr.i()].work;
         }
+        perf += self.perks(d, pid).map(|x| x.work).sum::<f32>();
         if school && j.homework > 0.0 {
             perf -= 6.0;
         }

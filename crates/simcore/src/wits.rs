@@ -288,6 +288,13 @@ impl World {
             // Somebody is on their way here.
             return 0.0;
         }
+        if (it.activity == d.activity("visit") || Some(act) == d.k.go_out) && self.party_soon(p.id, 2_700, 1_500) {
+            return 0.0;
+        }
+        if p.party == 0 && p.needs[0] > 30.0 && matches!(d.activities[it.activity.i()].id.as_str(), "eat" | "cook") && self.party_soon(p.id, 1_800, 1_500) {
+            // There will be crisps, at the very least.
+            return 0.0;
+        }
         if p.party != 0 {
             if Some(act) == d.k.go_home || Some(act) == d.k.go_out {
                 return 0.0;
@@ -437,9 +444,7 @@ impl World {
                 x *= self.wants_company_of(d, p, q);
             }
         }
-        if self.wished(d, p.id, act, it.activity) {
-            x *= 1.35;
-        }
+        x *= self.wished(d, p.id, act, it.activity);
         if let Some(j) = &p.job {
             let c = &d.careers[j.career.i()];
             if j.task < c.task.minutes && (c.task.interactions.contains(&act) || c.task.activities.contains(&it.activity)) {

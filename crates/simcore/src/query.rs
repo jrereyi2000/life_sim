@@ -57,6 +57,8 @@ impl World {
             "town" => Ok(self.q_town(d)),
             "news" => Ok(self.q_news(num("since"))),
             "parties" => Ok(self.q_parties(d)),
+            "ambitions" => self.q_ambitions(d, num("person")),
+            "works" => Ok(self.q_works(num("person"), num("home"))),
             "contacts" => self.q_contacts(d, num("person")),
             "venue" => {
                 let l = self.lot(num("lot")).ok_or("There is no such lot")?;
@@ -227,6 +229,7 @@ impl World {
             "traits": p.traits.iter().map(|t| { let t = &d.traits[t.i()]; json!({"id": t.id, "name": t.name, "desc": t.desc}) }).collect::<Vec<_>>(),
             "needs": needs, "mood": {"id": mood.id, "name": mood.name, "strength": p.ms, "color": mood.color}, "moodlets": moodlets,
             "skills": skills, "job": job, "sparks": p.sparks,
+            "ambition": self.step_of(d, pid).map(|s| { let l = p.lives.last().unwrap(); let a = &d.ambitions[l.def.i()]; json!({"id": a.id, "name": a.name, "step": s.name}) }),
             "wants": p.wants.iter().map(|w| { let x = &d.wants[w.def.i()]; json!({"id": x.id, "text": x.text, "sparks": x.sparks.max(10), "pinned": w.pinned, "got": w.got}) }).collect::<Vec<_>>(),
             "ties": ties, "partner": p.partner, "parents": p.parents, "children": p.children,
             "due_in": if p.due > self.tick { json!((p.due - self.tick) / TICKS_PER_HOUR) } else { Value::Null },
@@ -258,7 +261,7 @@ impl World {
             })
             .collect();
         Ok(json!({"id": id, "def": def.id, "name": def.name, "desc": def.desc, "swatch": o.swatch, "swatches": def.swatches, "dirt": o.dirt.round(),
-            "broken": o.broken, "wear": r1(o.wear), "state": o.state, "label": o.label, "sell": self.sell_price(d, o),
+            "broken": o.broken, "wear": r1(o.wear), "state": o.state, "label": o.label, "work": self.works.iter().find(|w| w.object == id).map(|w| self.work_json(w)), "sell": self.sell_price(d, o),
             "owners": o.owners.iter().filter_map(name).collect::<Vec<_>>(), "users": o.used.iter().filter(|u| **u != 0).filter_map(name).collect::<Vec<_>>(),
             "items": items, "problem": self.usable(d, o).err()}))
     }

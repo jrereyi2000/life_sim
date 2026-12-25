@@ -36,5 +36,7 @@
 "titles_painting": ["Kettle, Alone", "Tuesday in Blue", "The Last Biscuit", "Portrait of {animal}", "{place}, Rain Expected", "Nine Lemons", "Study of a Damp Coat", "The Neighbour’s Hedge", "Self-Portrait, Mostly", "Landscape with {thing}"],
 "titles_novel": ["The Man Who Returned {thing}", "Soup for the Dead", "A Short Walk to {place}", "The Goose Knows", "Nobody Waters the Fern", "The Winter Ledger", "Letters to {animal}", "The Quiet Lodger"],
 "titles_song": ["Porch Light", "Two Socks, No Pair", "Meet Me at {place}", "The Kettle Sings Flat", "Slow Bus Home", "Rain on the Shed", "Hello, Goose"],
-"titles_program": ["Sock Matcher", "Is It Bin Day?", "PondWatch", "Kettle Remote", "Extremely Small Chess", "A To-Do List, But Kinder", "Pigeon Counter"]
+"titles_program": ["Sock Matcher", "Is It Bin Day?", "PondWatch", "Kettle Remote", "Extremely Small Chess", "A To-Do List, But Kinder", "Pigeon Counter"],
+"reviews_good": ["I missed my stop. Twice.", "It has a middle, and I liked it.", "My aunt cried, and she never does.", "Somebody should put a bench next to this.", "I came to be rude and went home quiet.", "The best thing out of this town since the bridge."],
+"reviews_bad": ["It is finished, which is the kindest part.", "The goose could have done it with more feeling.", "I have seen shopping lists with more suspense.", "There is a good idea in it, hiding.", "It goes on until it stops.", "Brave. That is the word I was told to use."]
 }

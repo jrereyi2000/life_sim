@@ -55,7 +55,8 @@ impl World {
                 continue;
             }
             if monday {
-                let due = self.bill(d, id);
+                let less = self.homes.get(id).unwrap().members.iter().flat_map(|m| self.perks(d, *m)).filter_map(|x| x.bills).fold(1.0f32, |a, b| a.min(b));
+                let due = (self.bill(d, id) as f32 * less) as i32;
                 let h = self.homes.get_mut(id).unwrap();
                 if h.bills.due == 0 {
                     h.bills.since = t;
@@ -166,6 +167,8 @@ impl World {
 
     /// Wages, less what a repayment plan takes.
     pub fn earn(&mut self, d: &Defs, pid: u32, amount: i32, why: &str) {
+        let more = self.perks(d, pid).filter_map(|x| x.earn).fold(1.0, |a, b| a * b);
+        let amount = (amount as f32 * more) as i32;
         let home = self.p(pid).home;
         let Some(h) = self.homes.get_mut(home) else { return };
         let cut = ((amount as f32 * 0.35) as i32).min(h.debt);

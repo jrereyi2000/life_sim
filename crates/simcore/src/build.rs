@@ -380,6 +380,9 @@ impl World {
     }
 
     pub fn sell_price(&self, d: &Defs, o: &Object) -> i32 {
+        if let Some(w) = self.works.iter().find(|w| w.object == o.id && o.id != 0) {
+            return self.work_price(w);
+        }
         let worn = 1.0 - (o.wear.max(0.0) / 600.0).min(0.5) - if o.broken { 0.25 } else { 0.0 };
         (d.obj(o.def).price as f32 * 0.85 * worn) as i32
     }

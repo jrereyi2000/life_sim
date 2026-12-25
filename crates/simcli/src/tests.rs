@@ -145,7 +145,9 @@ fn cancelled_cooking_leaves_no_ghosts() {
         let p = s.w.p(maren);
         assert!(p.action.is_none(), "still busy after {minutes} minutes");
         assert_eq!(p.hands, [0, 0], "holding something after {minutes} minutes");
-        assert!(s.w.objects.iter().all(|o| !o.used.contains(&maren)), "slot kept after {minutes} minutes");
+        // (She may stay on the chair she already sits on.)
+        let seat = p.slot.filter(|_| p.posture == simcore::person::Posture::Sit).map(|x| x.0);
+        assert!(s.w.objects.iter().all(|o| Some(o.id) == seat || !o.used.contains(&maren)), "slot kept after {minutes} minutes");
         assert_eq!(s.w.objects.get(stove).unwrap().state.get("on").copied().unwrap_or(0.0), 0.0, "stove left on after {minutes} minutes");
         assert!(s.w.items.iter().all(|i| i.claim != maren), "claim kept after {minutes} minutes");
         // The stove works for the next one.

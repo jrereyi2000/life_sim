@@ -331,6 +331,11 @@ pub struct Person {
     pub job: Option<Job>,
     pub sparks: u32,
     pub wants: Vec<Want>,
+    /// Ambitions taken up; the last one is the current one.
+    #[serde(default)]
+    pub lives: Vec<crate::ambition::Life>,
+    #[serde(default)]
+    pub perks: Vec<PerkKey>,
     pub diary: Vec<Entry>,
     pub pieces: Vec<Piece>,
 

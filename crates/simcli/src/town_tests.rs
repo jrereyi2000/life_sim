@@ -16,25 +16,25 @@ fn defs() -> Arc<Defs> {
     })
     .clone()
 }
-fn town(seed: u64) -> Sim {
+pub fn town(seed: u64) -> Sim {
     let mut s = Sim::start(defs(), seed).unwrap();
     s.w.listen = true;
     s
 }
-fn who(s: &Sim, name: &str) -> u32 {
+pub fn who(s: &Sim, name: &str) -> u32 {
     s.w.people.iter().find(|p| p.first == name).unwrap().id
 }
-fn lot(s: &Sim, kind: &str) -> u32 {
+pub fn lot(s: &Sim, kind: &str) -> u32 {
     s.w.lots.iter().find(|l| l.kind == kind).unwrap().id
 }
-fn cmd(s: &mut Sim, v: Value) -> Value {
+pub fn cmd(s: &mut Sim, v: Value) -> Value {
     s.command(&v.to_string()).unwrap_or_else(|e| panic!("{v}: {e}"))
 }
-fn ask(s: &mut Sim, v: Value) -> Value {
+pub fn ask(s: &mut Sim, v: Value) -> Value {
     s.query(&v.to_string()).unwrap_or_else(|e| panic!("{v}: {e}"))
 }
 /// Run until an event of this kind (and matching) appears; the minutes it took.
-fn until(s: &mut Sim, minutes: u32, f: impl Fn(&Value) -> bool) -> Option<(u32, Value)> {
+pub fn until(s: &mut Sim, minutes: u32, f: impl Fn(&Value) -> bool) -> Option<(u32, Value)> {
     for m in 0..minutes {
         s.step(TICKS_PER_MIN);
         let l: Vec<Value> = s.w.events.drain(..).collect();
@@ -45,10 +45,10 @@ fn until(s: &mut Sim, minutes: u32, f: impl Fn(&Value) -> bool) -> Option<(u32, 
     None
 }
 /// Nobody plans anything on their own in this household: it is the player's.
-fn play(s: &mut Sim, pid: u32) {
+pub fn play(s: &mut Sim, pid: u32) {
     s.w.settings.active = s.w.p(pid).home;
 }
-fn to_hour(s: &mut Sim, h: f32) {
+pub fn to_hour(s: &mut Sim, h: f32) {
     let now = s.w.hour();
     let gap = if h > now { h - now } else { h + 24.0 - now };
     s.step((gap * 600.0) as u32);

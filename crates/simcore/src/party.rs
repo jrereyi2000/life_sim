@@ -273,11 +273,13 @@ impl World {
         }
         let m = t / TICKS_PER_MIN;
         // Everybody sets off in time; those who were busy follow when they can.
-        if t + 700 > p.start && t + 300 < p.end && m % 5 == 0 {
+        if t + 1_500 > p.start && t + 300 < p.end && m % 5 == 0 {
             let mut all = p.guests.clone();
             all.insert(0, p.host);
             for q in all {
-                if p.sent.contains(&q) {
+                // Whoever gives a dinner is home in time to cook it.
+                let early = q == p.host && k.cook && self.home_lot(q) == p.lot;
+                if p.sent.contains(&q) || !early && t + 700 <= p.start {
                     continue;
                 }
                 let g = self.p(q);
@@ -304,7 +306,7 @@ impl World {
         }
         // Somebody has to stand in the kitchen.
         let kitchen = k.cook && self.lot(p.lot).is_some_and(|l| l.kind == "home");
-        if kitchen && p.state <= 1 && t + 550 > p.start && t + 900 < p.end && m % 4 == 0 && p.cooked < 3 && self.party_food(d, p.lot).is_empty() && p.ate.is_empty() {
+        if kitchen && p.state <= 1 && t + 550 > p.start && t + 900 < p.end && m % 4 == 0 && p.cooked < 3 && self.party_food(d, p.lot).is_empty() && (p.ate.is_empty() || self.unfed(d, &p) > 0) {
             self.party_cook(d, id);
         }
         if p.state == 0 {
@@ -365,6 +367,12 @@ impl World {
         let _ = d;
     }
 
+    /// A party they give (or go to) that begins within so many ticks.
+    pub fn party_soon(&self, pid: u32, give: u32, go: u32) -> bool {
+        let t = self.tick;
+        self.parties.iter().any(|q| q.state == 0 && (q.host == pid && t + give > q.start || q.guests.contains(&pid) && t + go > q.start))
+    }
+
     /// The whole house takes part.
     fn join_in(&mut self, id: u32) {
         let p = self.parties.get(id).unwrap();
@@ -422,6 +430,11 @@ impl World {
         }
     }
 
+    /// People at the table without a plate, once the others have theirs.
+    fn unfed(&self, d: &Defs, p: &Party) -> usize {
+        self.people.iter().filter(|q| q.party == p.id && q.present() && q.lot == p.lot && !p.ate.contains(&q.id) && q.stage > Stage::Toddler && q.needs[0] < 75.0 && q.action.as_ref().is_none_or(|a| d.act(a.order.act).group != "cook" && d.act(a.order.act).activity != d.activity("eat"))).count()
+    }
+
     /// When most have come, everybody sits down to eat.
     fn party_meal(&mut self, d: &Defs, id: u32, seated: bool) {
         let t = self.tick;
@@ -442,8 +455,13 @@ impl World {
             .filter(|q| !seated || q.home == p.home || p.guests.contains(&q.id))
             .map(|q| q.id)
             .collect();
+        // Guests first, then the one who cooked for them.
+        let mut who = who;
+        who.sort_by_key(|q| (if p.guests.contains(q) { 0 } else if *q == p.host { 1 } else { 2 }, *q));
+        // The last plate is for whoever stood in the kitchen.
+        let kept = !p.ate.contains(&p.host) && !who.contains(&p.host) && self.p(p.host).lot == p.lot && self.p(p.host).needs[0] < 85.0;
         for q in who {
-            if plates.is_empty() {
+            if plates.len() <= kept as usize {
                 break;
             }
             let plate = plates.remove(0);
@@ -542,6 +560,7 @@ impl World {
         let r = &k.tiers[tier];
         self.count.add(&format!("tier_{}_{}", k.id, tier + 1));
         self.event(json!({"t": t, "k": "party", "id": id, "kind": k.id, "state": "ends", "tier": tier + 1, "score": p.score, "name": r.name}));
+        self.want_party(d, p.host, &k.id, tier as u8 + 1);
         let hn = self.p(p.host).first.clone();
         for g in &p.came {
             if self.p(*g).dead {
@@ -613,17 +632,19 @@ impl World {
                 };
                 let warm = p.traits.iter().map(|x| d.traits[x.i()].says.get("any").copied().unwrap_or(1.0)).product::<f32>();
                 let romantic = if p.has(d.trait_("romantic")) { 2.2 } else { 1.0 };
+                let dream = |k: &str| if self.open_goals(d, host).any(|g| matches!(g, Goal::Party { party, .. } if party == k)) { 3.0 } else { 1.0 };
+                let (dream_dinner, dream_house, dream_date) = (dream("dinner_party"), dream("house_party"), dream("date"));
                 let r = self.rng.f();
                 let engaged = partner != 0 && self.rel(host, partner).is_some_and(|r| r.bond == Bond::Engaged);
                 let (kind, at) = if engaged && r < if weekend { 0.6 } else { 0.25 } {
                     ("wedding", 13.0)
                 } else if cake && r < 0.6 {
                     ("birthday", 17.0)
-                } else if r < 0.05 * warm * if weekend { 2.0 } else { 1.0 } && funds > 400 {
+                } else if r < 0.05 * warm * dream_dinner * if weekend { 2.0 } else { 1.0 } && funds > 400 {
                     ("dinner_party", 18.0)
-                } else if r > 1.0 - 0.04 * warm * if weekend { 2.5 } else { 1.0 } && funds > 300 {
+                } else if r > 1.0 - 0.04 * warm * dream_house * if weekend { 2.5 } else { 1.0 } && funds > 300 {
                     ("house_party", 18.0)
-                } else if self.rng.chance(if partner == 0 { 0.24 } else { 0.12 } * romantic) {
+                } else if self.rng.chance(if partner == 0 { 0.24 } else { 0.12 } * romantic * dream_date) {
                     ("date", 15.0 + self.rng.below(5) as f32)
                 } else {
                     continue;

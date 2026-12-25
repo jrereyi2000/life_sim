@@ -196,5 +196,10 @@
 {"id": "mishap_lost_keys", "name": "Lost keys", "mood": "tense", "strength": 1.8, "hours": 3, "why": "The keys were in my hand."},
 {"id": "mishap_remark", "name": "That remark", "mood": "angry", "strength": 1.8, "hours": 5, "why": "Thought of the perfect answer, four hours late."},
 {"id": "mishap_memory", "name": "An old photograph", "mood": "sad", "strength": 1.8, "hours": 6, "why": "Found an old photograph and stood there for a while."},
-{"id": "mishap_wave", "name": "Waved at a stranger", "mood": "embarrassed", "strength": 1.8, "hours": 3, "why": "Waved back at somebody who was not waving at me."}
+{"id": "mishap_wave", "name": "Waved at a stranger", "mood": "embarrassed", "strength": 1.8, "hours": 3, "why": "Waved back at somebody who was not waving at me."},
+{"id": "dream_step", "name": "One step nearer", "mood": "confident", "strength": 3, "hours": 14, "why": "Got a step nearer: {what}", "icon": "star"},
+{"id": "dream_done", "name": "A dream come true", "mood": "happy", "strength": 5, "hours": 60, "why": "It really happened: {what}", "icon": "star", "diary": 5},
+{"id": "clean_slate", "name": "A clean slate", "mood": "happy", "strength": 2, "hours": 6, "why": "Let it all go, just like that", "icon": "star"},
+{"id": "good_review", "name": "A kind review", "mood": "confident", "strength": 2.6, "hours": 10, "why": "The paper liked {what}. Out loud.", "icon": "star"},
+{"id": "bad_review", "name": "A cruel review", "mood": "sad", "strength": 2, "hours": 7, "why": "The paper has read {what}. It would rather not have.", "icon": "paper"}
 ]

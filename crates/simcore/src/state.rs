@@ -69,6 +69,9 @@ pub struct Household {
     /// Groceries in the house, in money's worth; cooking uses them before it costs anything.
     #[serde(default)]
     pub pantry: i32,
+    /// Furniture they wanted but found no place for, and when to look again.
+    #[serde(default)]
+    pub no_room: Vec<(ObjKey, u32)>,
 }
 fn auto() -> u8 {
     255
@@ -255,6 +258,9 @@ pub struct World {
     pub notices: Vec<Notice>,
     #[serde(default)]
     pub parties: Table<crate::party::Party>,
+    /// Paintings, novels, songs, programs.
+    #[serde(default)]
+    pub works: Table<crate::works::Work>,
     /// The town paper, last 200 lines.
     #[serde(default)]
     pub paper: Vec<Notice>,
