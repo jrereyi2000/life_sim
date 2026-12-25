@@ -26,7 +26,7 @@ export class Replay {
   look(now = false) {
     const L = this.ui.loop, cam = this.ui.world.cam; let i = 0; while (i + 1 < this.scene.camera.length && this.scene.camera[i + 1].tick <= L.b.tick) i++; const c = this.scene.camera[i], him = L.b.p.find(p => p.id === c.follow), h = L.static.lots.find(l => l.id === c.lot), at = him && !him.out && (!h || (him.x > h.x && him.z > h.z && him.x < h.x + h.w && him.z < h.z + h.d)), key = i * 2 + Number(!!at); if (key === this.cut || this.free) return; this.cut = key;
     // whoever walks out of the scene is let go: the house stays in the picture
-    const lot = L.static.lots.find(l => l.id === c.lot), who = at ? this.ui.world.people.at(c.follow) : null, wide = c.follow && !at;
+    const lot = L.static.lots.find(l => l.id === c.lot), who = at ? him : null, wide = c.follow && !at;
     cam.follow = at ? () => this.ui.world.people.at(c.follow) : null; const x = who?.x ?? (lot ? lot.x + lot.w / 2 : 0), z = who?.z ?? (lot ? lot.z + lot.d / 2 : 0); cam.goto(x, z, { dist: wide ? Math.max(c.dist, (lot?.w ?? 14) * 1.35) : c.dist, yaw: c.yaw, pitch: c.pitch, level: c.level ?? 0, now }); if (at) this.ui.select?.(c.follow, false);
   }
   frame() { if (this.done) return; const L = this.ui.loop, t = (L.b.tick - this.scene.start) / this.scene.length; this.look(); const m = (this.scene.milestones ?? []).filter(x => x.tick <= L.b.tick && x.tick >= this.scene.start).pop(), cap = this.bar.querySelector('span')!; if (m && cap.textContent !== m.text) cap.textContent = m.text ?? ''; this.bar.querySelector<HTMLElement>('u')!.style.width = `${Math.min(100, t * 100)}%`; if (t >= 1) { this.done = true; L.paused = true; this.bar.classList.add('over'); } }
