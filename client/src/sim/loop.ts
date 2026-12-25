@@ -30,7 +30,7 @@ export class SimLoop {
 
   start() {
     this.obj.clear(); this.prev.clear();
-    this.b = this.sim.snapshot(); this.a = this.b; this.now = this.b.tick;
+    this.b = this.sim.snapshot(); this.a = this.b; this.now = this.walked = this.b.tick; this.script = [];
     this.sim.events();
     this.takeObjects(this.b);
     this.refreshStatic();
@@ -47,10 +47,18 @@ export class SimLoop {
 
   private takeObjects(s: Snapshot) { for (const o of s.o) this.obj.set(o.id, o); }
 
+  /** Orders that belong to exact ticks (replays); given just before the tick is played. */
+  script: { tick: number; cmd: Command }[] = [];
+  private walk(n: number) {
+    let t = this.walked; const end = this.walked = t + n;
+    while (t < end) { while (this.script.length && this.script[0].tick <= t) { const c = this.script.shift()!.cmd, r = this.sim.command(c); if (!r.ok) console.warn('replay:', r.error, JSON.stringify(c)); } const to = this.script.length ? Math.min(end, this.script[0].tick) : end; this.sim.step(to - t); t = to; }
+  }
+  private walked = 0;
+
   /** Step n ticks at once and read the world again. */
   advance(n: number) {
     const t0 = performance.now();
-    this.sim.step(n);
+    this.walk(n);
     this.prev = new Map(this.b.p.map(p => [p.id, p]));
     this.a = this.b;
     this.b = this.sim.snapshot();
@@ -72,7 +80,7 @@ export class SimLoop {
 
   /** Jump without drawing the ticks in between (tools). */
   jump(n: number) {
-    while (n > 0) { const k = Math.min(n, 200); this.sim.step(k); n -= k; }
+    while (n > 0) { const k = Math.min(n, 200); this.walk(k); n -= k; }
     this.advance(1);
     this.now = this.b.tick; this.a = this.b;
   }

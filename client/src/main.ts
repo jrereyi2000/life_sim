@@ -23,7 +23,7 @@ async function start() {
   const bench = url.has('bench'), born = performance.now(); const tier = (bench ? benchTier(url) : url.get('q') ?? settings.quality) as Tier, q = { ...(TIERS[tier] ?? TIERS.high) };
   if (!('gpu' in navigator) || url.has('webgl')) { q.webgl = true; q.pcss = false; }
   if (url.has('set')) Object.assign(q, JSON.parse(url.get('set')!));
-  const bundle = await (await fetch('data.json')).json();
+  const text = await (await fetch('data.json')).text(), bundle = JSON.parse(text);
   // the start world: data/worlds/<name>.json
   const scene = url.has('replay') ? scenes(bundle).find(s => s.id === url.get('replay')) : undefined; if (url.has('replay') && !scene) console.warn(`No scene called ${url.get('replay')}`);
   const worlds = Object.keys(bundle).filter(k => k.startsWith('worlds/')), pick = `worlds/${scene?.world ?? url.get('world') ?? 'alderwick'}.json`;
@@ -31,7 +31,7 @@ async function start() {
   say('Setting the clock');
   let mod: SimModule | null = null, sim: Sim | null = null;
   if (!url.has('mock')) {
-    try { mod = await SimModule.load('alderwick.wasm', bundle); sim = mod?.create(scene?.seed ?? Number(url.get('seed') ?? 7)) ?? null; } catch (e) { console.warn('sim:', e); }
+    try { mod = await SimModule.load('alderwick.wasm', `${text.trimEnd().slice(0, -1)}${bundle.world ? `,"world":${JSON.stringify(bundle.world)}` : ''}}`); sim = mod?.create(scene?.seed ?? Number(url.get('seed') ?? 7)) ?? null; } catch (e) { console.warn('sim:', e); }
   }
   const loop = new SimLoop(sim ?? new MockSim());
   const world = new World(document.getElementById('view') as HTMLCanvasElement, q, loop, bundle, 'assets/');

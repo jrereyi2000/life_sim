@@ -14,12 +14,12 @@ export class SimModule {
   private enc = new TextEncoder();
   private constructor(readonly x: Exports, private bundlePtr: number, private bundleLen: number) {}
 
-  static async load(wasmUrl: string, bundle: Record<string, unknown>): Promise<SimModule | null> {
+  static async load(wasmUrl: string, bundle: string): Promise<SimModule | null> {
     const r = await fetch(wasmUrl);
     if (!r.ok || !(r.headers.get('content-type') ?? '').includes('wasm')) return null;
     const { instance } = await WebAssembly.instantiate(await r.arrayBuffer(), {});
     const x = instance.exports as unknown as Exports;
-    const bytes = new TextEncoder().encode(JSON.stringify(bundle));
+    const bytes = new TextEncoder().encode(bundle);
     const p = x.aw_alloc(bytes.length);
     new Uint8Array(x.memory.buffer, p, bytes.length).set(bytes);
     return new SimModule(x, p, bytes.length);

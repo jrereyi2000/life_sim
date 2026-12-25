@@ -5,18 +5,18 @@ import path from 'node:path';
 const root = path.resolve(__dirname, '..');
 const wasmPath = () => process.env.AW_WASM ?? ['release', 'debug'].map(p => path.join(root, 'target/wasm32-unknown-unknown', p, 'simffi.wasm')).find(p => fs.existsSync(p));
 
-/** All of data/ as one JSON object {"objects/seating.json": content}. */
+/** All of data/ as one JSON object {"objects/seating.json": content}. Numbers stay as they were written (37.0 is not 37): saves and the hashes of replays carry them on. */
 function bundle(): string {
-  const out: Record<string, unknown> = {};
+  const out: string[] = [];
   const walk = (dir: string, rel: string) => {
     for (const f of fs.readdirSync(dir).sort()) {
       const p = path.join(dir, f), r = rel ? `${rel}/${f}` : f;
       if (fs.statSync(p).isDirectory()) walk(p, r);
-      else if (f.endsWith('.json')) out[r] = JSON.parse(fs.readFileSync(p, 'utf8'));
+      else if (f.endsWith('.json')) { const t = fs.readFileSync(p, 'utf8'); JSON.parse(t); out.push(`${JSON.stringify(r)}:${t.replace(/("(?:[^"\\]|\\.)*")|\s+/g, '$1')}`); }
     }
   };
   walk(process.env.AW_DATA ?? path.join(root, 'data'), '');
-  return JSON.stringify(out);
+  return `{${out.join(',')}}`;
 }
 
 const types: Record<string, string> = { '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.json': 'application/json', '.wasm': 'application/wasm', '.bin': 'application/octet-stream' };
