@@ -291,6 +291,17 @@ impl World {
                     .collect::<Vec<_>>()
                     .into();
             }
+            if it.choices == "career" {
+                line["choices"] = self
+                    .job_offers(d, pid)
+                    .into_iter()
+                    .map(|(c, _)| {
+                        let c = &d.careers[c.i()];
+                        json!({"id": c.id, "name": c.name, "desc": c.desc, "pay": c.ranks[0].pay, "enabled": true, "why": null})
+                    })
+                    .collect::<Vec<_>>()
+                    .into();
+            }
             out.push(line);
         }
         let mut socials = vec![];

@@ -47,6 +47,7 @@ impl World {
         if s.contains("{job}") {
             let j = mine
                 .and_then(|p| p.job.as_ref())
+                .filter(|j| d.careers[j.career.i()].kind != "school")
                 .map(|j| d.careers[j.career.i()].ranks[j.rank].title.to_lowercase())
                 .unwrap_or_else(|| "professional optimist".into());
             s = s.replace("{job}", &j);

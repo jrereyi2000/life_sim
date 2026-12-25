@@ -26,6 +26,8 @@ struct Mind<'a> {
     sleepy: f32,
     /// Dirty dishes and rubbish lying about here.
     mess: usize,
+    /// Plates of good food standing about or in the fridge.
+    ready: usize,
 }
 
 /// 0 for a full meter, about 1 at half, rising steeply when nearly empty.
@@ -116,6 +118,7 @@ impl World {
             level: self.autonomy_of(pid),
             at_home: p.lot != 0 && self.home_lot(pid) == p.lot,
             sleepy: self.sleepiness(d, pid, hour),
+            ready: self.items.iter().filter(|i| i.lot == p.lot && i.claim == 0 && !matches!(i.loc, ItemLoc::Hand(_)) && d.item(i.def).tags.contains(&d.k.tag_food)).count(),
             mess: self.items.iter().filter(|i| i.lot == p.lot && d.item(i.def).mess > 0.0 && !matches!(i.loc, ItemLoc::Hand(_))).count(),
         }
     }
@@ -151,19 +154,28 @@ impl World {
 
     /// Rested or not, one turns over once more until about seven and a half hours after bedtime.
     pub fn still_night(&self, d: &Defs, pid: u32) -> bool {
-        (self.hour() - self.bedtime(d, pid) + 24.0) % 24.0 < 7.4 + (pid % 7) as f32 * 0.12
+        let night = match self.p(pid).stage {
+            Stage::Baby | Stage::Toddler => 9.6,
+            Stage::Child => 8.8,
+            Stage::Teen => 7.9,
+            _ => 7.4,
+        };
+        (self.hour() - self.bedtime(d, pid) + 24.0) % 24.0 < night + (pid % 7) as f32 * 0.12
     }
 
     fn sleepiness(&self, d: &Defs, pid: u32, hour: f32) -> f32 {
         let since = (hour - self.bedtime(d, pid) + 24.0) % 24.0;
         if since < 7.5 {
             2.8
-        } else if since > 23.0 {
-            1.1
+        } else if since > 23.2 {
+            1.0
         } else if since < 9.0 {
             0.8
+        } else if since > 22.0 {
+            0.25
         } else {
-            0.14
+            // By day a nap does it.
+            0.05
         }
     }
 
@@ -287,7 +299,7 @@ impl World {
         let sleeping = it.id == "sleep";
         if sleeping {
             x *= m.sleepy;
-            if p.needs[1] < 14.0 {
+            if p.needs[1] < 7.0 {
                 x = x.max(1.2);
             }
         }
@@ -321,6 +333,14 @@ impl World {
         if act_def.stale > 0.0 {
             // The third time in a day is never as good as the first.
             x /= 1.0 + 0.3 * today as f32;
+        }
+        if !m.at_home && matches!(act_def.id.as_str(), "clean" | "garden" | "repair") {
+            // Guests may dry a plate, but nobody scrubs a stranger's bath.
+            x *= 0.12;
+        }
+        if it.group == "cook" {
+            // Why cook when there is dinner in the fridge?
+            x /= 1.0 + 0.6 * m.ready as f32;
         }
         if matches!(target, Target::Item(_)) && act_def.id == "clean" {
             // One plate can wait; eight plates are a situation.

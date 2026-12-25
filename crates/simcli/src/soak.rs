@@ -78,6 +78,65 @@ pub fn family(d: &Arc<Defs>, seed: u64) -> Sim {
     s
 }
 
+/// A street of the same house, a random family in each.
+pub fn town(d: &Arc<Defs>, seed: u64, lots: usize) -> Sim {
+    let mut s = Sim::start(d.clone(), seed).unwrap();
+    let mut file = d.world.clone();
+    file["households"] = serde_json::json!([]);
+    let one = file["lots"][0].clone();
+    let w = one["size"][0].as_f64().unwrap() + 2.0;
+    let gate = one["gate"][0].as_f64().unwrap();
+    let (mut l, mut nodes, mut edges) = (vec![], vec![], vec![]);
+    for i in 0..lots {
+        let mut x = one.clone();
+        x["id"] = format!("lot{i}").into();
+        x["origin"] = serde_json::json!([i as f64 * w, 0]);
+        l.push(x);
+        nodes.push(serde_json::json!([i as f64 * w + gate, -1.5]));
+        if i > 0 {
+            edges.push(serde_json::json!([i - 1, i]));
+        }
+    }
+    file["lots"] = l.into();
+    file["street"] = serde_json::json!({"nodes": nodes, "edges": edges});
+    s.w = simcore::state::World::from_file(d, &file, seed).unwrap();
+    let ids: Vec<u32> = s.w.lots.iter().map(|l| l.id).collect();
+    for l in ids {
+        let h = s.w.random_household(d, l, 8000);
+        s.w.settings.active = h;
+    }
+    s.w.listen = true;
+    s
+}
+
+pub fn bench(d: Arc<Defs>, a: &Args) {
+    let mut s = town(&d, a.num("seed", 1.0) as u64, a.num("lots", 10.0) as usize);
+    let days = a.num("days", 3.0) as u32;
+    let mut l: Vec<u64> = vec![];
+    let (mut ns, mut pt) = (0u64, 0u64);
+    for _ in 0..days * 14_400 {
+        let n = s.w.people.iter().filter(|p| !p.dead).count() as u64;
+        let t0 = Instant::now();
+        s.step(1);
+        let dt = t0.elapsed().as_nanos() as u64;
+        s.events();
+        l.push(dt);
+        ns += dt;
+        pt += n;
+    }
+    l.sort();
+    let q = |f: f64| l[((l.len() - 1) as f64 * f) as usize] as f64 / 1000.0;
+    let t0 = Instant::now();
+    let size = s.snapshot().len();
+    println!("{} people on {} lots, {days} days: {:.2} us per person-tick; tick median {:.0} us, 99% {:.0}, 99.9% {:.0}, worst {:.0}; snapshot {} us, {} kB",
+        s.w.people.iter().filter(|p| !p.dead).count(), s.w.lots.iter().count(), ns as f64 / pt as f64 / 1000.0, q(0.5), q(0.99), q(0.999), q(1.0), t0.elapsed().as_micros(), size / 1000);
+    println!("{}", serde_json::to_string(&s.w.count).unwrap());
+    let bad = s.w.audit(&d);
+    if !bad.is_empty() {
+        println!("contradictions: {bad:?}");
+    }
+}
+
 fn one(d: &Arc<Defs>, seed: u64, days: u32) -> Out {
     let mut s = family(d, seed);
     let home = s.w.settings.active;
@@ -150,7 +209,7 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32) -> Out {
         }
     }
     for p in s.w.people.iter() {
-        let away = ["sleep", "work", "school", "nap"];
+        let away = ["sleep", "work", "school", "nap", "idle"];
         let mut u: Vec<f32> = p.time_use.iter().enumerate().map(|(i, m)| if away.contains(&d.activities[i].id.as_str()) { 0.0 } else { *m as f32 }).collect();
         let sum: f32 = u.iter().sum::<f32>().max(1.0);
         u.iter_mut().for_each(|x| *x /= sum);

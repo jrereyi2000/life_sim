@@ -739,7 +739,7 @@ impl World {
                         break;
                     }
                 }
-                let dest = match dest.or_else(|| self.stand_by(pid, lot, l, at, 1.6)) {
+                let dest = match dest.or_else(|| self.stand_by(pid, lot, l, at, 2.2)) {
                     Some(x) => x,
                     None => return Flow::Fail("there is no way to them".into()),
                 };
@@ -788,7 +788,8 @@ impl World {
                     "outdoors" => self.random_spot(p.lot, Some(false)),
                     _ => self.random_spot(p.lot, Some(true)),
                 };
-                let Some(dest) = dest else { return Flow::Fail("there is nowhere to go".into()) };
+                // No room to roam: right here will do.
+                let Some(dest) = dest else { return Flow::Next };
                 if !self.walk_to(d, pid, dest) {
                     return Flow::Fail("there is no way".into());
                 }

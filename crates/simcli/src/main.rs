@@ -69,7 +69,8 @@ const HELP: &str = "simcli <command> [--data DIR] [--world NAME] [--seed N]
   save   OUT.json --days D      run and write a save file
   ask    JSON [--days D]        run, then answer a query
   sweep                         run every interaction on every object in a test room
-  soak   --households N --days D --threads T   many random families, with a report";
+  soak   --households N --days D --threads T   many random families, with a report
+  bench  --lots N --days D      a street full of families: how long a tick takes";
 
 fn main() {
     let a = Args(std::env::args().skip(1).collect());
@@ -106,7 +107,7 @@ fn run(cmd: &str, a: &Args) -> Result<(), String> {
                 }
             }
         }
-        "watch" => watch(if a.has("family") { soak::family(&d, seed) } else { Sim::start(d, seed)? }, a, days),
+        "watch" => watch(if a.has("lots") { soak::town(&d, seed, a.num("lots", 4.0) as usize) } else if a.has("family") { soak::family(&d, seed) } else { Sim::start(d, seed)? }, a, days),
         "hash" => {
             let mut s = Sim::start(d, seed)?;
             for i in 1..=(days * 8.0) as u32 {
@@ -127,6 +128,7 @@ fn run(cmd: &str, a: &Args) -> Result<(), String> {
         }
         "sweep" => test_room::sweep(d, a.has("verbose"), a.get("only").unwrap_or(""))?,
         "soak" => soak::run(d, a),
+        "bench" => soak::bench(d, a),
         _ => return Err(format!("there is no command \"{cmd}\"\n{HELP}")),
     }
     Ok(())

@@ -13,7 +13,7 @@ pub const CALLS: &[&str] = &[
     "converse", "seat_beside", "meal_start", "meal_cook", "meal_plate", "call_table", "seat_for_food", "take_leftover",
     "chill", "commute", "odd_jobs", "pay_bills", "find_job", "repaired", "claim_bed", "chess", "fish", "harvest",
     "pick_baby", "lay_baby", "visit", "go_home", "put_out", "wash_up", "clean_done", "birthday", "wait_mate",
-    "check_homework", "lamp", "upgrade", "tips", "go_point", "meal_make", "mopped",
+    "check_homework", "lamp", "upgrade", "tips", "go_point", "meal_make", "mopped", "greet_host",
 ];
 
 impl World {
@@ -146,6 +146,7 @@ impl World {
                 Flow::Next
             }
             "visit" => self.visit(d, pid, phase),
+            "greet_host" => self.greet_host(d, pid),
             "go_home" => self.go_home(d, pid, phase),
             "put_out" => {
                 if let Some(o) = self.objects.get_mut(obj) {
@@ -406,6 +407,27 @@ impl World {
         self.release_slot(pid);
         self.set_phase(pid, 1);
         Flow::Walk
+    }
+
+    /// A visitor's first words go to whoever they like best here; a while later they may think of leaving.
+    fn greet_host(&mut self, d: &Defs, pid: u32) -> Flow {
+        let lot = self.p(pid).lot;
+        let host = self
+            .people
+            .iter()
+            .filter(|q| q.present() && q.lot == lot && q.home != self.p(pid).home && self.home_lot(q.id) == lot && !q.asleep && !q.stage.small())
+            .map(|q| (self.friend(pid, q.id), q.id))
+            .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+        let (Some((_, q)), Some(chat)) = (host, d.act_named("chat")) else { return Flow::Next };
+        let id = self.new_id();
+        let source = self.p(pid).mode();
+        let t = self.tick;
+        let p = self.pm(pid);
+        p.queue.insert(0, Order { id, act: chat, target: Target::Person(q), source, ..Default::default() });
+        if let Some(home) = d.act_named("go_home") {
+            p.avoid.push((home, 0, t + 1_500));
+        }
+        Flow::Next
     }
 
     fn go_home(&mut self, d: &Defs, pid: u32, phase: u8) -> Flow {
