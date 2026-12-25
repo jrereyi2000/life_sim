@@ -64,6 +64,8 @@ pub struct PerkDef {
     pub work: f32,
     /// Added to the quality of meals and works.
     pub quality: f32,
+    /// How much more often rare things turn up.
+    pub luck: f32,
     pub now: Gift,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -114,6 +116,7 @@ impl World {
             Goal::Rank { .. } => p.job.as_ref().filter(|j| d.careers[j.career.i()].kind != "school").map(|j| j.rank as u32 + 1).unwrap_or(0),
             Goal::Children { .. } => p.children.iter().map(|c| 1 + self.people.get(*c).map(|c| c.children.len()).unwrap_or(0)).sum::<usize>() as u32,
             Goal::Partner { married } => (p.partner != 0 && (!married || self.rel(pid, p.partner).is_some_and(|r| r.bond == Bond::Married))) as u32,
+            Goal::Collect { what, .. } => p.finds.iter().filter(|x| !x.def.is_none() && (what.is_empty() || d.finds[x.def.i()].kind == *what)).count() as u32,
             _ => return None,
         })
     }

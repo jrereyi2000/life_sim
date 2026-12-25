@@ -23,6 +23,7 @@ Every file is a list `[{"id": ...}, ...]` (except `tuning`, `names`, `texts`). I
 | `wants.json` | small wishes: `goal`, `when`, `traits`, `weight`, `sparks` |
 | `ambitions.json` | what people live for: `ages`, `traits` (who chooses it), `tools` (objects neighbours buy for it), `tiers` of `goals`, `perk` at the end |
 | `perks.json` | lasting gifts: `cost` in sparks (0 = only by an ambition), `decay`, `skills`, `moods` (by feel), `charm` (by tone), `earn`, `bills`, `burn`, `work`, `quality`; or `once` with `now` |
+| `finds.json` | fish, crops and finds: `worth`, `weight` (below 1 = rare, in the paper), `level`, `hours`, `seasons`, `size` in kilos, `days` to grow |
 | `feelings.json` | lasting feelings about a person: `days`, `accept` (easier or harder to please), `moodlet` |
 | `activities.json` | groups of interactions; `stale` = hours until it feels fresh again |
 | `socials.json` | things to say, see below |
@@ -68,10 +69,10 @@ Every file is a list `[{"id": ...}, ...]` (except `tuning`, `names`, `texts`). I
 An interruption at any step cleans up: held slots and `hold` values are given back, items follow their `abandon` rule.
 
 ### Conditions
-`{"if": kind, ..., "why": "shown in the menu"}`. Mine: `need` `skill` `trait` `money` `mood` `moodlet` `job` `homework` `at_home` `somebody_in` `indoors` `bills_due` `stage` `alone` `people_home`. World: `hour` `season`. Target object: `state` `dirt` `has_tag`; item: `item_age` `item_ok`. Target person: `friend` `romance` `met` `family` `partner` `married` `single` `could_love` `same_home` `their_stage` `their_mood` `their_need` `their_skill` `they_feel` `i_feel`. Logic: `not {cond}`, `any {of}`; after a call, `result {is}`.
+`{"if": kind, ..., "why": "shown in the menu"}`. Mine: `need` `skill` `trait` `money` `mood` `moodlet` `job` `homework` `at_home` `somebody_in` `indoors` `bills_due` `birthday` `ghost_here` `stage` `alone` `people_home`. World: `hour` `season`. Target object: `state` `dirt` `has_tag`; item: `item_age` `item_ok`. Target person: `friend` `romance` `met` `family` `partner` `married` `single` `could_love` `same_home` `their_stage` `their_mood` `their_need` `their_skill` `they_feel` `i_feel`. Logic: `not {cond}`, `any {of}`; after a call, `result {is}`.
 
 ### Calls
-Food: `meal_start` `meal_cook` `meal_plate` `call_table` `meal_make` `seat_for_food` `take_leftover` `chill` `wash_up`. Home: `clean_done` `mopped` `repaired` `upgrade` `lamp` `claim_bed` `pay_bills` `put_out`. Work: `commute` `find_job` `odd_jobs` `tips` `check_homework`. Hobbies: `chess` `wait_mate` `fish` `harvest`. People: `converse` `seat_beside` `pick_baby` `lay_baby` `visit` `greet_host` `go_home` `birthday` `go_point`. New ones: a function in `hooks.rs` plus its name in `CALLS`.
+Food: `meal_start` `meal_cook` `meal_plate` `call_table` `meal_make` `seat_for_food` `take_leftover` `chill` `wash_up`. Home: `clean_done` `mopped` `repaired` `upgrade` `lamp` `claim_bed` `pay_bills` `put_out`. Work: `commute` `find_job` `odd_jobs` `tips` `check_homework`. Hobbies: `chess` `wait_mate` `fish` `plant` `harvest` `search`. People: `converse` `seat_beside` `pick_baby` `lay_baby` `visit` `greet_host` `go_home` `birthday` `go_point`. New ones: a function in `hooks.rs` plus its name in `CALLS`.
 
 ## A social
 ```json

@@ -323,3 +323,18 @@ A finished painting, novel, song or program of the player's household is **kept 
 {"cmd":"hang_work","work":300,"at":[6.5,8.0],"rot":0,"level":0}
 ```
 Sell = money now. Publish (not paintings) = a small advance, then falling royalties for 14 days, more in all. Hang (paintings) = a real picture on the wall: `move` it like any other, `sell` takes the price of the work; the `object` query has `work` and `label` (title and maker), its state `art` is the quality. Events: `piece` {who,work,kind,title,quality,worth}, `work_sold`, `work_published` {who,work,title,pay}, `work_hung` {who,work,title,object}. Reviews appear in the news (`kind` `review`).
+
+## Garden, pond and pockets
+Fish, vegetables and small things from the ground (`data/finds.json`). Food goes into the larder (`home.pantry`, used before groceries cost anything) and is sold when that is full; doubles of small things are sold.
+- `{"q":"collection","person":114}` → every fish, crop and find: `[{id,kind,name,desc,n,best,day,rare,level,seasons}]`; `kind` `fish` `crop` `find`; `name` and `desc` are null while they have never had it (show a question mark).
+- Menu of a garden bed: `plant_seeds` has `choices` (crop ids with `days`). `object` query of a bed: `plant: {id,name,growth,ripe,dry,weeds,hours_left}|null`. In the snapshot `st.crop` = 1.. in the order of the file, `st.stage` 1..4, `st.ripe`.
+- `search_ground` (on themselves, outdoors) looks for things; `go_fishing` at the pond.
+- Event `find` {who,id,kind,name,size,n,new,rare,record,worth}: toast when `new`, fanfare when `rare`.
+
+## Ghosts
+Some nights (23:00 to about 5:30) somebody who has died comes back to a home or to their stone, drifts through walls, puts something straight, and frightens or comforts whoever is awake. Snapshot: top level `ghosts:[{id,lot,l,x,z,yaw,v,mood}]` (only while there are any): draw the person `id` (query `person` for the looks) see-through; `mood` `calm` `playful` `sad` `angry` gives the colour; use the clip `walk` slowly, or `idle` when `v` is 0. Events: `ghost` {who,lot,state `comes`/`goes`,mood}, `ghost_seen` {who,ghost,dear}, `ghost_deed` {who,object,what `cleans`/`switches`/`rattles`}, `ghost_says` {who,to,text}. The menu of a person on that lot then offers `greet_ghost` (on themselves).
+```json
+{"cmd":"settings","ghosts":true}
+{"cmd":"debug","what":"ghost","person":114}
+```
+

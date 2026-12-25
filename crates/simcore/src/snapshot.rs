@@ -108,6 +108,9 @@ impl World {
         if !first {
             s.push(']');
         }
+        if !self.ghosts.is_empty() {
+            let _ = write!(s, ",\"ghosts\":{}", self.ghosts_json());
+        }
         let _ = write!(s, ",\"rev\":{}}}", self.rev);
         s
     }

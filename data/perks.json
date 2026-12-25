@@ -8,6 +8,7 @@
 {"id": "good_eye", "name": "Good eye", "desc": "Everything made by hand turns out better.", "cost": 0, "quality": 12},
 {"id": "quick_study", "name": "Quick study", "desc": "Every skill is learnt a third faster.", "cost": 0, "skills": {"all": 1.33}},
 {"id": "hardy", "name": "Hardy", "desc": "Tires and hungers a quarter more slowly.", "cost": 0, "decay": {"rest": 0.75, "food": 0.75}},
+{"id": "lucky_eye", "name": "Lucky eye", "desc": "Rare things turn up twice as often, on land and on the hook.", "cost": 0, "luck": 2.0},
 {"id": "thick_skin", "name": "Thick skin", "desc": "Bad moods weigh a third less.", "cost": 450, "moods": {"bad": 0.67}, "traits": {"anxious": 4, "gloomy": 3, "shy": 2}},
 {"id": "small_eater", "name": "Small eater", "desc": "Hungers more slowly.", "cost": 350, "decay": {"food": 0.7}, "traits": {"foodie": 0.2, "frugal": 2}},
 {"id": "light_sleeper", "name": "Little sleep", "desc": "Tires more slowly.", "cost": 500, "decay": {"rest": 0.7}, "traits": {"ambitious": 3, "night_owl": 2, "lazy": 0.3}},

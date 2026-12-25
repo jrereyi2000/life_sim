@@ -129,6 +129,11 @@ impl World {
             Goal::Do { interaction, activity: a, .. } => *interaction == act || *a == activity,
             Goal::Level { skill, .. } => *skill == sk && !sk.is_none(),
             Goal::Make { piece, .. } => it.piece == *piece,
+            Goal::Collect { what, .. } => match what.as_str() {
+                "fish" => activity == d.activity("fish"),
+                "crop" => activity == d.activity("garden"),
+                _ => it.id == "search_ground",
+            },
             _ => false,
         };
         let mut x = 1.0;

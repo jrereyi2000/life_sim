@@ -48,6 +48,7 @@ impl World {
                 self.shop_minute(d);
             }
             self.fire_minute(d);
+            self.ghost_minute(d);
         }
         if t % TICKS_PER_HOUR == 0 {
             let h = t % TICKS_PER_DAY / TICKS_PER_HOUR;
@@ -63,6 +64,7 @@ impl World {
                 _ => {}
             }
             self.mishaps(d);
+            self.ghost_hour(d);
             self.hour_items(d);
             self.hour_objects(d);
             if t % TICKS_PER_DAY == 5 * TICKS_PER_HOUR {

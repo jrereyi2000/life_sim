@@ -59,6 +59,7 @@ impl World {
             "parties" => Ok(self.q_parties(d)),
             "ambitions" => self.q_ambitions(d, num("person")),
             "works" => Ok(self.q_works(num("person"), num("home"))),
+            "collection" => self.q_collection(d, num("person")),
             "contacts" => self.q_contacts(d, num("person")),
             "venue" => {
                 let l = self.lot(num("lot")).ok_or("There is no such lot")?;
@@ -261,7 +262,7 @@ impl World {
             })
             .collect();
         Ok(json!({"id": id, "def": def.id, "name": def.name, "desc": def.desc, "swatch": o.swatch, "swatches": def.swatches, "dirt": o.dirt.round(),
-            "broken": o.broken, "wear": r1(o.wear), "state": o.state, "label": o.label, "work": self.works.iter().find(|w| w.object == id).map(|w| self.work_json(w)), "sell": self.sell_price(d, o),
+            "broken": o.broken, "wear": r1(o.wear), "state": o.state, "label": o.label, "plant": self.bed_json(d, o), "work": self.works.iter().find(|w| w.object == id).map(|w| self.work_json(w)), "sell": self.sell_price(d, o),
             "owners": o.owners.iter().filter_map(name).collect::<Vec<_>>(), "users": o.used.iter().filter(|u| **u != 0).filter_map(name).collect::<Vec<_>>(),
             "items": items, "problem": self.usable(d, o).err()}))
     }
@@ -302,6 +303,9 @@ impl World {
                 continue;
             }
             let mut why = self.available(d, pid, a, t).err();
+            if why.is_some() && it.when.iter().any(|c| matches!(c.kind, CondKind::GhostHere {})) {
+                continue;
+            }
             // Taken just now: the order can stand in line.
             let after = why.take_if(|w| World::just_taken(w));
             let mut line = json!({"id": it.id, "name": it.name, "desc": it.desc, "icon": it.icon, "enabled": why.is_none(), "why": why});
@@ -324,6 +328,17 @@ impl World {
                             None
                         };
                         json!({"id": r.id, "name": r.name, "desc": r.desc, "cost": r.cost, "enabled": why.is_none(), "why": why})
+                    })
+                    .collect::<Vec<_>>()
+                    .into();
+            }
+            if it.choices == "crop" {
+                line["choices"] = self
+                    .crops(d, pid)
+                    .into_iter()
+                    .map(|(k, why)| {
+                        let f = &d.finds[k.i()];
+                        json!({"id": f.id, "name": f.name, "desc": f.desc, "days": f.days, "enabled": why.is_none(), "why": why})
                     })
                     .collect::<Vec<_>>()
                     .into();

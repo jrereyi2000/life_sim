@@ -266,7 +266,7 @@ impl World {
         let mut s = 0.0;
         for (n, gain) in &au.offers {
             let room = 108.0 - p.needs[n.i()];
-            s += m.cry[n.i()] * gain.min(room) / 60.0;
+            s += m.cry[n.i()] * gain.min(room) / 60.0 * if *n == Need::Food { 1.0 + p.starving.min(6.0) * 0.5 } else { 1.0 };
         }
         if let Target::Person(q) = target {
             let q = self.p(q);

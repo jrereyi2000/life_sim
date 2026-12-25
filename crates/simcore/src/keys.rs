@@ -122,6 +122,7 @@ keys! {
     WantKey wants "want",
     AmbitionKey ambitions "ambition",
     PerkKey perks "perk",
+    FindKey finds "find",
     FeelKey feelings "feeling",
 }
 

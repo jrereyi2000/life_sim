@@ -103,3 +103,94 @@ fn works_are_sold_published_and_hung() {
     assert!(s.w.objects.get(o).is_none() && s.w.works.get(kettle).unwrap().fate == Fate::Sold);
 }
 
+
+#[test]
+fn gardens_ponds_and_pockets() {
+    let mut s = town(24);
+    let pid = who(&s, "Maren");
+    play(&mut s, pid);
+    let d = s.d.clone();
+    let bed = s.w.objects.iter().find(|o| d.obj(o.def).id == "garden_bed").unwrap().id;
+    to_hour(&mut s, 9.0);
+    s.w.pm(pid).needs = [90.0; 6];
+    let menu = ask(&mut s, json!({"q":"menu","person":pid,"object":bed}));
+    if s.w.objects.get(bed).unwrap().get("planted") == 0.0 {
+        let l = menu["actions"].as_array().unwrap().iter().find(|a| a["id"] == "plant_seeds").unwrap()["choices"].clone();
+        assert!(l.as_array().unwrap().iter().any(|c| c["id"] == "lettuce" && c["enabled"] == true));
+        assert!(l.as_array().unwrap().iter().any(|c| c["id"] == "blue_roses" && c["enabled"] == false));
+    }
+    for (k, v) in [("planted", 0.0), ("ripe", 0.0), ("weeds", 0.0)] {
+        s.w.set_state(bed, k, v);
+    }
+    cmd(&mut s, json!({"cmd":"queue","person":pid,"interaction":"plant_seeds","object":bed,"choice":"lettuce","now":true}));
+    until(&mut s, 120, |e| e["k"] == "end" && e["who"] == pid && e["act"] == "plant_seeds");
+    let q = ask(&mut s, json!({"q":"object","id":bed}));
+    assert_eq!(q["plant"]["id"], "lettuce", "{q}");
+    // It grows by itself when wet; then it is eaten, not only sold.
+    s.w.set_state(bed, "water", 90.0);
+    for _ in 0..40 {
+        s.w.hour_objects(&d);
+    }
+    assert!(s.w.objects.get(bed).unwrap().get("ripe") > 0.0);
+    let home = s.w.p(pid).home;
+    s.w.homes.get_mut(home).unwrap().pantry = 0;
+    s.w.pm(pid).finds.clear();
+    s.w.harvest(&d, pid, bed);
+    assert!(s.w.homes.get(home).unwrap().pantry > 0);
+    // Rare things need patience, and make the paper.
+    s.w.pm(pid).skills[d.skill("fishing").i()] = 5_000.0;
+    cmd(&mut s, json!({"cmd":"queue","person":pid,"interaction":"search_ground","now":true}));
+    s.step(300);
+    for _ in 0..3_000 {
+        s.w.pm(pid).action = Some(Default::default());
+        s.w.fish(&d, pid);
+        s.w.search(&d, pid);
+    }
+    s.w.pm(pid).action = None;
+    let l = ask(&mut s, json!({"q":"collection","person":pid}));
+    let has = |id: &str| l.as_array().unwrap().iter().any(|x| x["id"] == id && x["n"].as_u64() > Some(0));
+    assert!(has("lettuce") && has("old_mayor") && has("meteorite") && !has("pumpkin"), "{l}");
+    assert!(ask(&mut s, json!({"q":"news"})).as_array().unwrap().iter().any(|n| n["text"].as_str().unwrap().contains("The Old Mayor")));
+}
+
+#[test]
+fn somebody_looks_in_at_night() {
+    let mut s = town(25);
+    let (maren, dele) = (who(&s, "Maren"), who(&s, "Dele"));
+    play(&mut s, maren);
+    let d = s.d.clone();
+    s.w.rel_mut(maren, dele).friend = 80.0;
+    let home = s.w.home_lot(maren);
+    assert!(s.command(&json!({"cmd":"debug","what":"ghost","person":dele}).to_string()).is_err(), "the living do not haunt");
+    s.w.die(&d, dele, "old age");
+    to_hour(&mut s, 23.5);
+    // Maren is up late.
+    for _ in 0..20 {
+        cmd(&mut s, json!({"cmd":"debug","what":"ghost","person":dele}));
+        if s.w.ghosts[0].lot == home {
+            break;
+        }
+        s.w.ghosts.clear();
+    }
+    s.w.pm(maren).needs = [90.0; 6];
+    if s.w.p(maren).asleep || s.w.p(maren).lot != home {
+        s.w.end_action(&d, maren, false);
+        s.w.pm(maren).asleep = false;
+    }
+    let shot: serde_json::Value = serde_json::from_str(&s.snapshot()).unwrap();
+    assert_eq!(shot["ghosts"][0]["id"], dele);
+    cmd(&mut s, json!({"cmd":"cancel_all","person":maren}));
+    cmd(&mut s, json!({"cmd":"queue","person":maren,"interaction":"greet_ghost","now":true}));
+    let said = until(&mut s, 90, |e| e["k"] == "ghost_says");
+    assert!(said.is_some(), "{} / {:?}", s.w.doing(&d, maren), s.w.ghosts);
+    assert!(s.w.p(maren).has_buff(d.buff("talked_to_ghost")));
+    let copy = simcore::Sim::resume(d.clone(), &s.save()).unwrap();
+    assert_eq!(copy.w.ghosts.len(), s.w.ghosts.len());
+    // Gone by daylight, and not at all when switched off.
+    s.step(14_400 / 3);
+    assert!(s.w.ghosts.is_empty());
+    cmd(&mut s, json!({"cmd":"settings","ghosts":false}));
+    to_hour(&mut s, 22.0);
+    s.step(3_000);
+    assert!(s.w.ghosts.is_empty());
+}

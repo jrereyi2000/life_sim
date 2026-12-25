@@ -68,7 +68,7 @@ pub enum Command {
     SetLooks { person: u32, #[serde(default)] appearance: Value, #[serde(default)] outfit: String, #[serde(default)] first: String, #[serde(default)] last: String },
     // Settings
     SetAutonomy { #[serde(default)] person: u32, #[serde(default)] home: u32, level: u8 },
-    Settings { #[serde(default)] autonomy: Option<u8>, #[serde(default)] lifespan: Option<String>, #[serde(default)] death: Option<bool>, #[serde(default)] neighbours: Option<bool>, #[serde(default)] active: Option<u32>, #[serde(default)] ageing: Option<f32>, #[serde(default)] fires: Option<bool> },
+    Settings { #[serde(default)] autonomy: Option<u8>, #[serde(default)] lifespan: Option<String>, #[serde(default)] death: Option<bool>, #[serde(default)] neighbours: Option<bool>, #[serde(default)] active: Option<u32>, #[serde(default)] ageing: Option<f32>, #[serde(default)] fires: Option<bool>, #[serde(default)] ghosts: Option<bool> },
     // Households
     CreatePerson { #[serde(default)] home: u32, person: Box<PersonIn> },
     CreateHousehold { name: String, #[serde(default)] lot: u32, #[serde(default)] funds: Option<i32>, #[serde(default)] people: Vec<PersonIn>, #[serde(default)] ties: Vec<TieIn> },
@@ -446,10 +446,11 @@ impl World {
                 }
                 ok
             }
-            Command::Settings { autonomy, lifespan, death, neighbours, active, ageing, fires } => {
+            Command::Settings { autonomy, lifespan, death, neighbours, active, ageing, fires, ghosts } => {
                 let s = &mut self.settings;
                 s.ageing = ageing.map(|a| a.clamp(0.0, 10.0)).unwrap_or(s.ageing);
                 s.fires = fires.unwrap_or(s.fires);
+                s.ghosts = ghosts.unwrap_or(s.ghosts);
                 if let Some(a) = autonomy {
                     s.autonomy = a.min(2);
                 }
@@ -724,7 +725,7 @@ impl World {
 
     /// Set-up shortcuts for tests, tools and cheats.
     fn debug(&mut self, d: &Defs, what: &str, pid: u32, home: u32, key: &str, v: f32) -> Result<Value, String> {
-        if pid != 0 || ["need", "skill", "moodlet", "performance", "birthday", "die", "due", "friend", "romance", "break"].contains(&what) {
+        if what != "ghost" && pid != 0 || ["need", "skill", "moodlet", "performance", "birthday", "die", "due", "friend", "romance", "break"].contains(&what) {
             self.alive(pid)?;
         }
         match what {
@@ -735,6 +736,11 @@ impl World {
                 }
             }
             "dying" => self.start_dying(d, pid, if key.is_empty() { "old age" } else { key }),
+            "ghost" => {
+                if !self.raise_ghost(d, pid) {
+                    return Err("They have no reason to come back".into());
+                }
+            }
             "cake" => self.pm(pid).cake = true,
             "need" => {
                 let n = NEEDS.iter().find(|n| n.id() == key).ok_or("There is no such need")?;

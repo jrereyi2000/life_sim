@@ -80,6 +80,8 @@ pub enum CondKind {
     AtHome { is: bool },
     /// It is my birthday and the candles are not out yet.
     Birthday { is: bool },
+    /// A ghost is about on this lot. The menu does not mention it otherwise.
+    GhostHere {},
     /// Somebody awake is at home on another lot.
     SomebodyIn { is: bool },
     Indoors { is: bool },

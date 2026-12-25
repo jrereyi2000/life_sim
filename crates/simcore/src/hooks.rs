@@ -14,7 +14,7 @@ pub const CALLS: &[&str] = &[
     "chill", "commute", "odd_jobs", "pay_bills", "find_job", "repaired", "claim_bed", "chess", "fish", "harvest",
     "pick_baby", "lay_baby", "visit", "go_home", "put_out", "wash_up", "clean_done", "birthday", "wait_mate",
     "check_homework", "lamp", "upgrade", "tips", "go_point", "meal_make", "mopped", "greet_host",
-    "go_out", "order", "medic", "lunch_box", "let_in", "phone", "gather", "share_cake", "vows", "plead",
+    "go_out", "order", "medic", "lunch_box", "let_in", "phone", "gather", "share_cake", "vows", "plead", "plant", "search", "greet_ghost",
 ];
 
 impl World {
@@ -105,34 +105,11 @@ impl World {
             }
             "wait_mate" => self.wait_mate(d, pid, phase, n),
             "chess" => self.chess(d, pid, phase, n),
-            "fish" => {
-                let lv = self.p(pid).skill(d.skill("fishing")) as f32;
-                let p = 0.42 + 0.05 * lv;
-                let got = self.rng.chance(p);
-                self.pm(pid).action.as_mut().unwrap().n = got as u8 as f32;
-                if got {
-                    let size = self.rng.range(0.3, 1.2) * (1.0 + lv * 0.25);
-                    let pay = (6.0 + size * 14.0) as i32;
-                    let home = self.p(pid).home;
-                    self.money(home, pay, "fish sold");
-                    self.buff(d, pid, d.buff("caught_fish"), 0, "");
-                    self.write_diary(pid, 1, format!("Caught one of {size:.1} kilos. By tonight it will be {:.1}.", size * 2.0));
-                }
-                Flow::Next
-            }
-            "harvest" => {
-                let lv = self.p(pid).skill(d.skill("gardening")) as f32;
-                let care = self.objects.get(obj).map(|o| o.get("care")).unwrap_or(0.0);
-                let pay = (10.0 + 4.0 * lv + care * 3.0 + self.rng.range(0.0, 8.0)) as i32;
-                let home = self.p(pid).home;
-                self.money(home, pay, "vegetables");
-                for k in ["growth", "care", "planted", "ripe", "stage"] {
-                    self.set_state(obj, k, 0.0);
-                }
-                self.buff(d, pid, d.buff("harvested"), 0, "");
-                self.write_diary(pid, 1, "Harvested. I grew that. From dirt. Like a wizard with bad knees.".into());
-                Flow::Next
-            }
+            "fish" => self.fish(d, pid),
+            "greet_ghost" => self.greet_ghost(d, pid, phase),
+            "search" => self.search(d, pid),
+            "plant" => self.plant(d, pid, obj),
+            "harvest" => self.harvest(d, pid, obj),
             "pick_baby" => {
                 if let Target::Person(b) = target {
                     if self.p(b).stage == Stage::Baby && self.p(b).carrier != pid {
@@ -576,7 +553,8 @@ impl World {
         for o in self.objects.iter() {
             if d.obj(o.def).has(bed) && o.get("planted") > 0.0 {
                 let wet = o.get("water");
-                let g = (o.get("growth") + if wet > 0.0 { 1.0 / 40.0 } else { 1.0 / 160.0 }).min(1.0);
+                let days = crate::keys::FindKey::find(&d.names, &o.label).map(|k| d.finds[k.i()].days).unwrap_or(1.7).max(0.2);
+                let g = (o.get("growth") + if wet > 0.0 { 1.0 } else { 0.25 } / (days * 24.0)).min(1.0);
                 out.push((o.id, g, (wet - 1.0).max(0.0), (o.get("weeds") + 0.012).min(1.0)));
             }
         }

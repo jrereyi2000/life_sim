@@ -201,5 +201,11 @@
 {"id": "dream_done", "name": "A dream come true", "mood": "happy", "strength": 5, "hours": 60, "why": "It really happened: {what}", "icon": "star", "diary": 5},
 {"id": "clean_slate", "name": "A clean slate", "mood": "happy", "strength": 2, "hours": 6, "why": "Let it all go, just like that", "icon": "star"},
 {"id": "good_review", "name": "A kind review", "mood": "confident", "strength": 2.6, "hours": 10, "why": "The paper liked {what}. Out loud.", "icon": "star"},
-{"id": "bad_review", "name": "A cruel review", "mood": "sad", "strength": 2, "hours": 7, "why": "The paper has read {what}. It would rather not have.", "icon": "paper"}
+{"id": "bad_review", "name": "A cruel review", "mood": "sad", "strength": 2, "hours": 7, "why": "The paper has read {what}. It would rather not have.", "icon": "paper"},
+{"id": "new_find", "name": "Look what I found", "mood": "happy", "strength": 1.8, "hours": 5, "why": "Found something new for the shelf: {what}", "icon": "magnifier"},
+{"id": "rare_find", "name": "Once in a lifetime", "mood": "lively", "strength": 3.5, "hours": 14, "why": "Nobody will believe it: {what}", "icon": "star", "diary": 3},
+{"id": "saw_dear_ghost", "name": "A visit in the night", "mood": "happy", "strength": 2.6, "hours": 12, "why": "{who} looked in. After all this time.", "icon": "moon"},
+{"id": "saw_ghost_thrill", "name": "Goose bumps, the good kind", "mood": "lively", "strength": 2.4, "hours": 6, "why": "Saw a real ghost. {who}, of all people.", "icon": "moon"},
+{"id": "saw_ghost_fright", "name": "Frightened to the bone", "mood": "tense", "strength": 2.8, "hours": 6, "why": "{who} was in the room. {who} is dead.", "icon": "moon"},
+{"id": "talked_to_ghost", "name": "Said what was left to say", "mood": "confident", "strength": 2.6, "hours": 20, "why": "A talk with {who}, by lamplight", "icon": "moon"}
 ]

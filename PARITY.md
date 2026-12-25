@@ -44,11 +44,11 @@ Status: `todo` not started, `part` works in part, `done` works and is tested. Pr
 | 36 | Parties and dates | Time-boxed challenge | Host, guest list, scored goals, three tiers, reward | P2 | 4 | done (sim) |
 | 37 | Lasting feelings, attraction, jealousy | Why, not just how much | Named feelings with causes ("betrayed: saw the kiss"), attraction by taste, jealousy | P2 | 4 | part (sim: named feelings with causes, attraction, jealousy; more in Level 5) |
 | 38 | Painting, writing, music, code income | Creative living | Works with quality and mood; sell or keep; royalties | P2 | 5 | done (sim) |
-| 39 | Gardening, fishing, collecting | Calm loops | Plants grow, harvest, cook or sell; fishing spot; finds | P2 | 5 | part |
+| 39 | Gardening, fishing, collecting | Calm loops | Plants grow, harvest, cook or sell; fishing spot; finds | P2 | 5 | done (sim) |
 | 40 | Neighbour life goes on | Town feels alive | Jobs, love, babies, moves, deaths for unplayed homes; toggles; town news | P2 | 4/5 | done (sim) |
 | 41 | Garden and landscaping tools | Curb appeal | Outdoor objects, paths, fences, styled rooms; pools later | P2 | 5 | todo |
 | 42 | Fire and small emergencies | Enlivening disaster | Fire spreads slowly, alarm, extinguish, fire crew | P2 | 5 | done (sim) |
-| 43 | Ghosts | Loss is not the end | Visit at night near graves, coloured by mood | P2 | 5 | todo |
+| 43 | Ghosts | Loss is not the end | Visit at night near graves, coloured by mood | P2 | 5 | done (sim) |
 | 44 | Diaries and minds | Our own twist | Everyone keeps a diary; optional outside mind drives a person through the same actions | P1 | 1 | part |
 | 45 | Cast import, sharing files | Bring your own people | Cast files with people, histories, ties, models; household and lot export | P2 | 4 | done (sim) |
 | 46 | Fears, lot traits, clubs, burglars, secret places | Extras | Later | P3 | 5 | todo |

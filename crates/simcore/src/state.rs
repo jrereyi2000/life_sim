@@ -28,12 +28,17 @@ pub struct Settings {
     /// How fast people age, on top of `lifespan`: 1 = normal, 0 = not at all.
     pub ageing: f32,
     pub fires: bool,
+    #[serde(default = "yes")]
+    pub ghosts: bool,
     /// The household the player looks after.
     pub active: u32,
 }
+fn yes() -> bool {
+    true
+}
 impl Default for Settings {
     fn default() -> Self {
-        Settings { autonomy: 2, lifespan: "normal".into(), death: true, neighbours: true, ageing: 1.0, fires: true, active: 0 }
+        Settings { autonomy: 2, lifespan: "normal".into(), death: true, neighbours: true, ageing: 1.0, fires: true, ghosts: true, active: 0 }
     }
 }
 
@@ -261,6 +266,8 @@ pub struct World {
     /// Paintings, novels, songs, programs.
     #[serde(default)]
     pub works: Table<crate::works::Work>,
+    #[serde(default)]
+    pub ghosts: Vec<crate::ghosts::Ghost>,
     /// The town paper, last 200 lines.
     #[serde(default)]
     pub paper: Vec<Notice>,
