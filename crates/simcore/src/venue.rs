@@ -538,17 +538,59 @@ impl World {
         out
     }
 
+    /// A hungry baby is louder than any dream: whoever is free, or else the best rested, gets up.
+    fn hungry_cry(&mut self, d: &Defs, baby: u32) {
+        let Some(act) = d.act_named("feed_baby") else { return };
+        let b = self.p(baby);
+        let Some(h) = self.homes.get(b.home) else { return };
+        let mut best: Option<(f32, u32)> = None;
+        for m in &h.members {
+            let q = self.p(*m);
+            if !q.stage.grown() || !q.present() || q.lot != b.lot || self.autonomy_of(*m) == 0 || q.dying != 0 || q.pair != 0 {
+                continue;
+            }
+            if q.acting() == Some(act) || q.queue.iter().any(|o| o.act == act) {
+                return;
+            }
+            if q.action.is_some() && q.mode() != Source::Auto {
+                continue;
+            }
+            let score = q.needs[1] + if q.asleep { 0.0 } else { 100.0 };
+            if best.is_none_or(|x| score > x.0) {
+                best = Some((score, *m));
+            }
+        }
+        if let Some((_, m)) = best {
+            if self.p(m).asleep {
+                self.buff(d, m, d.buff("groggy"), 0, "");
+            }
+            self.order_now(d, m, act, Target::Person(baby), Source::Duty);
+        }
+    }
+
     /// Babies and toddlers whose household is all out go to the childminder until somebody is back.
     pub fn minder(&mut self, d: &Defs, pid: u32) {
         let p = self.p(pid);
         let Some(h) = self.homes.get(p.home) else { return };
-        if h.lot == 0 || (p.lot != h.lot && !p.out) {
+        if h.lot == 0 {
             return;
+        }
+        // Out with somebody who still minds them. A guest who walked off with the baby does not count.
+        if p.lot != h.lot && !p.out {
+            let family = self.people.get(p.carrier).is_some_and(|q| q.home == p.home);
+            let minded = family || p.walk.is_some() || h.members.iter().any(|m| self.p(*m).stage >= Stage::Teen && self.p(*m).present() && self.p(*m).lot == p.lot);
+            if minded || p.pair != 0 || p.lot == 0 {
+                return;
+            }
         }
         let someone = h.members.iter().any(|m| {
             let q = self.p(*m);
             q.stage >= Stage::Teen && q.present() && q.lot == h.lot
         });
+        if p.stage == Stage::Baby && !p.out && p.lot == h.lot && p.needs[0] < 8.0 {
+            self.hungry_cry(d, pid);
+        }
+        let (p, h) = (self.p(pid), self.homes.get(self.p(pid).home).unwrap());
         if !p.out && !someone && h.members.iter().any(|m| self.p(*m).stage >= Stage::Teen) {
             self.end_action(d, pid, false);
             self.leave_conv(d, pid);
@@ -562,7 +604,12 @@ impl World {
             p.queue.clear();
             self.mark_id(pid);
             self.event(json!({"t": self.tick, "k": "minder", "who": pid, "away": true}));
-        } else if p.out && someone {
+        } else if (p.out || p.lot != h.lot) && someone {
+            if !p.out {
+                self.end_action(d, pid, false);
+                self.leave_conv(d, pid);
+                self.release_slot(pid);
+            }
             self.come_back(d, pid);
             let t = self.tick;
             self.pm(pid).next = t + 5;

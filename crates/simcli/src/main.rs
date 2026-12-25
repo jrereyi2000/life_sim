@@ -6,6 +6,7 @@ use simcore::Sim;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+mod many_towns;
 mod plan;
 mod replay;
 mod soak;
@@ -76,6 +77,7 @@ const HELP: &str = "simcli <command> [--data DIR] [--world NAME] [--seed N]
   sweep                         run every interaction on every object in a test room
   soak   --households N --days D --threads T   many random families, with a report
   replay NAME|all [--record]    play a scene of data/replays and compare; --record writes its ticks and hash
+  townsoak --towns N --days D --threads T   many towns, with a report (use --world alderwick)
   bench  --lots N --days D      a street full of families: how long a tick takes";
 
 fn main() {
@@ -139,6 +141,7 @@ fn run(cmd: &str, a: &Args) -> Result<(), String> {
         }
         "sweep" => test_room::sweep(d, a.has("verbose"), a.get("only").unwrap_or(""))?,
         "soak" => soak::run(d, a),
+        "townsoak" => many_towns::run(d, a),
         "bench" => soak::bench(d, a),
         _ => return Err(format!("there is no command \"{cmd}\"\n{HELP}")),
     }

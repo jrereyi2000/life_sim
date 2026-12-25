@@ -376,31 +376,58 @@ fn report(d: &Defs, all: &[Out], days: u32, verbose: bool) {
 /// Can one tell traits from behaviour? For every trait: is a person's time use closer to the average of its
 /// other holders than to that of the rest? Half right would be chance (both groups weigh the same).
 fn traits(d: &Defs, people: &[&PersonOut], verbose: bool) {
-    let g: Vec<&&PersonOut> = people.iter().filter(|p| ["young_adult", "adult", "elder", "teen"].contains(&p.stage.as_str()) && p.socials > 0).collect();
-    if g.len() < 20 {
-        return;
+    let rows: Vec<(Vec<usize>, Vec<f32>)> = people
+        .iter()
+        .filter(|p| ["young_adult", "adult", "elder", "teen"].contains(&p.stage.as_str()) && p.socials > 0)
+        .map(|p| (p.traits.clone(), p.use_.clone()))
+        .collect();
+    let mut names: Vec<String> = d.activities.iter().map(|a| a.id.clone()).collect();
+    names.extend(KINDS.iter().map(|k| format!("says {k}")));
+    names.push("sleep".into());
+    names.extend(d.moods.iter().map(|m| format!("feels {}", m.id)));
+    names.extend(["early to bed".into(), "sleeps in".into()]);
+    println!("{}", readable(d, &rows, &names, verbose).1);
+}
+
+/// The same for any table: each row the traits of a person and their numbers. Answers the average and a report.
+pub fn readable(d: &Defs, table: &[(Vec<usize>, Vec<f32>)], names: &[String], verbose: bool) -> (f32, String) {
+    if table.len() < 20 {
+        return (0.0, "too few people to read traits".into());
     }
-    let k = g[0].use_.len();
+    let k = table[0].1.len();
     let mean = |v: &[&Vec<f32>], i: usize| v.iter().map(|x| x[i]).sum::<f32>() / v.len().max(1) as f32;
-    let rows: Vec<&Vec<f32>> = g.iter().map(|p| &p.use_).collect();
-    let mut z: Vec<Vec<f32>> = vec![vec![0.0; k]; g.len()];
+    let rows: Vec<&Vec<f32>> = table.iter().map(|p| &p.1).collect();
+    let mut z: Vec<Vec<f32>> = vec![vec![0.0; k]; table.len()];
     for i in 0..k {
         let m = mean(&rows, i);
-        let sd = (rows.iter().map(|x| (x[i] - m).powi(2)).sum::<f32>() / g.len() as f32).sqrt();
+        let sd = (rows.iter().map(|x| (x[i] - m).powi(2)).sum::<f32>() / table.len() as f32).sqrt();
         for (j, r) in rows.iter().enumerate() {
             z[j][i] = if sd > 1e-6 { ((r[i] - m) / sd).clamp(-3.0, 3.0) } else { 0.0 };
         }
     }
     let mut out = vec![];
     for t in 0..d.traits.len() {
-        let has: Vec<bool> = g.iter().map(|p| p.traits.contains(&t)).collect();
+        let has: Vec<bool> = table.iter().map(|p| p.0.contains(&t)).collect();
         let n = has.iter().filter(|h| **h).count();
         if n < 4 {
             continue;
         }
+        let sum = |yes: bool| -> (Vec<f32>, f32) {
+            let mut v = vec![0.0; k];
+            let mut c = 0.0;
+            for j in (0..z.len()).filter(|j| has[*j] == yes) {
+                v.iter_mut().zip(&z[j]).for_each(|(a, b)| *a += b);
+                c += 1.0;
+            }
+            (v, c)
+        };
+        let both = [sum(false), sum(true)];
+        // Averages without the person who is being judged.
         let centre = |yes: bool, skip: usize| -> Vec<f32> {
-            let v: Vec<&Vec<f32>> = (0..z.len()).filter(|j| *j != skip && has[*j] == yes).map(|j| &z[j]).collect();
-            (0..k).map(|i| mean(&v, i)).collect()
+            let (v, c) = &both[yes as usize];
+            let mine = skip < z.len() && has[skip] == yes;
+            let c = (c - mine as u8 as f32).max(1.0);
+            (0..k).map(|i| (v[i] - if mine { z[skip][i] } else { 0.0 }) / c).collect()
         };
         let mut right = [0usize; 2];
         for j in 0..z.len() {
@@ -413,25 +440,19 @@ fn traits(d: &Defs, people: &[&PersonOut], verbose: bool) {
         }
         let acc = (right[1] as f32 / n as f32 + right[0] as f32 / (z.len() - n) as f32) / 2.0;
         let c = centre(true, usize::MAX);
-        let best = (0..k).max_by(|x, y| c[*x].abs().total_cmp(&c[*y].abs())).unwrap();
-        let na = d.activities.len();
-        let what = match best {
-            b if b < na => d.activities[b].id.clone(),
-            b if b < na + 5 => format!("says {}", KINDS[b - na]),
-            b if b == na + 5 => "sleep".into(),
-            b if b < na + 6 + d.moods.len() => format!("feels {}", d.moods[b - na - 6].id),
-            b if b == na + 6 + d.moods.len() => "early to bed".into(),
-            _ => "sleeps in".into(),
-        };
-        out.push((acc, d.traits[t].id.clone(), n, what, c[best]));
+        let mut l: Vec<usize> = (0..k).collect();
+        l.sort_by(|x, y| c[*y].abs().total_cmp(&c[*x].abs()));
+        let what = l.iter().take(2).map(|b| format!("{} {:+.1}", names[*b], c[*b])).collect::<Vec<_>>().join(", ");
+        out.push((acc, d.traits[t].id.clone(), n, what));
     }
     out.sort_by(|a, b| b.0.total_cmp(&a.0));
     let avg = out.iter().map(|o| o.0).sum::<f32>() / out.len().max(1) as f32;
-    println!("traits told from behaviour: {:.0}% right on average over {} traits (50% = chance)", avg * 100.0, out.len());
-    let show = |l: &[(f32, String, usize, String, f32)]| l.iter().map(|o| format!("{} {:.0}% ({}: {} {:+.1})", o.1, o.0 * 100.0, o.2, o.3, o.4)).collect::<Vec<_>>().join(", ");
+    let mut text = format!("traits told from behaviour: {:.0}% right on average over {} traits (50% = chance)", avg * 100.0, out.len());
+    let show = |l: &[(f32, String, usize, String)]| l.iter().map(|o| format!("{} {:.0}% ({}: {})", o.1, o.0 * 100.0, o.2, o.3)).collect::<Vec<_>>().join("; ");
     let m = if verbose { out.len() } else { 10.min(out.len()) };
-    println!("  best: {}", show(&out[..m]));
+    text += &format!("\n  best: {}", show(&out[..m]));
     if !verbose {
-        println!("  worst: {}", show(&out[out.len() - m..]));
+        text += &format!("\n  worst: {}", show(&out[out.len() - m..]));
     }
+    (avg, text)
 }
