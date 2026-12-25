@@ -8,11 +8,11 @@ def on(n): return not only or any(n.startswith(o) for o in only)
 def neck(depth, width=.075, back=1.488):
     """neckline: below the curve is cloth"""
     k = X / width; line = 1.470 - depth * np.maximum(1 - k * k, 0) + .030 * k * k; bk = back + .012 * k * k; t = ss(-.055, -.005, Z); return np.where(Y > 1.53, -1., np.maximum((bk * (1 - t) + line * t) - Y, (X - width) * .8))
-def sleeve(end): return np.where((AW > .02) & (ARM > .2), end - ARM, 1.)
+def sleeve(end): return (.5 - AW) * .12 if end < .2 else np.where((AW > .02) & (ARM > .2), end - ARM, 1.)
 def hem(y): return Y - y
 def bodice(depth, slv, bottom, width=.075, straps=None):
     f = np.minimum(np.minimum(neck(depth, width), sleeve(slv)), hem(bottom)); f = np.where((LW > .9) & (Y < bottom - .05), -1, f)
-    if straps: f = np.minimum(f, np.where(Y > 1.27, straps + .030 + .060 * ss(1.40, 1.27, Y) - X, 1.))
+    if straps: f = np.minimum(f, np.where(Y > 1.27, straps + .030 + .110 * ss(1.425, 1.345, Y) - X, 1.))
     return f
 def crease(P):
     """real folds: rings pushed together at the elbow and over the cuff, slack above the waist"""

@@ -29,7 +29,7 @@ export function makeMaterials(t: CharacterTextures, tier: Tier): CharacterMateri
   // ---- skin
   const skinCol = Fn(() => {
     const m = texture(t.masks, uv()).rgb, base = tint(), blood = m.r.sub(.22), mel = m.g.sub(.5), light = dot(base, vec3(.3, .5, .2)).add(.12).clamp(0, 1), wet = aux.x; // aux.x: 1 = teeth and mouth
-    const flush: any = base.mul(mix(vec3(1), vec3(1.22, .62, .60), blood.mul(1.35).mul(light.mul(.6).add(.5)).clamp(-.25, 1))).mul(float(1).sub(mel.mul(1.1))).toVar();
+    const flush: any = base.mul(mix(vec3(1), vec3(1.22, .62, .60), blood.mul(1.35).mul(light.mul(.6).add(.5)).clamp(-.25, 1))).mul(float(1).sub(mel.mul(light.mul(.9).add(.15)))).toVar();
     const lip = aux.y, freck = aux.z; const f = smoothstep(.55, .9, sin(uv().x.mul(613).add(sin(uv().y.mul(211)).mul(1.7))).mul(sin(uv().y.mul(577).add(sin(uv().x.mul(193)).mul(1.7))))).mul(freck);
     const q = uv().mul(vec2(21, 23)), mott = sin(q.x.add(sin(q.y.mul(1.3)).mul(1.6))).mul(sin(q.y.sub(sin(q.x.mul(.9)).mul(1.4)))).mul(.5).add(sin(q.x.mul(3.1).add(q.y.mul(1.7))).mul(sin(q.y.mul(3.7).sub(q.x))).mul(.35)); flush.mulAssign(vec3(1).add(vec3(.020, -.026, -.040).mul(mott).mul(float(1).sub(aux.x))));
     return mix(mix(flush, flush.mul(vec3(.92, .60, .60)), lip), flush.mul(vec3(.80, .66, .55)), f).mul(1).add(wet.mul(0));
