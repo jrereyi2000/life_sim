@@ -72,4 +72,14 @@ export interface Sim {
   save(): string;
   hash(): string;
   drop(): void;
+  /** Steps n ticks from tick `from` (orders at their own ticks), then reads the world. */
+  run(from: number, n: number, orders: Order[]): Ran;
+  /** The same without waiting for it (only with the sim in a worker): `begin`, then `ran` until it is there. */
+  begin?(from: number, n: number, orders: Order[]): void;
+  ran?(wait: boolean): Ran | null;
 }
+export interface Order { tick: number; cmd: Command }
+/** st, w: the still world, when it changed on the way. */
+export interface Ran { s: Snapshot; e: SimEvent[]; ms: number; refused: string[]; st?: StaticS | null; w?: WorldQ | null }
+/** Where sims come from: the compiled module, here or in a worker. */
+export interface SimHost { readonly threaded: boolean; create(seed: number): Sim; restore(save: string): Sim }

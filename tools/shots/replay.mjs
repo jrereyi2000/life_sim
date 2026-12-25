@@ -6,7 +6,7 @@ const A = Object.fromEntries(process.argv.slice(2).filter(a => a.startsWith('--'
 const W = Number(A.w ?? 640), H = Number(A.h ?? 400), n = Number(A.n ?? 9), cols = Number(A.cols ?? 3), at = `http://127.0.0.1:${A.port ?? 5300}/`, b = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-watchdog'] });
 const data = await (await fetch(at + 'data.json')).json(), names = name === 'all' ? Object.keys(data).filter(k => k.startsWith('replays/')).map(k => k.slice(8, -5)) : [name]; let bad = 0;
 for (const s of names) {
-  const p = await b.newPage({ viewport: { width: W, height: H } }), shots = []; p.on('pageerror', e => console.log('ERR', e.message.slice(0, 300))); p.on('console', m => { if (/replay:/.test(m.text())) console.log('  ', m.text().slice(0, 200)); });
+  const p = await b.newPage({ viewport: { width: W, height: H } }), shots = []; p.on('pageerror', e => console.log('ERR', e.message.slice(0, 300))); p.on('console', m => { if (/order:/.test(m.text())) console.log('  ', m.text().slice(0, 200)); });
   await p.goto(`${at}?manual=1&q=${A.q ?? 'low'}&replay=${s}`); await p.waitForFunction(() => window.__aw?.ready, null, { timeout: 180000 });
   await p.evaluate(() => { const aw = window.__aw; aw.world.instant = aw.world.cam.instant = true; aw.world.view.still = true; const c = document.createElement('style'); c.textContent = '#ui>:not(.replaybar):not(.bubbles):not(.day){display:none!important}'; document.head.append(c); });
   for (let i = 0; i < n; i++) {

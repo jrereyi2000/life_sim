@@ -1,8 +1,9 @@
 import './ui/style.css';
 import { SimModule } from './sim/wasm';
+import { SimWorker } from './sim/remote';
 import { MockSim } from './sim/mock';
 import { SimLoop } from './sim/loop';
-import type { Sim } from './sim/types';
+import type { Sim, SimHost } from './sim/types';
 import { TIERS, type Tier } from './render/quality';
 import { World } from './world';
 import { figures } from './people/figures';
@@ -29,9 +30,11 @@ async function start() {
   const worlds = Object.keys(bundle).filter(k => k.startsWith('worlds/')), pick = `worlds/${scene?.world ?? url.get('world') ?? 'alderwick'}.json`;
   if (worlds.length) bundle.world = worlds.includes(pick) ? pick : worlds[0];
   say('Setting the clock');
-  let mod: SimModule | null = null, sim: Sim | null = null;
+  let mod: SimHost | null = null, sim: Sim | null = null;
   if (!url.has('mock')) {
-    try { mod = await SimModule.load('alderwick.wasm', `${text.trimEnd().slice(0, -1)}${bundle.world ? `,"world":${JSON.stringify(bundle.world)}` : ''}}`); sim = mod?.create(scene?.seed ?? Number(url.get('seed') ?? 7)) ?? null; } catch (e) { console.warn('sim:', e); }
+    const all = `${text.trimEnd().slice(0, -1)}${bundle.world ? `,"world":${JSON.stringify(bundle.world)}` : ''}}`;
+    if (SimWorker.possible() && !url.has('nothread')) mod = await SimWorker.load('alderwick.wasm', all).catch(e => { console.warn('worker:', e); return null; });
+    try { mod ??= await SimModule.load('alderwick.wasm', all); sim = mod?.create(scene?.seed ?? Number(url.get('seed') ?? 7)) ?? null; } catch (e) { console.warn('sim:', e); }
   }
   const loop = new SimLoop(sim ?? new MockSim());
   const world = new World(document.getElementById('view') as HTMLCanvasElement, q, loop, bundle, 'assets/');

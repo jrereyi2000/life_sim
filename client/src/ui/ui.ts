@@ -1,8 +1,7 @@
 import type { World } from '../world';
 import type { SimLoop } from '../sim/loop';
-import type { SimModule } from '../sim/wasm';
 import { saveSettings, type Settings } from './settings';
-import type { MenuLine, MenuQ, PersonQ, SimEvent } from '../sim/types';
+import type { MenuLine, MenuQ, PersonQ, SimEvent, SimHost } from '../sim/types';
 import { el, esc, hhmm, money, put } from './dom';
 import { icon } from './icons';
 import { Studio } from '../render/studio';
@@ -48,7 +47,7 @@ export class UI {
   private ring: THREE.Mesh;
   private goal: THREE.Mesh;
 
-  constructor(readonly root: HTMLElement, readonly world: World, readonly loop: SimLoop, readonly mod: SimModule | null, readonly bundle: Record<string, any>, readonly settings: Settings) {
+  constructor(readonly root: HTMLElement, readonly world: World, readonly loop: SimLoop, readonly mod: SimHost | null, readonly bundle: Record<string, any>, readonly settings: Settings) {
     this.studio = new Studio(world); this.saves = new Saves(this); this.build = new BuildMode(this); this.creator = new Creator(this);
     this.fit(); addEventListener('resize', () => this.fit()); world.cam.edge = settings.edgeTurn;
     root.append(this.parts.bubbles = el('section.bubbles'), this.parts.day = el('section.day'), this.parts.house = el('section.house'), this.parts.doing = el('section.doing'), this.parts.panel = el('section.panel'), this.parts.view = el('section.viewbar'), this.parts.toasts = el('section.toasts', { role: 'log', 'aria-live': 'polite' }), this.hover = el('div.hover'), this.parts.tips = el('section.tips'));
@@ -324,7 +323,7 @@ export class UI {
   frame(dt: number) {
     this.count(dt); this.life += dt * 1000;
     this.clock += dt;
-    if (this.clock > 0.4) { this.clock = 0; this.refresh(); }
+    if (this.clock > 0.4 && (!this.loop.busy || this.clock > 1)) { this.clock = 0; this.refresh(); }
     void this.studio.pump();
     const v = new THREE.Vector3(), cam = this.world.view.camera, n = this.life, laid: { x: number; y: number; w: number; h: number }[] = [], show: { b: Bubble; x: number; y: number }[] = [];
     for (const b of this.bubbles) {

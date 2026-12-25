@@ -18,6 +18,6 @@ export function debugApi(world: World, loop: SimLoop, ui: UI, bundle: Record<str
     cmd: (c: any) => loop.command(c), q: (q: any) => loop.query(q),
     person(id: number) { return loop.b.p.find(p => p.id === id); },
     where() { return loop.b.p.map(p => ({ id: p.id, name: loop.world.people.find(q => q.id === p.id)?.first, x: p.x, z: p.z, l: p.l, a: p.anim?.id, post: p.post, out: p.out })); },
-    stats() { return { ...world.view.stats, simMs: +loop.simMs.toFixed(2), fieldMs: +world.field.ms.toFixed(1), modelMB: +(world.store.bytes / 1e6).toFixed(1), texMB: +(world.lib.textureBytes / 1e6).toFixed(0), webgpu: world.view.webgpu, missing: [...world.objects.missing] }; },
+    stats() { return { ...world.view.stats, simMs: +loop.simMs.toFixed(2), threaded: !!loop.sim.begin, held: loop.held, fieldMs: +world.field.ms.toFixed(1), modelMB: +(world.store.bytes / 1e6).toFixed(1), texMB: +(world.lib.textureBytes / 1e6).toFixed(0), webgpu: world.view.webgpu, missing: [...world.objects.missing] }; },
   };
 }

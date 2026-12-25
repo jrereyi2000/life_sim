@@ -1,5 +1,5 @@
 // A canned world for working on the client without the compiled sim: one furnished house, two people who do not think.
-import type { Command, LotS, ObjS, PersonQ, Reply, Sim, SimEvent, SnapPerson, Snapshot, StaticS, WallS, WorldQ } from './types';
+import type { Command, LotS, ObjS, PersonQ, Reply, Sim, SimEvent, SnapPerson, Snapshot, StaticS, WallS, WorldQ, Ran } from './types';
 
 const W = 26, D = 22;
 
@@ -113,5 +113,6 @@ export class MockSim implements Sim {
   }
   save() { return JSON.stringify({ mock: true, tick: this.tick }); }
   hash() { return '0'; }
+  run(_: number, n: number): Ran { this.step(n); return { s: this.snapshot(), e: this.events(), ms: 0, refused: [] }; }
   drop() { /* nothing to free */ }
 }

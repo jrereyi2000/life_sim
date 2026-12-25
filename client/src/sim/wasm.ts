@@ -1,4 +1,4 @@
-import type { Command, Reply, Sim, SimEvent, Snapshot } from './types';
+import type { Command, Order, Ran, Reply, Sim, SimEvent, SimHost, Snapshot } from './types';
 
 interface Exports {
   memory: WebAssembly.Memory;
@@ -10,7 +10,8 @@ interface Exports {
 }
 
 /** The compiled simulation. One module can host several worlds. */
-export class SimModule {
+export class SimModule implements SimHost {
+  readonly threaded = false;
   private enc = new TextEncoder();
   private constructor(readonly x: Exports, private bundlePtr: number, private bundleLen: number) {}
 
@@ -25,9 +26,9 @@ export class SimModule {
     return new SimModule(x, p, bytes.length);
   }
 
-  create(seed: number): Sim { return new WasmSim(this.x, this.check(this.x.aw_new(this.bundlePtr, this.bundleLen, BigInt(seed)))); }
+  create(seed: number): WasmSim { return new WasmSim(this.x, this.check(this.x.aw_new(this.bundlePtr, this.bundleLen, BigInt(seed)))); }
 
-  restore(save: string): Sim {
+  restore(save: string): WasmSim {
     const [p, n] = this.put(save);
     const h = this.x.aw_load(this.bundlePtr, this.bundleLen, p, n);
     this.x.aw_free(p, n);
@@ -55,32 +56,43 @@ function readText(x: Exports, h: number): string {
   return dec.decode(new Uint8Array(x.memory.buffer, p, n));
 }
 
-class WasmSim implements Sim {
+export class WasmSim implements Sim {
   readonly mock = false;
   private enc = new TextEncoder();
   constructor(private x: Exports, private h: number) {}
-  private send(fn: (h: number, p: number, n: number) => number, o: unknown): [number, string] {
-    const b = this.enc.encode(JSON.stringify(o)), p = this.x.aw_alloc(b.length);
+  send(fn: (h: number, p: number, n: number) => number, o: unknown): [number, string] { return this.sendText(fn, JSON.stringify(o)); }
+  private sendText(fn: (h: number, p: number, n: number) => number, s: string): [number, string] {
+    const b = this.enc.encode(s), p = this.x.aw_alloc(b.length);
     new Uint8Array(this.x.memory.buffer, p, b.length).set(b);
     const rc = fn(this.h, p, b.length);
     this.x.aw_free(p, b.length);
     return [rc, readText(this.x, this.h)];
   }
+  /** What the answers of aw_command and aw_query mean. */
+  static reply<T>([rc, t]: [number, string]): Reply<T> { let v: any = null; try { v = t ? JSON.parse(t) : null; } catch { v = t; } return rc === 0 ? { ok: true, value: v } : { ok: false, value: v, error: String(v?.error ?? v ?? 'refused') }; }
+  static answer<T>([rc, t]: [number, string]): T { const v = t ? JSON.parse(t) : null; if (rc !== 0) throw new Error(String(v?.error ?? t)); return v as T; }
   step(t: number) { this.x.aw_step(this.h, t); }
   snapshot(): Snapshot { this.x.aw_snapshot(this.h); return JSON.parse(readText(this.x, this.h)); }
   events(): SimEvent[] { this.x.aw_events(this.h); return JSON.parse(readText(this.x, this.h) || '[]'); }
-  command<T>(c: Command): Reply<T> {
-    const [rc, t] = this.send(this.x.aw_command, c);
-    let v: any = null;
-    try { v = t ? JSON.parse(t) : null; } catch { v = t; }
-    return rc === 0 ? { ok: true, value: v } : { ok: false, value: v, error: String(v?.error ?? v ?? 'refused') };
+  command<T>(c: Command): Reply<T> { return WasmSim.reply<T>(this.send(this.x.aw_command, c)); }
+  query<T>(q: Record<string, unknown>): T { return WasmSim.answer<T>(this.send(this.x.aw_query, q)); }
+  private rev = 0;
+  /** JSON texts of the snapshot and the events after n ticks. */
+  runText(tick: number, n: number, orders: Order[]): { s: string; e: string; ms: number; refused: string[]; st: string; w: string } {
+    const t0 = performance.now(), end = tick + n, refused: string[] = []; let t = tick, i = 0;
+    while (t < end) {
+      while (i < orders.length && orders[i].tick <= t) { const [rc, why] = this.send(this.x.aw_command, orders[i].cmd); if (rc) refused.push(`${why} ${JSON.stringify(orders[i].cmd)}`); i++; }
+      const to = i < orders.length ? Math.min(end, orders[i].tick) : end; this.step(to - t); t = to;
+    }
+    this.x.aw_snapshot(this.h); const s = readText(this.x, this.h); const e = this.eventsText(), rev = Number(/"rev":(\d+)/.exec(s)?.[1] ?? 0); let st = 'null', w = 'null';
+    if (this.rev && rev !== this.rev) { st = this.queryText('{"q":"static"}')[1]; w = this.queryText('{"q":"world"}')[1]; } this.rev = rev;
+    return { s, e, ms: performance.now() - t0, refused, st, w };
   }
-  query<T>(q: Record<string, unknown>): T {
-    const [rc, t] = this.send(this.x.aw_query, q);
-    const v = t ? JSON.parse(t) : null;
-    if (rc !== 0) throw new Error(String(v?.error ?? t));
-    return v as T;
-  }
+  run(from: number, n: number, orders: Order[]): Ran { const r = this.runText(from, n, orders); return { ...r, s: JSON.parse(r.s), e: JSON.parse(r.e), st: JSON.parse(r.st), w: JSON.parse(r.w) }; }
+  commandText(c: string) { return this.sendText(this.x.aw_command, c); }
+  queryText(q: string) { return this.sendText(this.x.aw_query, q); }
+  snapshotText() { this.x.aw_snapshot(this.h); return readText(this.x, this.h); }
+  eventsText() { this.x.aw_events(this.h); return readText(this.x, this.h) || '[]'; }
   save(): string { this.x.aw_save(this.h); return readText(this.x, this.h); }
   hash(): string { return BigInt.asUintN(64, this.x.aw_hash(this.h)).toString(16); }
   drop() { this.x.aw_drop(this.h); }

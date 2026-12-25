@@ -21,6 +21,9 @@ function bundle(): string {
 
 const types: Record<string, string> = { '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.json': 'application/json', '.wasm': 'application/wasm', '.bin': 'application/octet-stream' };
 
+/** With these two a page may share memory with its worker (src/sim/remote.ts). */
+const alone = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
+
 function alderwick(): Plugin {
   let outDir = '';
   return {
@@ -28,7 +31,7 @@ function alderwick(): Plugin {
     configResolved(c) { outDir = path.resolve(c.root, c.build.outDir); },
     configureServer(s) {
       s.middlewares.use((req, res, next) => {
-        const url = (req.url ?? '').split('?')[0];
+        const url = (req.url ?? '').split('?')[0]; for (const [k, v] of Object.entries(alone)) res.setHeader(k, v);
         const send = (body: string | Buffer, type: string) => { res.setHeader('content-type', type); res.end(body); };
         if (url === '/data.json') return send(bundle(), 'application/json');
         if (url === '/alderwick.wasm') {
@@ -57,5 +60,7 @@ export default defineConfig({
   base: './',
   plugins: [alderwick()],
   build: { target: 'es2022', chunkSizeWarningLimit: 4000, assetsDir: 'code' },
-  server: { hmr: !process.env.AW_NOHMR, port: 5173, host: '127.0.0.1', watch: { ignored: ['**/target/**', '**/shots/**'] } },
+  worker: { format: 'es' },
+  preview: { headers: alone },
+  server: { headers: alone, hmr: !process.env.AW_NOHMR, port: 5173, host: '127.0.0.1', watch: { ignored: ['**/target/**', '**/shots/**'] } },
 });
