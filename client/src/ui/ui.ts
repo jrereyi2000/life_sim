@@ -29,6 +29,8 @@ function aboutThing(t: ThingQ, tags: string[]): string[] {
   if (t.upgrades?.length) out.push(`Improved: ${t.upgrades.map(u => (typeof u === 'string' ? u : u.name).toLowerCase()).join(', ')}`); if (t.label && (tags.includes('art') || tags.includes('grave'))) out.push(t.label);
   return out;
 }
+/** pictures for what the sim makes them do */
+const DUTY: Record<string, string> = { go_to_work: 'briefcase', go_to_school: 'book', go_home: 'home', travel: 'walk', go: 'walk', go_here: 'walk' };
 interface Bubble { e: HTMLElement; who: number; until: number; born: number; w?: number; h?: number; up?: number; on?: boolean }
 
 export class UI {
@@ -68,7 +70,7 @@ export class UI {
     // the marker: a soft ring of light on the floor, in the colour of the mood
     const mark = (r: number, w: number, o: number) => { const m = new THREE.Mesh(new THREE.RingGeometry(r, r + w, 48), new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: o, depthWrite: false, color: '#ffe9b8' })); m.rotation.x = -Math.PI / 2; m.renderOrder = 3; m.visible = false; world.view.scene.add(m); return m; };
     this.ring = mark(0.3, 0.045, 0.85); this.goal = mark(0.12, 0.05, 0.8);
-    loop.on({ events: e => this.events(e), static: () => { this.portraitsDue(); this.refresh(); } });
+    loop.on({ events: e => this.events(e), static: () => { this.portraitsDue(); const m = this.home?.members ?? []; if (this.selected && !m.includes(this.selected)) this.selected = m.find(i => !this.personInfo(i)?.dead) ?? 0; this.refresh(); } });
     this.portraitsDue(); tips(this, this.parts.tips);
     this.refresh();
   }
@@ -84,6 +86,11 @@ export class UI {
       this.world.cam.goto(x + Math.cos(yaw) * off, z - Math.sin(yaw) * off, { dist, yaw, pitch: 0.82, level: me?.l ?? 0, now: true });
     }
     this.select(home?.members[0] ?? 0, false);
+  }
+  /** From now on one leads this household. Those left behind look after themselves again: nobody starves because an order was forgotten. */
+  play(home: number): boolean {
+    const L = this.loop, old = this.home; if (old && old.id !== home) for (const i of old.members) { let a = 2; try { a = L.query<PersonQ>({ q: 'person', id: i }).autonomy; } catch { /* gone */ } if (a < 1) L.command({ cmd: 'set_autonomy', person: i, level: 2 }); }
+    const r = L.command({ cmd: 'settings', active: home }); L.refreshStatic(); if (!r.ok) this.toast(r.error!, 'home', 4000); return r.ok;
   }
   select(id: number, go = true) {
     this.selected = id; this.closeMenu(); this.refresh();
@@ -170,7 +177,7 @@ export class UI {
   // ---- bottom: what they are doing and what comes next
   private doing() {
     const p = this.person; if (!p) { put(this.parts.doing, ''); return; }
-    const chip = (o: PersonQ['queue'][number], now: boolean) => `<button class="${now ? 'now' : 'next'}${o.by === 'player' ? ' mine' : ''}" data-cancel="${now ? 0 : o.id}" title="${now ? 'Stop this' : 'Take off the list'}">${icon(o.icon, now ? 22 : 18)}<span><b>${esc(o.name)}</b>${o.on && now ? `<em>${esc(o.on)}</em>` : ''}</span><i class="x">${icon('no', 12)}</i></button>`;
+    const chip = (o: PersonQ['queue'][number], now: boolean) => `<button class="${now ? 'now' : 'next'}${o.by === 'player' ? ' mine' : ''}" data-cancel="${now ? 0 : o.id}" title="${now ? 'Stop this' : 'Take off the list'}">${icon(o.icon || DUTY[o.act], now ? 22 : 18)}<span><b>${esc(o.name)}</b>${o.on && now ? `<em>${esc(o.on)}</em>` : ''}</span><i class="x">${icon('no', 12)}</i></button>`;
     put(this.parts.doing, `<div class="line"><strong>${esc(p.first)}</strong> is ${esc(p.doing)}.</div><div class="chain">${p.now ? chip(p.now, true) : ''}${p.queue.map(o => icon('right', 14) + chip(o, false)).join('')}</div>`);
   }
 
@@ -182,9 +189,13 @@ export class UI {
     if (d.drop) this.loop.command({ cmd: 'drop_want', person: this.selected, want: d.drop });
     if (d.goto) this.select(Number(d.goto));
     if (d.auto) this.loop.command({ cmd: 'set_autonomy', person: this.selected, level: Number(d.auto) });
-    if (d.quit !== undefined) { const r = this.loop.command({ cmd: 'quit_job', person: this.selected }); if (!r.ok) this.toast(r.error!, 'briefcase'); }
+    if (d.quit !== undefined && this.sure(t.closest('button')!, 'Really resign?')) { const r = this.loop.command({ cmd: 'quit_job', person: this.selected }); if (!r.ok) this.toast(r.error!, 'briefcase'); }
     if (d.life) this.book.open(d.life); if (d.tree !== undefined) familyTree(this, this.selected); if (d.phone !== undefined) this.phone.open('people'); if (d.jobs !== undefined) this.jobs(); if (d.looks !== undefined) this.creator.open({ person: this.selected });
     this.refresh();
+  }
+  /** Asks a second time on the button itself; true at the second press. */
+  sure(b: HTMLElement, words: string): boolean {
+    if (b.dataset.sure) return true; const was = b.innerHTML; b.dataset.sure = '1'; b.classList.add('sure'); b.textContent = words; setTimeout(() => { if (b.isConnected && b.dataset.sure) { delete b.dataset.sure; b.classList.remove('sure'); b.innerHTML = was; } }, 4000); return false;
   }
   jobs() {
     const l = this.loop.query<{ id: string; name: string; desc: string; title: string; pay: number; hours: [number, number]; days: number[] }[]>({ q: 'jobs', person: this.selected });
@@ -265,7 +276,7 @@ export class UI {
     } else { fill(q.actions); box.append(list); }
     if (items.length) box.append(el('footer', null, ...items.slice(0, 6).map(i => el('button', { onclick: () => this.openMenu('item', i.id, x, y, now) }, i.name))));
     this.root.append(box); this.menu = box;
-    const r = box.getBoundingClientRect(), m = 10; box.style.left = `${Math.min(Math.max(m, x + 12), innerWidth - r.width - m)}px`; box.style.top = `${Math.min(Math.max(m, y - 30), innerHeight - r.height - m)}px`;
+    const m = 10; box.style.left = `${Math.min(Math.max(m, x + 12), innerWidth - box.offsetWidth - m)}px`; box.style.top = `${Math.min(Math.max(m, y - 30), innerHeight - box.offsetHeight - m)}px`;
     this.hover.classList.remove('on');
   }
   /** Close relatives: parents, children, sisters and brothers, grandparents. */
@@ -278,7 +289,8 @@ export class UI {
     for (const e of ev) {
       if (e.k === 'say' && e.text) this.bubble(e.who!, String(e.text), e.icon as string, e.tone as string, quiet);
       else if (e.k === 'ghost_says' && e.text) this.bubble(e.who!, String(e.text), 'ghost', 'deep', quiet);
-      else if (e.k === 'notice') { if (!e.home || e.home === this.home?.id || ['death', 'baby', 'fire'].includes(e.kind)) this.toast(String(e.text), { love: 'heart', danger: 'fire', birthday: 'gift', baby: 'baby', death: 'moon', skill: 'star', bills: 'bill', piece: 'paint', job: 'briefcase', broke: 'wrench', family: 'home', accident: 'bolt', fear: 'sad', review: 'paper', find: 'search' }[e.kind as string] ?? 'paper', 7000, e.who); }
+      else if (e.k === 'notice') { const far = !e.home && !!e.who && !!(this.personInfo(e.who) as { regular?: boolean } | undefined)?.regular, twice = e.home === this.home?.id && ['piece', 'ambition', 'fire'].includes(String(e.kind)); // people of the next town are not news; the others have a card of their own already
+        if (far || twice) this.note(String(e.text), 'paper'); else if (!e.home || e.home === this.home?.id || ['death', 'baby', 'fire'].includes(e.kind)) this.toast(String(e.text), { love: 'heart', danger: 'fire', fire: 'fire', birthday: 'gift', baby: 'baby', death: 'moon', skill: 'star', bills: 'bill', piece: 'paint', job: 'briefcase', broke: 'wrench', family: 'home', accident: 'bolt', fear: 'sad', review: 'paper', find: 'search' }[e.kind as string] ?? 'paper', 7000, e.who); }
       else if (e.k === 'money' && e.home === this.home?.id && Math.abs(Number(e.amount)) >= 1) { this.float(Number(e.amount)); if (Number(e.amount) > 0) this.sound.coin(); }
       else if ((e.k === 'rel') && (e.a === this.selected || e.b === this.selected) && Math.abs(Number(e.friend ?? 0) + Number(e.romance ?? 0)) >= 2) this.spark(Number(e.a === this.selected ? e.b : e.a), Number(e.romance ?? 0) ? 'heart' : 'star', Number(e.friend ?? 0) + Number(e.romance ?? 0) > 0);
       else if (e.k === 'want_done' && e.who === this.selected) this.toast(`A wish came true: ${e.text}`, 'star', 6000);
@@ -350,7 +362,7 @@ export class UI {
     b.querySelector<HTMLElement>('[data-tutorial]')!.onclick = () => { s.tutorial = 0; saveSettings(s); this.closeDialog(); tips(this, this.parts.tips); };
   }
 
-  private bars: DOMRect[] = []; private barAt = 0; private marks = new Map<number, HTMLElement>(); private markAt = 0; private broken: number[] = [];
+  private bars: DOMRect[] = []; private side: DOMRect | null = null; private barAt = 0; private marks = new Map<number, HTMLElement>(); private markAt = 0; private broken: number[] = [];
   /** A small sign over what is broken in the house, so that nobody has to look for the smoke. */
   private signs() {
     const w = this.world, now = performance.now(); if (now > this.markAt) { this.markAt = now + 500; this.broken = w.activeLot === this.home?.lot && !this.build.on ? [...w.objects.placed.values()].filter(p => p.s.lot === w.activeLot && p.live?.broken && p.vis).slice(0, 8).map(p => p.s.id) : []; for (const [id, e] of this.marks) if (!this.broken.includes(id)) { e.remove(); this.marks.delete(id); } }
@@ -380,10 +392,10 @@ export class UI {
     // at a party only a few are heard: the selected person's circle first, then whoever is nearest to the middle of the view
     const me0 = this.loop.b.p.find(p => p.id === this.selected), mid = this.world.cam.target, most = innerWidth < 1200 ? 3 : 4, rank = (b: Bubble) => { const a = this.world.people.actors.get(b.who), c = this.loop.b.p.find(p => p.id === b.who)?.conv; return (b.who === this.selected ? -60 : c && c === me0?.conv ? -30 : 0) + (a ? Math.hypot(a.shown.x - mid.x, a.shown.z - mid.z) : 0) - (b.on ? 4 : 0); };
     if (show.length > most) { const by = show.map(s => ({ s, r: rank(s.b) })).sort((a, b) => a.r - b.r); by.forEach(({ s }, i) => { s.b.on = i < most; if (i >= most) s.b.e.style.opacity = '0'; }); show.splice(0, show.length, ...by.slice(0, most).map(x => x.s)); }
-    if ((this.barAt -= dt) < 0) { this.barAt = 1; this.bars = [this.parts.day, this.parts.view].map(e => e.getBoundingClientRect()); }
+    if ((this.barAt -= dt) < 0) { this.barAt = 1; this.bars = [this.parts.day, this.parts.view].map(e => e.getBoundingClientRect()); this.side = this.parts.house.getBoundingClientRect(); }
     // the lowest speaker keeps the place over the head, others move up until nobody's words are covered
     for (const { b, x, y } of show.sort((a, b) => b.y - a.y)) {
-      b.w ??= b.e.offsetWidth; b.h ??= b.e.offsetHeight; const w = b.w, h = b.h + 9, cx = Math.min(innerWidth - w / 2 - 6, Math.max(w / 2 + 6, x)); const roof = this.bars.reduce((t, r) => (r.bottom > 0 && cx + w / 2 > r.left - 4 && cx - w / 2 < r.right + 4 ? Math.max(t, r.bottom) : t), 0); let top = Math.max(y, h + 4 + roof);
+      b.w ??= b.e.offsetWidth; b.h ??= b.e.offsetHeight; const w = b.w, h = b.h + 9, left = this.side && y - h < this.side.bottom ? this.side.right : 0, cx = Math.min(innerWidth - w / 2 - 6, Math.max(left + w / 2 + 6, x)); const roof = this.bars.reduce((t, r) => (r.bottom > 0 && cx + w / 2 > r.left - 4 && cx - w / 2 < r.right + 4 ? Math.max(t, r.bottom) : t), 0); let top = Math.max(y, h + 4 + roof);
       for (let i = 0; i < 6; i++) { const hit = laid.find(r => Math.abs(r.x - cx) < (r.w + w) / 2 + 4 && top > r.y - r.h && top - h < r.y); if (!hit) break; top = hit.y - hit.h - 2; }
       if (top - h < roof) { b.e.style.opacity = '0'; continue; } // no room under the bar: better not at all
       laid.push({ x: cx, y: top, w, h }); const up = y - top; b.up = b.up === undefined ? up : b.up + (up - b.up) * Math.min(1, dt * 12);

@@ -218,11 +218,12 @@ export class Creator {
   }
   private settle(lot: number, funds: number, swap: boolean) {
     const L = this.ui.loop, old = L.world.homes.find(h => h.lot === lot), people = this.plan.people.map(d => this.file(d)), ties = this.ties(), base = { name: this.plan.family.trim() || 'New', funds, people };
-    if (swap && old) { const r = L.command({ cmd: 'move_out', home: old.id }); if (!r.ok) { this.ui.toast(r.error!, 'home'); return; } }
-    let r = L.command<{ home: number; people: number[] }>({ cmd: 'create_household', ...base, lot, ...(ties.length ? { ties } : {}) });
-    if (!r.ok && ties.length) { console.warn('ties:', r.error); r = L.command({ cmd: 'create_household', ...base, lot }); }
-    if (!r.ok) { this.ui.toast(r.error!, 'home'); if (swap && old) L.command({ cmd: 'move_in', home: old.id, lot }); return; }
-    L.command({ cmd: 'settings', active: r.value.home }); L.refreshStatic(); this.ui.closeDialog(); this.close(); this.ui.focusHome(); this.ui.toast(`Welcome home, ${this.plan.family} family.`, 'home', 6000);
+    const first = swap && old ? 0 : lot; // into a house where others live: made without one, then the two change places
+    let r = L.command<{ home: number; people: number[] }>({ cmd: 'create_household', ...base, lot: first, ...(ties.length ? { ties } : {}) });
+    if (!r.ok && ties.length) { console.warn('ties:', r.error); r = L.command({ cmd: 'create_household', ...base, lot: first }); }
+    if (!r.ok) { this.ui.toast(r.error!, 'home'); return; }
+    if (!first && lot) { const m = L.command({ cmd: 'move_in', home: r.value.home, lot, swap: true }); if (!m.ok) this.ui.toast(m.error!, 'home', 6000); }
+    L.refreshStatic(); this.ui.play(r.value.home); this.ui.closeDialog(); this.close(); this.ui.focusHome(); this.ui.toast(`Welcome home, ${this.plan.family} family.`, 'home', 6000);
   }
 
   frame(dt: number) {

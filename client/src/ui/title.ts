@@ -33,7 +33,7 @@ export class Title {
     const fill = () => { if (!b.isConnected) return; let miss = 0; b.querySelectorAll<HTMLElement>('[data-face]').forEach(f => { if (f.style.backgroundImage) return; const u = ui.portrait(Number(f.dataset.face)); if (u) f.style.backgroundImage = `url(${u})`; else miss++; }); if (miss) setTimeout(fill, 300); }; fill();
     b.onclick = e => {
       const d = (e.target as HTMLElement).closest<HTMLElement>('button')?.dataset; if (!d) return;
-      if (d.play) { const r = L.command({ cmd: 'settings', active: Number(d.play) }); if (!r.ok) { ui.toast(r.error!, 'home'); return; } L.refreshStatic(); this.close(); ui.closeDialog(); ui.focusHome(); }
+      if (d.play) { if (!ui.play(Number(d.play))) return; this.close(); ui.closeDialog(); ui.focusHome(); }
       if (d.own !== undefined) { const had = new Set(L.world.homes.map(h => h.id)); ui.creator.open({ done: () => { L.refreshStatic(); const h = L.world.homes.find(x => !had.has(x.id)); if (!h) return; L.command({ cmd: 'settings', active: h.id }); L.refreshStatic(); this.close(); if (h.lot) ui.focusHome(); else pickHouse(ui, h.id); } }); }
     };
   }

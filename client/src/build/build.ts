@@ -56,6 +56,8 @@ export class BuildMode {
   }
   private leave() { this.drop(); this.on = false; this.L.paused = this.paused; this.box?.remove(); this.box = null; this.grid.visible = this.foot.visible = false; this.lines.clear(); this.note.textContent = ''; this.ui.root.classList.remove('building'); this.ui.refresh(); }
 
+  /** Another house on this plot. */
+  private house(file: unknown) { if (this.run({ cmd: 'import_lot', file, lot: this.lot.id })) { this.ui.toast('A new house stands here. Undo brings the old one back.', 'home', 6000); this.goods(); } }
   private run(c: Record<string, unknown>): boolean {
     this.prune();
     const r = this.L.command({ ...c, cmd: c.cmd as string }); if (!r.ok) this.ui.toast(r.error!, 'build', 3500); this.warn(r); this.asked = ''; this.head(); if (r.ok) this.ui.sound.built(c.cmd as string, true); return r.ok;
@@ -84,7 +86,7 @@ export class BuildMode {
   private draw() {
     const b = this.box; if (!b) return;
     b.innerHTML = `<div class="tools" role="toolbar">${TOOLS.map(([k, ic, t]) => `<button data-tool="${k}" aria-pressed="${k === this.tool}" title="${t}">${icon(ic, 22)}<span>${t}</span></button>`).join('')}</div><div class="shelf"><div class="top"></div><div class="goods"></div></div>`;
-    b.onclick = e => this.press(e); b.oninput = e => this.typed(e); this.head(); this.goods();
+    b.onclick = e => this.press(e); b.oninput = e => this.typed(e); b.onchange = e => { if (['lotname', 'ready'].includes((e.target as HTMLInputElement).name)) this.typed(e); }; this.head(); this.goods();
   }
   private head() {
     const t = this.box?.querySelector<HTMLElement>('.top'); if (!t) return;
@@ -103,7 +105,8 @@ export class BuildMode {
       g.innerHTML = list.map(d => `<div class="item${this.def?.id === d.id ? ' on' : ''}" data-def="${d.id}" data-sw="${d.swatches?.[0] ?? ''}"><button data-buy="${d.id}" title="${esc(d.desc)}"><img alt=""><b>${esc(d.name)}</b><span>${money(d.price)}${this.stats(d) ? ` · ${this.stats(d)}` : ''}</span></button></div>`).join('') || '<p class="none">Nothing like that on the shelves.</p>';
       g.querySelectorAll('.item').forEach(i => this.eye.observe(i)); this.swatches();
     } else if (this.tool === 'plans') g.innerHTML = ROOM_PLANS.map(r => `<div class="item plan${this.plan?.id === r.id ? ' on' : ''}"><button data-plan="${r.id}" title="R turns it">${this.sketch(r)}<b>${esc(r.name)}</b><span>${r.w} × ${r.d} m · ${money(this.cost(r))}</span></button></div>`).join('');
-    else if (this.tool === 'lot') { const have = (this.lot as { traits?: string[] }).traits ?? []; let all: { id: string; name: string; desc: string }[] = []; try { all = this.L.query({ q: 'lot_traits' }); } catch { /* older sim */ } g.innerHTML = `<h4>What this place is like: up to three (${have.length} of 3)</h4><div class="lottraits">${all.map(t => `<button data-lt="${esc(t.id)}" aria-pressed="${have.includes(t.id)}"><b>${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`).join('')}</div>`; }
+    else if (this.tool === 'lot') { const have = (this.lot as { traits?: string[] }).traits ?? []; let all: { id: string; name: string; desc: string }[] = []; try { all = this.L.query({ q: 'lot_traits' }); } catch { /* older sim */ } let ready: { id: string; name: string; about?: string; size?: number[] }[] = []; try { ready = this.L.query<{ id: string; name: string; kind?: string; size?: number[] }[]>({ q: 'blueprints' }).filter(b => b.kind === 'home'); } catch { /* older sim */ }
+      g.innerHTML = `<div class="lotfile"><label>Name <input name="lotname" maxlength="40" value="${esc(this.lot.name)}"></label><button data-lotkeep>${icon('drop', 16)} Keep this house as a file</button><button data-lotopen>Put a house from a file here</button>${ready.length ? `<select name="ready"><option value="">A ready house instead</option>${ready.map(b => `<option value="${esc(b.id)}">${esc(b.name)}${b.size ? `, ${b.size.join(' by ')} m` : ''}</option>`).join('')}</select>` : ''}</div><h4>What this place is like: up to three (${have.length} of 3)</h4><div class="lottraits">${all.map(t => `<button data-lt="${esc(t.id)}" aria-pressed="${have.includes(t.id)}"><b>${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`).join('')}</div>`; }
     else if (this.tool === 'sample') g.innerHTML = '<p class="none">Click on a thing, a wall or a floor to go on with the same.</p>';
     else if (this.tool === 'erase') g.innerHTML = '<p class="none">Click on a door, a window or a piece of wall, or drag along several.</p>';
     else if (this.tool === 'floor') g.innerHTML = surf('floor', this.floorMat, 'floor');
@@ -148,6 +151,8 @@ export class BuildMode {
     if (d.sw !== undefined && !d.buy && d.recolour === undefined) { this.swatch = d.sw; this.swatches(); }
     if (d.wallm) this.wallMat = d.wallm; if (d.outm) this.outMat = d.outm; if (d.floor) this.floorMat = d.floor;
     if (d.wallm || d.outm || d.floor) { for (const x of b!.parentElement!.children) x.setAttribute('aria-pressed', String(x === b)); }
+    if (d.lotkeep !== undefined) { try { const f = this.L.query({ q: 'export_lot', lot: this.lot.id }), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(f, null, 1)], { type: 'application/json' })); a.download = `house-${this.lot.name.toLowerCase().replace(/[^a-z]+/g, '-')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } catch (x) { this.ui.toast((x as Error).message, 'drop'); } }
+    if (d.lotopen !== undefined) { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { let f; try { f = JSON.parse(await i.files![0].text()); } catch { this.ui.toast('That file is not a house.', 'home'); return; } this.house(f); }; i.click(); }
     if (d.lt) { const have = [...((this.lot as { traits?: string[] }).traits ?? [])], i = have.indexOf(d.lt); if (i >= 0) have.splice(i, 1); else if (have.length >= 3) { this.ui.toast('Three are enough. Take one away first.', 'home', 2500); return; } else have.push(d.lt); this.run({ cmd: 'set_lot_traits', lot: this.lot.id, traits: have }); this.goods(); }
     if (d.roof || d.rcol) { this.run({ cmd: 'roof', lot: this.lot.id, roof: { ...this.lot.roof, ...(d.roof ? { style: d.roof } : { color: d.rcol }) } }); this.ui.world.showRoof = true; this.goods(); }
     if (d.lv) { this.run({ cmd: 'levels', lot: this.lot.id, levels: this.lot.levels + Number(d.lv) }); this.goods(); }
@@ -157,7 +162,7 @@ export class BuildMode {
   }
   private again() { const o = this.L.static.objects.find(x => x.id === this.chosen); if (o) { this.tool = 'buy'; this.def = this.ui.world.defs.get(o.def)!; this.swatch = o.swatch; this.rot = o.rot; this.chosen = 0; this.draw(); } }
   private typed(e: Event) {
-    const i = e.target as HTMLInputElement; if (i.name === 'search') this.search = i.value; else if (i.name === 'room') this.room = i.value; else if (i.name === 'func') this.func = i.value; else if (i.name === 'whole') { this.whole = i.checked; return; } else if (i.name === 'pitch') { clearTimeout(this.pitchT); this.pitchT = window.setTimeout(() => { this.run({ cmd: 'roof', lot: this.lot.id, roof: { ...this.lot.roof, pitch: Number(i.value) } }); this.ui.world.showRoof = true; }, 180); return; } else return;
+    const i = e.target as HTMLInputElement; if (i.name === 'search') this.search = i.value; else if (i.name === 'room') this.room = i.value; else if (i.name === 'func') this.func = i.value; else if (i.name === 'lotname') { if (e.type === 'change' && i.value.trim() && i.value.trim() !== this.lot.name) { this.run({ cmd: 'rename_lot', lot: this.lot.id, name: i.value.trim() }); } return; } else if (i.name === 'ready') { if (e.type === 'change' && i.value) this.house({ use: i.value }); return; } else if (i.name === 'whole') { this.whole = i.checked; return; } else if (i.name === 'pitch') { clearTimeout(this.pitchT); this.pitchT = window.setTimeout(() => { this.run({ cmd: 'roof', lot: this.lot.id, roof: { ...this.lot.roof, pitch: Number(i.value) } }); this.ui.world.showRoof = true; }, 180); return; } else return;
     this.goods();
   }
   private pitchT = 0;

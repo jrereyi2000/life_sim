@@ -12,6 +12,8 @@ const last = new Map<string, { v: number; d: number }>();
 const time = (m: number) => (m >= 120 ? `${Math.round(m / 60)} hours` : m >= 60 ? '1 hour' : `${Math.max(1, Math.round(m))} min`);
 const bar = (v: number, cls = '') => `<div class="bar ${cls}"><i style="width:${Math.max(0, Math.min(100, v)).toFixed(0)}%"></i></div>`;
 
+/** A word the sim left open is better left out. */
+const whole = (s: string) => s.replace(/ (at|about|with|of|for) \{\w+\}/g, '').replace(/\{\w+\}/g, 'It');
 /** The notebook on the right: one page per tab for the selected person. */
 export function panel(ui: UI, root: HTMLElement) {
   const p = ui.person;
@@ -21,9 +23,9 @@ export function panel(ui: UI, root: HTMLElement) {
   let page = '';
   if (ui.tab === 'now') {
     const m = [...p.moodlets].sort((a, b) => b.strength - a.strength);
-    page = `<div class="mood" style="--mood:${p.mood.color}"><b>${esc(['', 'A little ', '', 'Very '][p.mood.strength] ?? '')}${esc(p.mood.strength === 1 || p.mood.strength === 3 ? p.mood.name.toLowerCase() : p.mood.name)}</b>${m[0] ? `<span>${esc(m[0].why || m[0].name)}</span>` : '<span>Nothing in particular.</span>'}</div>
+    page = `<div class="mood" style="--mood:${p.mood.color}"><b>${esc(['', 'A little ', '', 'Very '][p.mood.strength] ?? '')}${esc(p.mood.strength === 1 || p.mood.strength === 3 ? p.mood.name.toLowerCase() : p.mood.name)}</b>${m[0] ? `<span>${esc(whole(m[0].why || m[0].name))}</span>` : '<span>Nothing in particular.</span>'}</div>
       <div class="needs">${NEEDS.map(n => { const v = p.needs[n] ?? 0, k = `${p.id}${n}`, o = last.get(k); let d = o?.d ?? 0; if (!o || Math.abs(o.v - v) > 0.4) { d = o ? Math.sign(v - o.v) : 0; last.set(k, { v, d }); } const s = v < 20 ? 'bad' : v < 45 ? 'low' : 'ok'; return `<div class="need ${s}">${icon(n, 18)}<label>${esc(names.get(n) ?? n)}</label>${bar(v, s)}<em>${d > 0 ? icon('up', 14) : s === 'bad' ? '!' : ''}</em></div>`; }).join('')}</div>
-      <h3>On ${p.pronoun === 'she' ? 'her' : p.pronoun === 'he' ? 'his' : 'their'} mind</h3><ul class="moodlets">${m.map(x => `<li style="--mood:${ui.moodColor(x.mood)}"><b>${esc(x.name)}</b><span>${esc(x.why)}</span>${x.left ? `<em>${time(x.left)}</em>` : ''}</li>`).join('') || '<li class="none">A quiet head.</li>'}</ul>
+      <h3>On ${p.pronoun === 'she' ? 'her' : p.pronoun === 'he' ? 'his' : 'their'} mind</h3><ul class="moodlets">${m.map(x => `<li style="--mood:${ui.moodColor(x.mood)}"><b>${esc(whole(x.name))}</b><span>${esc(whole(x.why))}</span>${x.left ? `<em>${time(x.left)}</em>` : ''}</li>`).join('') || '<li class="none">A quiet head.</li>'}</ul>
       ${p.fears?.length ? `<h3>Afraid</h3><ul class="fears">${p.fears.map(f => `<li title="${esc(f.desc)}"><b>${esc(f.name)}</b><span>Against it: ${esc(f.cure[0].toLowerCase() + f.cure.slice(1))}${f.need > 1 ? ` (${Math.floor(f.got)} of ${f.need})` : ''}</span>${f.need > 1 ? bar(f.got / f.need * 100, 'ok') : ''}</li>`).join('')}</ul>` : ''}
       <h3>Character</h3><p class="traits">${p.traits.map(t => `<span title="${esc(t.desc)}">${esc(t.name)}</span>`).join('')}</p>
       <h3>Own choices</h3><div class="seg" role="group">${['Only obeys', 'Needs only', 'Free'].map((t, i) => `<button data-auto="${i}" aria-pressed="${p.autonomy === i}">${t}</button>`).join('')}</div>`;
