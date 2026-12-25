@@ -5,17 +5,17 @@ import type { Quality } from './quality';
 const C = (h: string) => new THREE.Color(h);
 /** hour, zenith, horizon, sun colour, sun strength, ambient strength, exposure, fog */
 const KEYS: [number, string, string, string, number, number, number][] = [
-  [0, '#0a1330', '#1b2748', '#8fa6d8', 0.5, 0.17, 1.22],
-  [4.8, '#101b40', '#33385c', '#8fa6d8', 0.4, 0.18, 1.2],
+  [0, '#0d1a40', '#26365f', '#9db4e6', 0.85, 0.42, 1.22],
+  [4.8, '#101b40', '#33385c', '#9db4e6', 0.7, 0.42, 1.2],
   [6, '#3d5a94', '#e8a583', '#ff9d62', 0.9, 0.5, 1.2],
   [7.5, '#5b8fce', '#f2d9bd', '#ffcf9a', 2.9, 0.85, 1.02],
   [10, '#4a86cf', '#cfe2ee', '#fff0d8', 4.0, 1.0, 0.95],
   [14, '#4683cf', '#cfe4f0', '#fff3e0', 4.2, 1.02, 0.94],
   [17.5, '#5688c4', '#f0dcc0', '#ffd9a0', 3.4, 0.9, 1.0],
   [19.4, '#465a94', '#f3a878', '#ff8f50', 1.7, 0.6, 1.14],
-  [20.6, '#27335f', '#a7788a', '#c98a9a', 0.35, 0.34, 1.18],
-  [21.8, '#0e1838', '#28325a', '#8fa6d8', 0.42, 0.18, 1.22],
-  [24, '#0a1330', '#1b2748', '#8fa6d8', 0.5, 0.17, 1.22],
+  [20.6, '#27335f', '#a7788a', '#c98a9a', 0.35, 0.48, 1.18],
+  [21.8, '#0e1838', '#28325a', '#9db4e6', 0.75, 0.42, 1.22],
+  [24, '#0d1a40', '#26365f', '#9db4e6', 0.85, 0.42, 1.22],
 ];
 
 /** Sun, moon, sky dome and the environment map that gloss reflects. Driven only by the game clock. */

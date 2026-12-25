@@ -4,7 +4,7 @@ import type { SimLoop } from './sim/loop';
 import { MaterialLibrary } from './render/materials';
 import { ModelStore, ObjectLayer, type Placed } from './render/objects';
 import { RoomField, roomAt } from './render/field';
-import { CutTable, LotView, type SurfaceTable, type WallMode } from './render/walls';
+import { CutTable, LotView, type WallMode } from './render/walls';
 import { Ground } from './render/ground';
 import { View } from './render/view';
 import { CameraRig } from './render/camera';
@@ -25,7 +25,7 @@ export class World {
   readonly cam: CameraRig;
   readonly lots = new Map<number, { view: LotView; key: string }>();
   readonly defs = new Map<string, ObjDef>();
-  readonly surfaces: SurfaceTable & Map<string, SurfaceDef> = new Map();
+  readonly surfaces = new Map<string, SurfaceDef>();
   private ground!: Ground;
   private cut = new CutTable();
   private loose = new THREE.Group();

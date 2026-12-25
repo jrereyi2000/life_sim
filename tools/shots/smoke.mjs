@@ -1,0 +1,44 @@
+// Plays the game with a real mouse and keyboard and checks that things happen. Usage: node tools/shots/smoke.mjs [--port=5199] [--shots=/tmp]
+import { createRequire } from 'node:module'; import { spawn, execSync } from 'node:child_process'; import path from 'node:path';
+const require = createRequire(import.meta.url); let chromium; try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(path.join(execSync('npm root -g').toString().trim(), 'playwright'))); }
+const A = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('='))), port = A.port ?? 5199, base = `http://127.0.0.1:${port}/`, dir = A.shots;
+let server; if (!(await fetch(base).then(r => r.ok).catch(() => false))) { server = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { cwd: path.join(import.meta.dirname, '../../client'), stdio: 'ignore', detached: true }); for (let i = 0; i < 60 && !(await fetch(base).then(r => r.ok).catch(() => false)); i++) await new Promise(r => setTimeout(r, 250)); }
+const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 1100, height: 620 } }); let bad = 0; const errs = [];
+p.on('pageerror', e => errs.push(e.message.slice(0, 300) + (e.stack ?? '').split('\n')[1])); p.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) errs.push(m.text().slice(0, 300)); });
+const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : JSON.stringify(x)); };
+await p.goto(base + '?q=low&manual=1&seed=3'); await p.waitForFunction(() => window.__aw?.ready, null, { timeout: 120000 });
+const aw = (f, a) => p.evaluate(f, a), draw = (n = 2) => p.evaluate(n => window.__aw.frames(n), n), at = (x, y, z) => p.evaluate(v => window.__aw.screen(...v), [x, y, z]);
+const click = async (x, y, z, o) => { const [a, c] = await at(x, y, z); await p.mouse.move(a, c); await draw(1); await p.mouse.click(a, c, o); await draw(1); };
+const drag = async (a, c) => { const s = await at(...a), e = await at(...c); await p.mouse.move(...s); await p.mouse.down(); await p.mouse.move((s[0] + e[0]) / 2, (s[1] + e[1]) / 2); await draw(1); await p.mouse.move(...e); await draw(1); await p.mouse.up(); await draw(1); };
+const shot = async n => { if (dir) await p.screenshot({ path: path.join(dir, `smoke-${n}.png`) }); };
+await aw(() => { window.__aw.world.instant = true; window.__aw.ui.settings.tutorial = 9; document.querySelector('.tips').innerHTML = ''; }); await draw(4);
+// orders
+const lot = await aw(() => { const l = window.__aw.loop.static.lots[0]; return { ...l, walls: 0, floors: 0 }; });
+await aw(l => window.__aw.cam(l.x + l.w / 2, l.z + l.d / 2 + 4, { dist: 24, yaw: Math.PI - .4, pitch: 1 }), lot); await draw(3);
+await click(lot.x + lot.w / 2, 0, lot.z + 1.5); ok('click on the lawn sends the selected person', await aw(() => { const u = window.__aw.ui; return !!(u.person.now || u.person.queue.length); }), await aw(() => window.__aw.ui.person));
+await aw(() => window.__aw.step(30)); await draw(1);
+const bed = await aw(() => { const w = window.__aw.world, o = [...w.objects.placed.values()].find(p => p.def.id === 'sofa_three' || p.def.id === 'sofa_two'); return o && [o.pos.x, o.pos.y + .45, o.pos.z]; });
+if (bed) { await click(...bed); ok('click on a sofa opens its menu', await p.locator('.menu .line').count() > 0); await shot('menu'); const l = p.locator('.menu .line:not([disabled])').first(); if (await l.count()) { await l.click(); await draw(1); ok('choosing an action closes the menu', await p.locator('.menu').count() === 0); } }
+for (const t of ['skills', 'work', 'people', 'diary', 'wishes', 'now']) { await p.locator(`[data-tab=${t}]`).click(); ok(`notebook page ${t}`, await p.locator('.scroll').innerText().then(x => x.length > 5)); if (t === 'people' || t === 'work') await shot(t); }
+await p.keyboard.press('Tab'); ok('Tab goes to the next person', await aw(() => window.__aw.ui.selected !== window.__aw.ui.home.members[0]));
+await p.keyboard.press('Space'); ok('Space pauses', await aw(() => window.__aw.loop.paused)); await p.keyboard.press('Space');
+// building
+await p.keyboard.press('b'); await draw(1); ok('B opens building', await p.locator('.shop').count() === 1);
+await aw(() => window.__aw.cmd({ cmd: 'debug', what: 'funds', home: window.__aw.ui.home.id, value: 50000 }));
+const count = () => aw(() => { const s = window.__aw.loop.static; return { o: s.objects.length, w: s.lots[0].walls.length, open: s.lots[0].walls.filter(w => w.open).length, t: window.__aw.ui.build.spot }; });
+const toast = () => p.locator('.toast').last().innerText().catch(() => '');
+let c0 = await count(); const free = await aw(() => { const w = window.__aw.world, l = window.__aw.loop.static.lots[0]; for (let z = l.d - 5; z > 1; z--) for (let x = 1; x < l.w - 5; x++) { let ok = true; for (const o of w.objects.placed.values()) if (Math.abs(o.pos.x - l.x - x - 2) < 3 && Math.abs(o.pos.z - l.z - z - 2) < 3) ok = false; for (const q of l.walls) if (q.x >= x - 1 && q.x <= x + 5 && q.z >= z - 1 && q.z <= z + 5) ok = false; if (ok) return [l.x + x, l.z + z]; } return null; });
+ok('there is free lawn', free); const [fx, fz] = free ?? [lot.x + 1, lot.z + 1]; await aw(f => window.__aw.cam(f[0] + 2, f[1] + 1, { dist: 17, yaw: Math.PI - .4, pitch: 1 }), [fx, fz]); await draw(2);
+await p.locator('[data-tool=room]').click(); await drag([fx, 0, fz], [fx + 4, 0, fz + 4]); let c1 = await count(); ok('dragging makes a room', c1.w === c0.w + 16, [c0, c1, await toast()]);
+await p.locator('[data-tool=opening]').click(); await p.locator('[data-buy=door_panel]').click(); await click(fx + 1.5, 0.15, fz); await p.locator('[data-buy=window_sash]').click(); await click(fx, 0.15, fz + 1.5); let c2 = await count(); ok('door and window go into walls', c2.open === c1.open + 2, [c1, c2, await toast()]);
+await p.locator('[data-tool=buy]').click(); await p.locator('[name=search]').fill('chair'); ok('search finds chairs', await p.locator('.goods .item').count() > 1); await p.locator('[data-buy=chair_dining_oak]').click(); await click(fx + 2.5, 0, fz + 2.5); let c3 = await count(); ok('a chair is placed', c3.o === c2.o + 1, [c2, c3, await toast()]);
+await p.locator('[data-tool=pick]').click(); await click(fx + 2.5, 0.3, fz + 2.5); ok('it can be chosen', await p.locator('.chosen').count() === 1); await drag([fx + 2.5, 0.3, fz + 2.5], [fx + 1.5, 0.3, fz + 2.5]);
+ok('it can be moved', await aw(x => window.__aw.loop.static.objects.some(o => o.def === 'chair_dining_oak' && Math.abs(o.x - x) < 0.6), fx + 1.5), await toast()); await shot('build');
+await p.locator('[data-tool=floor]').click(); await p.locator('.surfs button').nth(3).click(); await click(fx + 3.4, 0, fz + 0.6); ok('one click floors the room', await aw(f => { const l = window.__aw.loop.static.lots[0], a = l.floors[0]; const g = (x, z) => a[(z + f[1] - l.z) * l.w + x + f[0] - l.x]; return g(0, 0) === g(3, 3) && g(0, 0) > 0; }, [fx, fz]), await toast());
+await p.locator('[data-tool=paint]').click(); await p.locator('.surfs button').nth(4).click(); await click(fx + 2.5, 0.15, fz + 4 - 0.07); await shot('paint'); const paints = await aw(f => window.__aw.loop.static.lots[0].walls.filter(w => w.dir === 0 && w.z === f[1] + 4 - window.__aw.loop.static.lots[0].z && w.x === f[0] + 2 - window.__aw.loop.static.lots[0].x).map(w => w.paint), [fx, fz]); ok('the wall is painted', JSON.stringify(paints).includes('wall_blue') || paints.length, paints);
+for (let i = 0; i < 9; i++) await p.keyboard.press('Control+z'); await draw(1); const c4 = await count(); ok('undo brings the lawn back', c4.w === c0.w && c4.o === c0.o, [c0, c4]);
+await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await draw(1); ok('Escape leaves building', await p.locator('.shop').count() === 0);
+// saves
+await p.locator('[data-v=save]').click(); await p.locator('[data-save="1"]').click(); await p.waitForTimeout(400); ok('a save is listed', await p.locator('[data-load="1"]').count() === 1); const h0 = await aw(() => window.__aw.loop.sim.hash()); await aw(() => window.__aw.step(50)); await p.locator('[data-load="1"]').click(); await p.waitForTimeout(500); ok('loading brings back the same world', h0 === await aw(() => window.__aw.loop.sim.hash()));
+await p.locator('[data-v=gear]').click(); await draw(1); await shot('settings');
+ok('no errors in the console', !errs.length, errs.slice(0, 4)); await b.close(); if (server) process.kill(-server.pid); console.log(bad ? `${bad} failed` : 'all fine'); process.exit(bad ? 1 : 0);

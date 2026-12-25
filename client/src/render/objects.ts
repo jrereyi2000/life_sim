@@ -142,10 +142,10 @@ export class ObjectLayer {
     const want = new Map<string, { p: Placed[]; model: Model; look: Look; lod: 0 | 1 }>(), shade = new Map<string, { p: Placed[]; model: Model; look: Look }>();
     for (const p of this.placed.values()) {
       const model = this.store.peek('objects', p.model); if (!model) continue;
-      this.read(p); p.vis = this.visible(p);
+      this.read(p); p.vis = p.s.id !== this.held && this.visible(p);
       const actor = this.actors.get(p.s.id);
       if (actor) { actor.root.visible = p.vis; continue; }
-      if (p.def.place !== 'rug') { const sk = `${p.model}|${+p.look.closed}${+p.look.made}`, a = shade.get(sk); if (a) a.p.push(p); else shade.set(sk, { p: [p], model, look: p.look }); }
+      if (p.def.place !== 'rug' && p.s.id !== this.held) { const sk = `${p.model}|${+p.look.closed}${+p.look.made}`, a = shade.get(sk); if (a) a.p.push(p); else shade.set(sk, { p: [p], model, look: p.look }); }
       if (!p.vis) continue;
       const lod = p.pos.distanceTo(eye) > this.lodDist ? 1 : 0, L = p.look;
       const k = `${p.model}|${p.s.swatch}|${+L.on}${+L.water}${+L.flame}${+L.closed}${+L.made}|${lod}`, a = want.get(k);
@@ -185,6 +185,15 @@ export class ObjectLayer {
     }
   }
   touch() { this.dirty = true; }
+  /** One object that is in the player's hand and drawn elsewhere. */
+  held = 0;
+  /** A loose copy of a model, for placing. */
+  copy(d: ObjDef, swatch: string): THREE.Group | null {
+    const m = this.store.peek('objects', d.model); if (!m) { if (m === undefined) void this.store.load('objects', d.model).then(() => this.standIn(d)); return null; }
+    const g = new THREE.Group(), look: Look = { on: false, water: false, flame: false, closed: false, made: true };
+    for (const [mat, geo] of joinParts(m.parts.filter(p => partVisible(p.name, look)), 0)) { const x = new THREE.Mesh(geo, this.lib.get(this.lib.resolve(d.model, swatch, mat), { off: true })); x.castShadow = !mat.startsWith('glass'); x.receiveShadow = true; g.add(x); }
+    return g;
+  }
   /** Something to look at for a model whose file is missing. */
   standIn(d: ObjDef) { if (!this.store.peek('objects', d.model)) { this.missing.add(d.model); this.store.put('objects', d.model, grow(d.model, d)); } }
 

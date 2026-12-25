@@ -50,7 +50,7 @@ export class Ground {
       const d = at.sub(this.uEye).length().div(span / 2), k = free.select(smoothstep(1, 0.7, d), 0).mul(r1.mul(0.7).add(0.55)).mul(this.uLen);
       const a = r2.mul(6.28), P = positionGeometry, sway = sin(time.mul(1.5).add(at.x.mul(0.8)).add(at.y.mul(0.5))).mul(P.y).mul(0.16);
       x.positionNode = vec3(P.x.mul(cos(a)).sub(P.z.mul(sin(a))).mul(k).add(at.x).add(sway), P.y.mul(k).sub(0.02), P.x.mul(sin(a)).add(P.z.mul(cos(a))).mul(k).add(at.y));
-      const v = uv().y; x.colorNode = x.colorNode!.mul(mix(float(1.12), float(0.62), v)).mul(r2.mul(0.25).add(0.85));
+      const v = uv().y; x.colorNode = x.colorNode!.mul(mix(float(1.1), float(0.8), v)).mul(r2.mul(0.25).add(0.85));
       x.normalNode = normalize(cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz); x.roughness = 1; x.roughnessNode = float(1);
     } });
     this.grass = new THREE.Mesh(g, m); this.grass.frustumCulled = false; this.grass.receiveShadow = true;

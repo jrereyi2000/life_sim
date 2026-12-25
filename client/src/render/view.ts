@@ -122,7 +122,7 @@ export class View {
     (this.scene.fog as THREE.Fog).color.copy(s.fog); (this.scene.fog as THREE.Fog).near = 60 + dist * 1.5; (this.scene.fog as THREE.Fog).far = 380 + dist * 2;
     const r = THREE.MathUtils.clamp(dist * 0.85 + 6, 14, 90);
     s.fit(target, r); uShadowSpan.value = s.sun.shadow.camera.right * 2;
-    this.uExposure.value = s.exposure; this.renderer.toneMappingExposure = s.exposure * 1.05;
+    this.uExposure.value = s.exposure; this.renderer.toneMappingExposure = s.exposure * 1.32;
     this.renderer.info.reset();
     if (this.offscreen) this.renderer.setRenderTarget(this.offscreen);
     if (this.pipe) this.pipe.render(); else this.renderer.render(this.scene, this.camera);

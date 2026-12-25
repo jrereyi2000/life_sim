@@ -25,7 +25,8 @@ Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, tools/wasm_hash.mjs.
 - Done: simcore (all systems), simffi (C and wasm), simcli (`check watch hash save ask bundle`), full first data set, docs/API.md.
 - Build: `cargo build --release`; wasm: `cargo build --release -p simffi --target wasm32-unknown-unknown`; look at a week: `target/release/simcli watch --days 7`; compare wasm: `node tools/wasm_hash.mjs 7 --compare`.
 - `--profile careful` = release speed with overflow and debug checks; use it for soaks.
-- Next: simcli soak and sweep (crates/simcli/src/soak.rs, test_room.rs), then crates/simcore/tests, then tune behaviour from the logs (sleep timing, cleaning time, couples), then docs/CONTENT.md.
+- Tests: `cargo test --release -p simcli` (12, all in crates/simcli/src/tests.rs). `simcli sweep` runs every interaction on every object; `simcli soak --households 100 --days 28 --threads 2` reports how families live; `simcli watch --family --seed N` shows one of them.
+- Next: read watch logs and fix silly things, 28-day soak, docs/CONTENT.md, PARITY.md statuses.
 
 ## Client
 Owner paths: client/** (not client/src/characters), root package.json, tools/start.mjs, tools/shots.

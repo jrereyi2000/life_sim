@@ -12,6 +12,8 @@ export function debugApi(world: World, loop: SimLoop, ui: UI, bundle: Record<str
     async frames(n = 1, dt = 1 / 30, sim = false) { for (let i = 0; i < n; i++) { if (sim) loop.frame(dt); world.frame(dt); ui.frame(dt); await new Promise(r => requestAnimationFrame(r)); } },
     async photo() { if (world.view.webgpu) await world.view.photograph(); },
     cam(x: number, z: number, o: { dist?: number; yaw?: number; pitch?: number; level?: number } = {}) { world.cam.follow = null; world.cam.goto(x, z, { ...o, now: true }); },
+    /** Where a point of the world is on the page. */
+    screen(x: number, y: number, z: number) { const v = world.cam.target.clone().set(x, y, z).project(world.view.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
     settled: (ms?: number) => world.settled(ms),
     cmd: (c: any) => loop.command(c), q: (q: any) => loop.query(q),
     person(id: number) { return loop.b.p.find(p => p.id === id); },
