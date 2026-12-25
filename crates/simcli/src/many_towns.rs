@@ -43,6 +43,7 @@ struct Town {
     debt: u32,
     slow: [u64; 6],
     worst: f64,
+    spikes: Vec<String>,
     ns: u64,
     rows: Vec<(Vec<usize>, Vec<f32>)>,
     couples: usize,
@@ -78,6 +79,9 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32, shuffle: bool) -> Town {
         o.ns += ns;
         let ms = ns as f64 / 1e6;
         o.worst = o.worst.max(ms);
+        if ms >= 12.0 {
+            o.spikes.push(format!("{:.0} ms day {} {}", ms, day(s.w.tick), hhmm(s.w.tick)));
+        }
         o.slow[[1.0, 2.0, 4.0, 8.0, 16.0].iter().position(|x| ms < *x).unwrap_or(5)] += 1;
         for e in std::mem::take(&mut s.w.events) {
             if e["k"] == "start" && e["by"] == "auto" {
@@ -267,6 +271,7 @@ pub fn run(d: Arc<Defs>, a: &Args) {
         all.iter().map(|t| t.ns).sum::<u64>() as f64 / 1e6 / slow.iter().sum::<u64>().max(1) as f64,
         all.iter().map(|t| t.worst).fold(0.0, f64::max), slow[0], slow[1], slow[2], slow[3], slow[4], slow[5]
     );
+    println!("slowest: {}", all.iter().flat_map(|t| t.spikes.iter().take(6).cloned()).collect::<Vec<_>>().join(", "));
     let rows: Vec<_> = all.iter().enumerate().filter(|(i, _)| *i >= 2 || n < 4).flat_map(|(_, t)| t.rows.clone()).collect();
     println!("{} grown-ups and teens; only what they do, say, where and with whom, no moods", rows.len());
     println!("{}", soak::readable(&d, &rows, &names(&d), a.has("verbose")).1);

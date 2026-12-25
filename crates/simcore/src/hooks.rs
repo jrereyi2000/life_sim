@@ -504,7 +504,12 @@ impl World {
         });
         let (c, cl, pos) = match crib.and_then(|c| self.objects.get(c)) {
             Some(o) => (o.id, o.level, o.pos()),
-            None => (0, l, at + forward(yaw) * 0.4),
+            None => {
+                // On the floor, where there is room to kneel down beside them.
+                let ahead = at + forward(yaw) * 0.4;
+                let spot = if self.standable(lot, l, ahead, pid) && !self.wall_between(lot, l, ahead, at) { Some(ahead) } else { self.free_spot_near(pid, 0.35, 1.6, None).map(|x| x.end) };
+                (0, l, spot.unwrap_or(at))
+            }
         };
         let q = self.pm(b);
         (q.carrier, q.lot, q.l, q.x, q.z) = (c, lot, cl, pos.x, pos.z);

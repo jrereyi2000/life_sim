@@ -134,7 +134,15 @@ impl World {
                 self.event(json!({"t": self.tick, "k": "fixed", "who": 0, "object": o}));
             }
         }
-        for (_, def) in self.shortages(d, home).into_iter().take(2) {
+        self.fill_shortages(d, home);
+    }
+
+    fn fill_shortages(&mut self, d: &Defs, home: u32) {
+        let lot = self.homes.get(home).map(|h| h.lot).unwrap_or(0);
+        if lot == 0 {
+            return;
+        }
+        for (_, def) in self.shortages(d, home).into_iter().take(1) {
             if def.is_none() {
                 continue;
             }
@@ -201,7 +209,7 @@ impl World {
             }
             let Some(p) = ok else { continue };
             tries += 1;
-            if tries > 90 {
+            if tries > 6 {
                 return false;
             }
             let Ok((_, ids)) = self.place(d, lot, def, lv, p.x, p.z, rot, "") else { continue };
@@ -228,12 +236,20 @@ impl World {
         self.objects.iter().filter(|o| o.lot == lot).map(|o| (0..o.used.len()).filter(|s| self.slot_ok(d, lot, o.id, *s as u8)).count()).sum()
     }
 
-    pub fn day_shop(&mut self, d: &Defs) {
-        for home in self.homes.iter().filter(|h| h.lot != 0 && !h.members.is_empty()).map(|h| h.id).collect::<Vec<_>>() {
+    /// Once a minute early in the morning: one household after the other looks at what it lacks.
+    pub fn shop_minute(&mut self, d: &Defs) {
+        let k = (minute(self.tick) as usize).wrapping_sub(361);
+        let l: Vec<u32> = self.homes.iter().filter(|h| h.lot != 0 && !h.members.is_empty()).map(|h| h.id).collect();
+        if let Some(home) = l.get(k % l.len().max(1)).copied() {
             if self.played(home) || !self.settings.neighbours {
-                continue;
+                return;
             }
-            self.furnish(d, home);
+            // Trying places is slow work, so a few at a time, several rounds each morning.
+            if k < l.len() {
+                self.furnish(d, home);
+            } else {
+                self.fill_shortages(d, home);
+            }
         }
     }
 

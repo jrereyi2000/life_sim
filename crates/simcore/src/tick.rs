@@ -44,6 +44,9 @@ impl World {
         }
         if t % TICKS_PER_MIN == 0 {
             self.party_minute(d);
+            if (361..440).contains(&minute(t)) {
+                self.shop_minute(d);
+            }
             self.fire_minute(d);
         }
         if t % TICKS_PER_HOUR == 0 {
@@ -70,7 +73,6 @@ impl World {
                 self.day_bonds(d);
                 self.day_life(d);
                 self.day_family(d);
-                self.day_shop(d);
             }
         }
     }
