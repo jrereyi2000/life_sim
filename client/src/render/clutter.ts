@@ -33,7 +33,7 @@ class Shapes {
 /** Things that show that somebody lives here: jars, books, towels, magnets, shoes, toys. Only looks; the sim knows nothing of them, so they keep off the places where it puts things and people. */
 export class Clutter {
   readonly group = new THREE.Group();
-  private lots = new Map<number, { key: string; levels: THREE.Group[] }>(); private tops = new Map<string, { p: Float32Array; i: ArrayLike<number> } | null>(); stamp = 0;
+  private lots = new Map<number, { key: number; levels: THREE.Group[] }>(); private tops = new Map<string, { p: Float32Array; i: ArrayLike<number> } | null>(); stamp = 0;
   /** A house was furnished in the last call. */
   busy = false;
   constructor(private store: ModelStore, private lib: MaterialLibrary, private placed: Map<number, Placed>, private amount: 1 | 2) { this.group.name = 'clutter'; }
@@ -47,11 +47,11 @@ export class Clutter {
   }
 
   /** Show the clutter of the houses near the point looked at; build at most one house per call. */
-  update(_target: THREE.Vector3, active: number, level: number, roof: boolean, dist: number, home: (lot: number) => Home | null, near: (lot: number) => number) {
-    const ids = new Set<number>(); for (const p of this.placed.values()) if (p.s.lot > 0) ids.add(p.s.lot);
-    this.busy = false; let built = false; for (const id of ids) {
+  update(_target: THREE.Vector3, active: number, level: number, roof: boolean, dist: number, home: (lot: number) => Home | null, near: (lot: number) => number, ids: Map<number, unknown>) {
+    
+    this.busy = false; let built = false; for (const id of ids.keys()) {
       const show = dist < 45 && near(id) < 16 && !(roof && dist > 18); let e = this.lots.get(id);
-      if (show && !built && (!e || e.key !== String(this.stamp))) { if (e) this.drop(e.levels); const h = home(id); const lv = h ? this.build(id, h) : []; if (lv) { e = { key: String(this.stamp), levels: lv }; this.lots.set(id, e); lv.forEach(g => this.group.add(g)); built = this.busy = true; } }
+      if (show && !built && (!e || e.key !== this.stamp)) { if (e) this.drop(e.levels); const h = home(id); const lv = h ? this.build(id, h) : []; if (lv) { e = { key: this.stamp, levels: lv }; this.lots.set(id, e); lv.forEach(g => this.group.add(g)); built = this.busy = true; } }
       e?.levels.forEach((g, l) => { g.visible = show && (id !== active || roof || l <= level); });
     }
     for (const [id, e] of this.lots) if (!ids.has(id)) { this.drop(e.levels); this.lots.delete(id); }

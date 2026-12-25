@@ -197,13 +197,13 @@ export class Person3D {
     for (const x of ['l', 'r'] as const) {
       const f = this.feet[x], a = J['foot_' + x], A = a * 3; let tx = P[A], ty = P[A + 1] + this.bow[0], tz = P[A + 2] + this.bowBack, dq = 0, w = 1; const goal = s.feet?.[x];
       if (goal) { toLocal(goal, v0); tx = v0[0]; ty = v0[1] + rig.tp[A + 1] * this.built.scale[a]; tz = v0[2]; f.on = false; }
-      else if (seated) { void dX; void dZ; ty = P[A + 1] - dY + footDrop; const hip = J['thigh_' + x] * 3, len = Math.hypot(tx - P[hip], ty - P[hip + 1], tz - P[hip + 2]), lim = (rig.tp[J['thigh_' + x] * 3 + 1] - rig.tp[A + 1]) * this.built.legScale; w = (1 - ss(.99, 1.12, len / lim)) * (1 - this.outW); f.on = false; }
-      else if (still && c.planted(x, tm)) {
+      else if (seated) { void dX; void dZ; ty = P[A + 1] - dY + footDrop; const hip = J['thigh_' + x] * 3, len = Math.hypot(tx - P[hip], ty - P[hip + 1], tz - P[hip + 2]), lim = (rig.tp[J['thigh_' + x] * 3 + 1] - rig.tp[A + 1]) * this.built.legScale; w = (1 - ss(.99, 1.12, len / lim)) * (1 - this.outW); if (w < .5) f.on = false; }
+      if (!goal && (still || seated && w > .5) && c.planted(x, tm)) { // feet stay on their spot and take a small step when the body has moved on
         const wx = s.pos.x + cy * tx + sy * tz, wz = s.pos.z - sy * tx + cy * tz; if (!f.on) { f.on = true; f.x = wx; f.z = wz; f.yaw = s.yaw; f.k = 1; }
-        const other = this.feet[x === 'l' ? 'r' : 'l'], off = Math.hypot(wx - f.x, wz - f.z); if (off > 1.2) { f.x = wx; f.z = wz; f.yaw = s.yaw; f.k = 1; } if (f.k >= 1 && other.k >= 1 && (off > .085 || Math.abs(wrapPi(s.yaw - f.yaw)) > .5)) { f.fx = f.x; f.fz = f.z; f.fyaw = f.yaw; f.k = 0; }
-        let lx = f.x, lz = f.z, lyaw = f.yaw, lift = 0; if (f.k < 1) { f.k = Math.min(1, f.k + dt / .26); const u = ss(0, 1, f.k); f.x = wx; f.z = wz; f.yaw = s.yaw; lx = f.fx + (wx - f.fx) * u; lz = f.fz + (wz - f.fz) * u; lyaw = f.fyaw + wrapPi(s.yaw - f.fyaw) * u; lift = Math.sin(u * Math.PI) * .055; }
+        const other = this.feet[x === 'l' ? 'r' : 'l'], off = Math.hypot(wx - f.x, wz - f.z); if (off > 1.2) { f.x = wx; f.z = wz; f.yaw = s.yaw; f.k = 1; } if (f.k >= 1 && other.k >= (off > .2 ? .6 : 1) && (off > .085 || Math.abs(wrapPi(s.yaw - f.yaw)) > .5)) { f.fx = f.x; f.fz = f.z; f.fyaw = f.yaw; f.k = 0; }
+        let lx = f.x, lz = f.z, lyaw = f.yaw, lift = 0; if (f.k < 1) { f.k = Math.min(1, f.k + dt / (off > .2 ? .19 : .26)); const u = ss(0, 1, f.k); f.x = wx; f.z = wz; f.yaw = s.yaw; lx = f.fx + (wx - f.fx) * u; lz = f.fz + (wz - f.fz) * u; lyaw = f.fyaw + wrapPi(s.yaw - f.fyaw) * u; lift = Math.sin(u * Math.PI) * .055; }
         const px = lx - s.pos.x, pz = lz - s.pos.z; tx = cy * px - sy * pz; tz = sy * px + cy * pz; ty += lift; dq = wrapPi(lyaw - s.yaw);
-      } else {
+      } else if (seated) f.on = false; else if (!goal) {
         f.on = false; if (c.meta.group === 'move' && s.speed > .05) { // the ball of the foot stays where it came down until it leaves the ground
           const B = J['ball_' + x] * 3, wx = s.pos.x + cy * P[B] + sy * P[B + 2], wz = s.pos.z - sy * P[B] + cy * P[B + 2], down = (f.bon || c.planted(x, tm)) && P[B + 1] < rig.tp[B + 1] * this.built.scale[J['ball_' + x]] + .010;
           if (down && !f.bon) { f.bon = true; f.bx = wx + f.ox; f.bz = wz + f.oz; } if (!down) f.bon = false;

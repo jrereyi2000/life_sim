@@ -188,7 +188,7 @@ export class PeopleLayer {
     if (!h.up) {
       if (g < h.step) { // to the spot in front of the seat, turning round
         stage('step'); const k = g / h.step, to = sit.clone().addScaledVector(face, 0.26 + h.extra - (h.lie ? 0 : h.scoot)); target.copy(h.from).lerp(to, k * k * (3 - 2 * k)); target.y = floor; slideAt(ease(k * 1.6));
-        a.yaw = h.yaw0 + wrap(syaw - h.yaw0) * ease(k * 1.1); st.clip = 'idle'; st.clipTime = now / 10; st.loop = true; st.posture = 'stand'; const v = h.from.distanceTo(to) / h.step; if (v > 0.55) { st.clip = 'walk'; st.speed = v; } return true;
+        a.yaw = h.yaw0 + wrap(syaw - h.yaw0) * ease(k * 1.1); st.clip = 'idle'; st.clipTime = now / 10; st.loop = true; st.posture = 'stand'; if (h.from.distanceTo(to) / h.step > 1.4) { st.clip = 'walk'; st.speed = 1.4; } return true; // a few small steps, the feet do the rest
       }
       if (g < h.step + SIT) { stage('sit'); seated('sit_down', 1.6, (g - h.step) / SIT, true); return true; }
       if (h.lie) { if (g < h.step + SIT + LIE) { stage('lie'); lying('lie_down', (g - h.step - SIT) / LIE, 2.4); return true; } return false; }

@@ -235,6 +235,7 @@ export class World {
   }
   /** Metres from the camera to the edge of a lot. */
   private lotFar(id: number): number { const l = this.lots.get(id)?.view.lot, c = this.view.camera.position; return l ? Math.hypot(Math.max(l.x - c.x, 0, c.x - l.x - l.w), Math.max(l.z - c.z, 0, c.z - l.z - l.d), Math.max(0, c.y - 6)) : 1e9; }
+  private far = (id: number) => this.lotFar(id);
   private aimWalls(now = false) {
     const lot = this.lotAt(this.cam.target.x, this.cam.target.z);
     let id = lot?.id ?? 0;
@@ -280,7 +281,7 @@ export class World {
     this.objects.update(dt, minute);
     if (!this.looseKey) this.placeItems(loop.b);
     this.people.perFrame = this.instant ? 99 : 1; this.people.pace = loop.pace; this.people.update(dt, loop.now, loop.people()); this.ghosts.update(loop.pace ? Math.min(0.1, dt * Math.min(3, loop.pace)) : 0, loop, this.people.make, this.instant);
-    this.mirror?.update(view.camera.position); do this.clutter?.update(cam.target, this.activeLot, cam.level, this.showRoof, cam.dist, this.homeOf, id => this.lotFar(id)); while (this.instant && this.clutter?.busy); this.extras.update(dt);
+    this.mirror?.update(view.camera.position); do this.clutter?.update(cam.target, this.activeLot, cam.level, this.showRoof, cam.dist, this.homeOf, this.far, this.lots); while (this.instant && this.clutter?.busy); this.extras.update(dt);
     this.ground.update(view.camera.position, cam.target, cam.dist);
     // lamps and soft light
     this.effects.sources = [...this.objects.sources(), ...this.extras.smoke(view.camera.position)]; this.effects.update(this.reducedMotion ? dt * 0.4 : dt, view.camera);
