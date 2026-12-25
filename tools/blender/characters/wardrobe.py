@@ -14,8 +14,29 @@ def bodice(depth, slv, bottom, width=.075, straps=None):
     f = np.minimum(np.minimum(neck(depth, width), sleeve(slv)), hem(bottom)); f = np.where((LW > .9) & (Y < bottom - .05), -1, f)
     if straps: f = np.minimum(f, np.where(Y > 1.27, straps + .030 + .060 * ss(1.40, 1.27, Y) - X, 1.))
     return f
+def crease(P):
+    """real folds: rings pushed together at the elbow and over the cuff, slack above the waist"""
+    x, y, z = P.T; an = np.arctan2(z, np.abs(x)); arm = (AW > .5) * (.0050 * np.exp(-((ARM - .455) / .055)**2) * np.sin(ARM * 190 + 1.3 * np.sin(y * 60) + x * 9) + .0045 * np.exp(-((ARM - .625) / .035)**2) * (1 + np.sin(ARM * 170 + 2 * np.sin(z * 70))) + .003 * np.exp(-((ARM - .26) / .05)**2) * np.sin(ARM * 120 + y * 70))
+    return arm + (AW < .5) * .0040 * np.exp(-((y - 1.06) / .07)**2) * np.sin(y * 125 + 1.6 * np.sin(an * 3 + 1) + 14 * x)
+def buttons(ys, r=.0058, off=.0125, x=0.):
+    """small domed discs down the front"""
+    def f():
+        ms = []
+        for y in ys:
+            o = np.array([[x, y, .3]]); d = np.array([[0, 0, -1.]]); t = np.array([.0]);
+            for _ in range(40): t = t + body(o + d * t[:, None]) * .8
+            c = (o + d * t[:, None])[0] + [0, 0, off]; a = np.arange(9) / 9 * 2 * np.pi; ring = lambda q, h: c + np.stack([np.cos(a) * q, np.sin(a) * q, np.full(9, h)], 1); V = np.concatenate([ring(r, -.002), ring(r, .0012), ring(r * .72, .0022), (c + [0, 0, .0014])[None]]); T = [[i + k * 9, (i + 1) % 9 + k * 9, i + 9 + k * 9] for k in (0, 1) for i in range(9)] + [[(i + 1) % 9 + k * 9, (i + 1) % 9 + 9 + k * 9, i + 9 + k * 9] for k in (0, 1) for i in range(9)] + [[18 + i, 18 + (i + 1) % 9, 27] for i in range(9)]; b, w = bindto(np.repeat(c[None], len(V), 0)); ms.append(M(V, np.array(T), b, w).set(zone=.6, rough=.35, weave=0, fold=0))
+        return join(*ms)
+    return f
+def pocket(cx, cy, w=.038, h=.044, off=.0125):
+    """patch pocket on the chest: a thin curved plate with a stitched upper edge"""
+    def f():
+        u, v = np.meshgrid(np.linspace(-1, 1, 6), np.linspace(1, -1, 6)); X2 = cx + u.ravel() * w; Y2 = cy + v.ravel() * h - np.where(v.ravel() < -.9, (1 - np.abs(u.ravel())) * .008, 0); o = np.stack([X2, Y2, 0 * X2 + .3], 1); t = np.zeros(len(o))
+        for _ in range(40): t = t + body(o - np.array([0, 0, 1.]) * t[:, None]) * .8
+        P = o - np.array([0, 0, 1.]) * t[:, None]; e = np.maximum(np.abs(u), np.abs(v)).ravel() > .99; P[:, 2] += off + np.where(e & (v.ravel() < .99), -.004, .0015); m = grid(P.reshape(6, 6, 3), closed=False); return m.set(rough=.88, weave=.5, fold=.2)
+    return f
 def top_off(o, blouse=0., slv=0., bust=.0):
-    return lambda P: o + blouse * ss(1.24, 1.02, P[:, 1]) * (AW < .5) + slv * AW * ss(.25, .6, ARM) + .004 * ss(.05, .0, np.abs(P[:, 1] - 1.0)) * (AW < .5)
+    return lambda P: o + blouse * ss(1.24, 1.02, P[:, 1]) * (AW < .5) + slv * AW * ss(.25, .6, ARM) + .009 * ss(1.06, 1.0, P[:, 1]) * (AW < .5) + crease(P)
 def bands(m, fs):
     """second tint zone where any field is > 0, with crisp edges"""
     for f in fs:
@@ -41,14 +62,14 @@ def bodyneck(y, th):
     for _ in range(40): t = t - body(o + d * t[:, None]) * .7
     return np.clip(t, .04, .085)
 top('tee', bodice(.030, .36, .915, .078), top_off(.008, .010, .012), zones=[neckz(.030, .078)], weave=.35)
-top('polo', bodice(.012, .37, .925, .07), top_off(.007, .009, .010), zones=[cuff(.352), placket(.012)], extra=[collar()], weave=.6)
-top('shirt', bodice(.014, .715, .925, .07), top_off(.008, .010, .008), zones=[cuff(.67), placket(.012)], extra=[collar()], weave=.4, fold=.7)
-top('suit_shirt', bodice(.014, .715, .935, .07), top_off(.005, .003, .003), zones=[placket(.010)], extra=[collar()], weave=.2, fold=.3)
+top('polo', bodice(.012, .37, .925, .07), top_off(.007, .009, .010), zones=[cuff(.352)], extra=[collar(), buttons([1.445, 1.405, 1.365])], weave=.6)
+top('shirt', bodice(.014, .715, .925, .07), top_off(.008, .010, .008), zones=[cuff(.67)], extra=[collar(), buttons([1.44, 1.365, 1.29, 1.215, 1.14, 1.065, .99]), pocket(.085, 1.325)], weave=.4, fold=.7)
+top('suit_shirt', bodice(.014, .715, .935, .07), top_off(.005, .003, .003), zones=[], extra=[collar(), buttons([1.44, 1.365, 1.29, 1.215, 1.14, 1.065], off=.009)], weave=.2, fold=.3)
 top('sweater', bodice(.018, .725, .925, .072), top_off(.013, .012, .010), 12, zones=[neckz(.018, .072, .020), cuff(.665), hemz(.965)], weave=1, rough=.95, fold=.3)
 top('blouse', np.minimum(bodice(.055, .70, .925, .060), 1), top_off(.009, .016, .018), 10, zones=[cuff(.672)], weave=.15, rough=.55, fold=.8)
 top('tank', bodice(.070, .175, .925, .070, straps=.075), top_off(.005, .005), 5, zones=[], weave=.6, fold=.3)
 top('scrubs_top', np.minimum(bodice(.075, .37, .885, .050), 1), top_off(.010, .013, .014), 10, zones=[neckz(.075, .050, .014)], weave=.35, fold=.6)
-top('pyjama_top', bodice(.050, .70, .905, .050), top_off(.010, .013, .010), 10, zones=[cuff(.675), placket(.011), neckz(.05, .05, .013)], weave=.2, rough=.7, fold=.8)
+top('pyjama_top', bodice(.050, .70, .905, .050), top_off(.010, .013, .010), 10, zones=[cuff(.675), neckz(.05, .05, .013)], extra=[buttons([1.38, 1.29, 1.20, 1.11, 1.02], off=.015), pocket(.085, 1.31, off=.015)], weave=.2, rough=.7, fold=.8)
 def hood():
     f = lambda P: smax(smin(blob(P, (0, 1.470, -.115), (.085, .055, .040), rotx(-25)), np.sqrt((np.sqrt((P[:, 0] / 1.0)**2 + ((P[:, 2] + .040) * 1.0)**2) - .083)**2 + ((P[:, 1] - 1.468 - .25 * (-.03 - P[:, 2])) * 1.0)**2) - .018, .03), P[:, 2] - .045, .02)
     return solid(f, (-.15, 1.36, -.2), (.15, 1.6, .1), .008, 900, sym=False).set(zone=0, rough=.95, weave=.7, fold=.4)
