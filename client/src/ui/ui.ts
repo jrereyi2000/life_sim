@@ -156,6 +156,7 @@ export class UI {
     const c = this.world.canvas;
     c.addEventListener('pointerdown', e => { this.down = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button }; this.closeMenu(); if (this.build.on) this.build.pointer('down', e); });
     c.addEventListener('pointermove', e => { if (this.build.on) { this.build.pointer('move', e); return; } this.hoverAt(e); });
+    addEventListener('pointerdown', e => { if (this.menu && e.target !== c && !this.menu.contains(e.target as Node)) this.closeMenu(); }, true);
     addEventListener('pointerup', e => {
       if (this.build.on) { if (this.down.b >= 0) this.build.pointer('up', e); this.down.b = -1; return; }
       if (e.target !== c || this.down.b !== 0 || Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) > 6) return;
