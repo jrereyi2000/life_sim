@@ -88,10 +88,38 @@ Food: `meal_start` `meal_cook` `meal_plate` `call_table` `meal_make` `seat_for_f
 `own_when`: like `when`, but only for people deciding on their own; the player may always ask for it.
 Tones: friendly, funny, deep, mean, romantic, family, kid. `chance` is for a neutral stranger; tone of the talk, traits, moods, skill, friendship and feelings move it. `pair` plays a two-person clip. **Romantic socials must have `ages` and `to` of young_adult and older only**: a test checks the data, and the core refuses romance that involves anyone younger whatever the data says. Lines may use `{you} {me} {they} {them} {their} {who} {topic} {thing} {dish} {place} {animal} {job} {day}`. All writing is our own.
 
+## Words
+`texts.json` is a list of lines per key. Whatever has been said between two people, or written by one, does not come back until about 60 (talk) or 90 (diary) other lines were used, so ten lines per common thing are few and fifteen are good. `key@trait` holds lines only people with that trait use; they get two turns in five.
+
+| key | used for |
+|---|---|
+| `say_<social>` | more lines for a social, besides its own `lines` |
+| `yes_<social>`, `no_<social>` | answers to that very social (two times in three), else `yes_<tone>`, `no_<tone>` |
+| `note_<what>` | one sentence for tonight's diary: `note_buff_<moodlet>` (for moodlets with `diary`), `note_feel_<feeling>`, `note_label_<label>`, `note_skill_<skill>`, `note_party_great` ... |
+| `day_end`, `day_quiet`, `day_<mood>`, `day_love_new` ... | the last line of a day |
+
+A diary entry is the two or three heaviest notes of the day (`weight` 1 to 3) in the order they happened, plus a last line; weight 4 and 5 are entries of their own at once. Notes may use `{you}` (first person: "I told {you}"), `{what}` and all words of socials. Write in the first person, never a number or a label. After `{they}` use only verbs that are the same for "she" and "they" ("{they} would laugh").
+
 ## A trait
+`group` (`feelings`, `hobby`, `social`, `habits`) is required, and `excludes` has to stand on both traits.
 Give it at least one thing that shows from outside: an `activities` factor of 2.5 or more, a `during` or `after` moodlet, or another bedtime. The soak prints how well each trait can be told from behaviour; under 60 % it is only a word on a panel.
 
 Small habits (`interactions/self.json`: humming, straightening pictures, practising a wink) are the cheapest way: a short interaction on `"me"` with `base` near 0 and one or two traits at 10 or more. `simcli townsoak --towns 6 --days 14` prints the readability per trait in the town.
+
+## A career
+```json
+{"id":"bakery","name":"Bakery","desc":"Up at four, home by noon.","kind":"adult","venue":"","mood":"happy",
+ "task":{"text":"Cook something at home","activities":["cook"],"interactions":[],"minutes":20},
+ "ranks":[{"title":"Flour carrier","pay":10,"hours":[5,12],"days":[0,1,2,3,4],"needs":{}}],
+ "anecdotes":["The bread rose. So did I, eventually."],"likes":{"early_bird":2,"foodie":2}}
+```
+`kind` `adult` has exactly 10 `ranks` (the example shows one), `teen` up to 5. `needs` = skills for the step to this rank. `venue` = kind of lot where the work is seen (then `stations` = tags of the things they work at), `""` = out of town by bus. Titles stand in sentences ("I am a flour carrier now"): begin them with a noun, or add the first word to `as_job` in `diary.rs`. The daily `task` counts fully when the player orders it, a quarter when they do it by themselves.
+
+## A cast
+`data/casts/harbour_folk.json` is the example to copy: `households` with `people` (`key` = short name for `ties`, everything but `stage` and `first` may be left out), `ties` by key or by the full name of somebody in the town, `news` for the paper. Alderwick has one free home; households without one are named in `left_out` of the answer, so move somebody out or give `homes` first.
+
+## Clips
+`data/anims.json` lists every clip with its `group`, `seconds` and a description; `simcli check` refuses others. Pair clips end in `_a` and `_b`.
 
 ## A party goal
 `{"id","text","hit","need","points"}`. `hit`: `arrive` `eat` `together` (most people at the table at once) `talk` (exchanges that went well) `tone:funny` `act:dance` (an activity or interaction) `candles` `gift` `kiss` `vows`. Points of all goals add to 100; `tiers` are chosen by `score`.

@@ -349,6 +349,9 @@ impl Defs {
             }
         }
         for t in &self.traits {
+            if !["feelings", "hobby", "social", "habits"].contains(&t.group.as_str()) {
+                e.push(format!("traits > {}: group \"{}\" is none of feelings, hobby, social, habits", t.id, t.group));
+            }
             for x in &t.excludes {
                 let back = &self.traits[x.i()];
                 let me = TraitKey::find(&self.names, &t.id).unwrap_or_default();
@@ -358,8 +361,16 @@ impl Defs {
             }
         }
         for c in &self.careers {
-            if c.ranks.is_empty() {
-                e.push(format!("careers > {}: needs at least one rank", c.id));
+            let most = if c.kind == "adult" { 10 } else { 5 };
+            if c.ranks.is_empty() || c.ranks.len() > most || c.kind == "adult" && c.ranks.len() != most {
+                e.push(format!("careers > {}: has {} ranks; a career for adults has 10, one for teens and school 1 to 5", c.id, c.ranks.len()));
+            }
+        }
+        for k in self.texts.keys() {
+            if let Some((_, t)) = k.split_once('@') {
+                if !self.traits.iter().any(|x| x.id == t) {
+                    e.push(format!("texts > {k}: there is no trait \"{t}\""));
+                }
             }
         }
         for s in &self.socials {
