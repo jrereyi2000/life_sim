@@ -27,8 +27,8 @@ def hairs(name, *ms, slot='hair', weights=None, lods=(.5, .16)):
                 C = m.cols; sg = m.per // (2 * (C - 1)); n = len(m.T) // m.per; rows = np.unique(np.round(np.linspace(0, sg, 3 if lo else max(3, sg // 2 + 1))).astype(int)); q = []; cs = (0, C - 1) if lo else range(C)
                 for a, b in zip(rows[:-1], rows[1:]):
                     for x, y in zip(list(cs)[:-1], list(cs)[1:]): q += [a * C + x, a * C + y, b * C + x, a * C + y, b * C + y, b * C + x]
-                t = (np.array(q)[None] + np.arange(0, n, 2 if lo else 1)[:, None] * (sg + 1) * C + c).reshape(-1, 3)
-            elif len(t) > 150: t = simplify(m.V, m.T, max(80, int(len(t) * (.12 if lo else .30))), m.V) + c
+                t = (np.array(q)[None] + np.arange(0, n, 1)[:, None] * (sg + 1) * C + c).reshape(-1, 3)
+            elif len(t) > 150: t = simplify(m.V, m.T, max(170 if lo else 260, int(len(t) * (.12 if lo else .30))), m.V) + c
             elif lo: t = t[:0] if hasattr(m, 'per') and len(ms) > 6 else t
             c += len(m.V); out.append(t)
         return np.concatenate(out)

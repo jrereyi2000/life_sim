@@ -28,8 +28,9 @@ Owner: tools/blender/characters, assets/characters, assets/anims, client/src/cha
 - Look: `node tools/blender/characters/labshot.cjs out.jpg cells.json 4 300 400`; sheets in docs/img/characters.
 - Client: set `factory.camera`; give `pos` = seat or bed during sit_down, stand_up, lie_down, get_up.
 - Look pass done: hair of solid locks (`locks` in wearkit.py), collars, buttons, pockets, folds, outfit colour sets (`SETS` in looks.ts), broader men, children, wrinkles for elders (bake.ts), pair clips for any two sizes (`stoop`, `pairHands` in person.ts), clothes LODs that keep hems (`collapse` in meshtools.py).
-- Numbers: 26K-32K triangles within 5 m, 10K-15K to 18 m, 3K-6K beyond; 4/4/1 draws; wardrobe.glb 6.1 MB (2.7 MB gzip); update 0.1 ms, build 60-100 ms.
-- Next (polish): near level to 20K (the skin alone is up to 18K), hands and wrists in talk clips, LOD2 dress waist and collars, inner shirt edge of the cardigan, more clothes shapes.
+- Second look pass done (heads, hair, clothes): [x] `sculpt.py` = neck, trapezius, collarbones, jaw, cheeks, nose [x] proportions in looks.ts/bake.ts (head 1.07, wider shoulders, shorter neck) [x] hair of single strands that fray at the tips (materials.ts), loose hairs [x] collars, seams (`groove`), hanging cloth (bake.ts), denim, 4 patterns [x] new: henley jumper denim_jacket pleated_skirt wide_trousers [x] `FACES`, sheet docs/img/characters/faces.jpg (`who` in a lab cell).
+- Numbers (`lab.stats`): 16K-21K triangles within 5 m (full beard + shirt 23.6K), 9K-12.5K to 18 m, 3K-4.9K beyond; 4/4/1 draws; wardrobe.glb 5.8 MB; build 40-70 ms.
+- Next (polish): coarse curls (flat strips), folds drawn by the cloth shader look like contour lines in hard light, white dots where a pattern meets the arm seam, blazer without a real shoulder pad, skin colour zones could be stronger; the creator (client/src/creator, other owner) has no names for patterns 5-8 and the new clothes yet.
 
 ## Level 1
 Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, tools/wasm_hash.mjs.

@@ -29,7 +29,8 @@ For `sit_down`, `stand_up`, `lie_down`, `get_up`: give `pos` = the seat or bed f
 Pairs find each other: when two `Person3D` in the same parent play `x_a` and `x_b` within `distance` + 0.45 m, the taller one bends the knees and back and steps in, and the hands meet (handshake, high five, give, hold hands) or lie on the partner's body (hug, kiss, comfort, dance). Nothing to do in the client.
 
 ## Meshes
-- `body.glb`: one body, 9.1K points. `extras.src` maps split vertices to body points; `part` 0 skin, 1 lids and inner lips, 2 mouth, 3 teeth, 4 tongue. Two smaller index lists (LOD1, LOD2) share the vertices.
+- `body.glb`: one body, 9.1K points. `extras.src` maps split vertices to body points; `part` 0 skin, 1 lids and inner lips, 2 mouth, 3 teeth, 4 tongue. `indices` holds every triangle (for normals); `extras.lods` = three smaller index lists that are drawn.
+- `sculpt.py` shapes face, neck and shoulders on top of the implicit body (`export_body.styled`), without changing points or texture layout; `fine()` in it writes lines into the normal map. The untouched bake is /tmp/alderwick_chars/skin_normal_base.webp: only a full `export_body.py` (8 min) makes it again.
 - `wardrobe.glb`: one mesh per part, `extras.slot` = top bottom dress over shoes hair brows lashes beard glasses hat. `_BIND` and `_BW` tie each vertex to three body points, so every body and face shape also moves clothes and hair. `_ZONE`: 1 = second colour. `_AUX`: cloth (pattern, roughness, weave, folds), hair (strand id, 1 = lock 0 = cap, shade, 1 = solid 0 = thin card). `extras.hide`: body points covered by the part. `extras.hung`: skirt, gets the shape `sit` when thighs bend.
 
 ### Shape names
@@ -49,8 +50,8 @@ Pairs find each other: when two `Person3D` in the same parent play `x_a` and `x_
   "outfits": { "work": { "top": "shirt", "bottom": "chinos" } } }
 ```
 - Numbers are 0..1 with 0.5 = average; `shape` takes the slider names above, -1..1. Missing fields get defaults, unknown ones are kept.
-- hair: bob crop curls bun long waves buzz braids ponytail quiff afro pixie bald. beard: none stubble short_beard full_beard moustache. pattern: 0 plain, 1 stripes, 2 check, 3 dots, 4 pinstripe.
-- top: tee polo shirt sweater hoodie blouse cardigan tank blazer. bottom: jeans chinos joggers leggings shorts skirt long_skirt. dress (replaces both): sundress long_dress sheath. shoes: sneakers boots loafers heels sandals slippers. glasses: round square. hat: beanie cap sunhat.
+- hair: bob crop curls bun long waves buzz braids ponytail quiff afro pixie bald. beard: none stubble short_beard full_beard moustache. pattern: 0 plain, 1 stripes, 2 check, 3 dots, 4 pinstripe, 5 knitted zigzag bands, 6 gingham, 7 thin stripes, 8 flowers.
+- top: tee polo shirt sweater hoodie blouse cardigan tank blazer henley jumper denim_jacket. bottom: jeans chinos joggers leggings shorts skirt long_skirt pleated_skirt wide_trousers. dress (replaces both): sundress long_dress sheath. shoes: sneakers boots loafers heels sandals slippers. glasses: round square. hat: beanie cap sunhat.
 - Outfit names: everyday work formal sport sleep swim bath, and the uniforms medic, apron. `outfits.<name>` overrides fields for one of them.
 - Stages: baby (a wrapped bundle) toddler child teen young_adult adult elder. The stage sets height, proportions and the child or elder shape.
 
@@ -60,7 +61,7 @@ const factory = await CharacterFactory.load('assets/', 'high'); factory.camera =
 const p = new Person3D(factory, appearance, 'adult', 'everyday'); scene.add(p.object);
 p.update(dt, state); p.wear('sleep'); p.setAppearance(other); p.dispose();
 ```
-`state` is `AnimState` in `types.ts`. `factory.camera` is needed for levels of detail; without it everybody is drawn in full detail. Draws per person: 4 near, 4 middle, 1 far. Also: `randomAppearance(rng, stage, body?)`, `inheritAppearance(a, b, rng, body?)`, `importCharacter(gltf, factory, height)` for outside models (Mixamo, VRM, Rigify, UE names).
+`state` is `AnimState` in `types.ts`. `factory.camera` is needed for levels of detail; without it everybody is drawn in full detail. Draws per person: 4 near, 4 middle, 1 far. `FACES` = eight ready people (Maren, Dele, Wren, Ines, Tomas, Amara, Kenji, Edda). Tops hang from the chest at build time (`bake.ts`), so they fit any body loosely. Also: `randomAppearance(rng, stage, body?)`, `inheritAppearance(a, b, rng, body?)`, `importCharacter(gltf, factory, height)` for outside models (Mixamo, VRM, Rigify, UE names).
 
 ## Test
 - `client/charlab.html?clip=chop&t=.4&stage=adult&outfit=work&body=f&seed=3&cam=full|face|bust|hands&yaw=30&mood=happy&lod=0&tier=low&gl=1&play=1`
