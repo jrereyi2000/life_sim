@@ -180,16 +180,16 @@ export class Person3D {
     for (const x of ['l', 'r'] as const) {
       const span = m.contacts?.[x]; if (m.contacts && !span) continue; const t0 = span ? span[0] : .4, t1 = span ? span[1] ?? span[0] + .15 : m.duration - .4, e = m.loop ? 1 : ss(t0 - .5, t0 - .04, tm) * (1 - ss(t1, t1 + .45, tm)); if (e <= 0) continue;
       const h = J['hand_' + x] * 3, sh = J['upperarm_' + x] * 3; let X, Y, Z, px = 0, py = 0;
-      if (meet) { const r = (ra + rb) / 2, low = Math.min(P[sh + 1], mate.P[sh + 1]), top = low + .42 * Math.min(ra, rb); X = SP[h] * r; Y = Math.min(SP[h + 1] * (r * .55 + Math.min(ra, rb) * .45), top); Z = SP[h + 2] + (gap - d) / 2 + (ra - rb) * .42 * d; if (name.startsWith('handshake')) { Z += .03 * e; X += .008; } }
+      if (meet) { const r = (ra + rb) / 2, low = Math.min(P[sh + 1], mate.P[sh + 1]), top = low + .42 * Math.min(ra, rb); X = SP[h] * r; Y = Math.min(SP[h + 1] * (r * .55 + Math.min(ra, rb) * .45), top); Z = SP[h + 2] + (gap - d) / 2 + (ra - rb) * .42 * d; if (name.startsWith('handshake')) { Z += .03 * e; X += .008; } else if (name.startsWith('give')) { const own = 1 - this.built.scale[J['hand_' + x]]; Z += (.01 + Math.max(0, own) * .16) * e; Y -= own * .05 * (name.endsWith('b') ? 1 : 0) * e; } }
       else {
         const MS = mate.SP, y = SP[h + 1], j = (y > 1.5 ? J.Head : y > 1.18 ? J.spine_03 : y > 1.0 ? J.spine_01 : J.pelvis), k = mate.built.scale[j], qx = -SP[h] - MS[j * 3], qy = y - MS[j * 3 + 1], qz = d - SP[h + 2] - MS[j * 3 + 2], fat = 1 + (Math.max(0, (mate.appearance.weight ?? .5) - .42) * .26 + Math.max(0, (mate.appearance.muscle ?? .5) - .4) * .10 + .022) / (Math.hypot(qx, qz) || 1), bx = mate.P[j * 3] + qx * k * fat, by = mate.P[j * 3 + 1] + qy * k, bz = mate.P[j * 3 + 2] + qz * k * fat;
         const wx = B.position.x + cb * bx + sb * bz - A.position.x, wz = B.position.z - sb * bx + cb * bz - A.position.z; X = ca * wx - sa * wz; Z = sa * wx + ca * wz; Y = Math.min(B.position.y + by - A.position.y, P[sh + 1] + .16);
         if (MS[J.Head * 3 + 1] < .5) continue; // the partner has not been posed yet
         // a hug: the right arm goes over the partner's shoulder, or under it when they are taller; never through it
-        if (x === 'r' && name.startsWith('hug')) { const top = mate.P[J.upperarm_l * 3 + 1] + B.position.y - A.position.y, over = this.shoulder > mate.shoulder - .05 ? 1 : 0; Y = (top + .035) * over + (top - .20) * (1 - over); py = 14 * over - 3 * (1 - over); px = -14 * (1 - over) - 1; Z += .015 - .10 * (1 - over); X = X * over - .165 * (1 - over); }
+        if (x === 'r' && name.startsWith('hug')) { const top = mate.P[J.upperarm_l * 3 + 1] + B.position.y - A.position.y, over = this.shoulder > mate.shoulder - .05 ? 1 : 0; Y = (top + .035) * over + (top - .20) * (1 - over); py = 14 * over - 3 * (1 - over); px = -14 * (1 - over) - 1; Z -= .02 + .065 * (1 - over); X = X * over - .165 * (1 - over); }
         else if (x === 'l' && name.startsWith('hug')) { px = 14; py = -3; Z -= .035; X -= .05; }
       }
-      ik2(rig, L, P, Q, J['upperarm_' + x], J['lowerarm_' + x], J['hand_' + x], X, Y, Z, w * e, px, py, 0); if (x === 'r' && name.startsWith('handshake') || name.startsWith('hold_hands')) fingers(this.posed, x, 'clasp', w * e);
+      ik2(rig, L, P, Q, J['upperarm_' + x], J['lowerarm_' + x], J['hand_' + x], X, Y, Z, w * e, px, py, 0); if (name.startsWith('hug')) { axis(q0, 1, 0, 0, (x === 'r' ? -.95 : -.2) * w * e); this.turn(J['hand_' + x], q0); } /* the palm lies down on the back */ if (x === 'r' && name.startsWith('handshake') || name.startsWith('hold_hands')) fingers(this.posed, x, 'clasp', w * e);
     }
   }
   /** move the hands to where they are on the standard body, so that they stay on tables, or on the partner */
