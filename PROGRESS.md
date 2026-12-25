@@ -83,3 +83,10 @@ Owner: crates/**, data/**, docs/API.md, CONTENT.md, SOAK.md, tools/town/**. Brie
 - [ ] 3 medium D1-D10 and play items 5 6 9 10 14 15 16
 - [ ] 4 playing beats watching (tuning)   - [ ] 5 writing   - [ ] 6 fuzz, replays, soaks, CONTENT.md   - [ ] 7 leftovers of PARITY.md
 - Replays are out of date until item 6 (test `replays_play_the_same` fails on purpose).
+
+## People on screen and interface (review of play_and_frames)
+Owner: client/** (not client/src/render), tools/blender/characters, assets/characters, assets/anims, tools/shots. Private server: `AW_NOHMR=1 AW_WASM=/tmp/people/sim.wasm AW_DATA=/tmp/people/data npx vite --port 5310` in client/.
+- Look at poses: `tools/shots/stage.mjs` (any age on any furniture, holding things, carried, sequences), `labshot.cjs` (hands: cam `rh` `lh`, front item `F`).
+- How it works: characters/hold.ts (what is in the hands, finger shapes, cups at the lips, `carrySmall`), person.ts `infant` (poses of small ones), people.ts `tools` (what the sim's item becomes in the hands), `small`/`reachings` (lifting, putting down), `short`/`upbed`/`boost` (small bodies on big furniture).
+- [x] 1 held things  [x] 2 small ones carried, lifted, lying  [x] 3 children on furniture  [x] 4 sleeping
+- [ ] 5 review items 7 8 11 12 13 14 17 + MINOR  [ ] 6 rest of the movement table, foot slide  [ ] 7 decisions, warnings  [ ] 8 first ten minutes  [ ] smoke parts
