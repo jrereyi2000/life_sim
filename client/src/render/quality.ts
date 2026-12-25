@@ -1,0 +1,10 @@
+export type Tier = 'low' | 'high' | 'ultra';
+export interface Quality {
+  tier: Tier; webgl: boolean; pixelRatio: number; sunMap: number; pcss: boolean; lamps: number; lampShadows: number; lampMap: number;
+  ao: boolean; ssr: boolean; bloom: boolean; traa: boolean; grass: number; coat: boolean; anisotropy: number; lod: number;
+}
+export const TIERS: Record<Tier, Quality> = {
+  low: { tier: 'low', webgl: true, pixelRatio: 1, sunMap: 2048, pcss: false, lamps: 0, lampShadows: 0, lampMap: 0, ao: false, ssr: false, bloom: false, traa: false, grass: 0, coat: false, anisotropy: 2, lod: 9 },
+  high: { tier: 'high', webgl: false, pixelRatio: 1, sunMap: 4096, pcss: true, lamps: 4, lampShadows: 4, lampMap: 512, ao: true, ssr: false, bloom: true, traa: true, grass: 14000, coat: true, anisotropy: 8, lod: 20 },
+  ultra: { tier: 'ultra', webgl: false, pixelRatio: 1.5, sunMap: 4096, pcss: true, lamps: 8, lampShadows: 8, lampMap: 1024, ao: true, ssr: true, bloom: true, traa: true, grass: 36000, coat: true, anisotropy: 16, lod: 34 },
+};
