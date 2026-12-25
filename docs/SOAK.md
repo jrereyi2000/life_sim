@@ -3,6 +3,39 @@
 What happens when nobody plays. All numbers come from the commands named below; run them again after changing rules.
 Machine: 4 cores, 3 threads, release build. One year is 28 days; a life is about 82 days.
 
+
+## After Level 5 (newest numbers)
+
+Ambitions, works, gardens, ghosts, feelings, upgrades, fears and lot traits are in these runs; the sections below are from before them.
+`simcli townsoak --world alderwick`, 24 towns of 28 days (seeds 100 to 123) and 6 towns of 84 days = three game years (seeds 100 to 105).
+Seeds 100 to 111 were also used to find and fix the faults listed here; 112 to 123 ran once, after the fixes, and look the same.
+
+| | 24 x 28 days | 6 x 84 days |
+|---|---|---|
+| people at the end (start 28) | 30 to 35, never under 28, never over 37 | 26 to 32, never under 22, never over 36 |
+| deaths | 116, all of old age | 174, all of old age |
+| births | 170 | 86, and 61 lodgers and 12 newcomers fill the gap |
+| partings | 1 | 0 |
+| longest time without food | 2.9 h | 2.8 h |
+| teleports, stuck | 0, 0 | 0, 0 |
+| money of a household, median (90 %) | 12 000 (40 000) | 23 000 (69 000), nobody in debt |
+| traits told from behaviour (50 % = chance) | 86 % | 72 % (fewer people per trait) |
+| tick, average and worst | 0.016 ms, 14.7 ms | 0.018 ms, 19.3 ms |
+
+Per town and day (28 days): 19.7 meals (1.0 burnt), 14.7 visits, 0.7 doorbells nobody opened, 0.9 ambition steps, 0.34 new fears and 0.20 beaten,
+1.2 upgrades, 0.03 shocks, 0.7 ghosts (2.4 in the long runs, there are more dead), 0.1 paintings hung, 0.35 works published, 0.36 sold.
+
+Found by these runs and fixed, each with a test:
+
+- Leftovers were nobody's while being eaten. Others sat down to the same plate, or put it into the fridge empty, and "ate" it from there.
+  About once a day somebody in town got nothing from a meal; one teenager ate 14 empty plates in a night (11.9 h without food).
+- Whoever changed home while at work, and lived alone afterwards, stayed "at work" for the rest of their life.
+- A baby whose carrier was gone lay in the street for 32 hours.
+- The cook of a dinner party left the pan three times for an uninvited caller, and nobody got dinner. Still true: in 6 of 40 runs of the
+  dinner replay with other seeds somebody goes without a plate (in 1 of the 40 one of the guests). The replay uses a seed where all eat.
+
+One earlier "stuck" was a false alarm: a teacher who began the same lesson again on the same spot.
+
 ## Twelve towns, one year each
 
 `simcli townsoak --world alderwick --towns 12 --days 28 --verbose` (seeds 100-111). The first two towns have their residents as shipped,
