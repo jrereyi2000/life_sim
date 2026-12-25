@@ -29,8 +29,8 @@ Owner: tools/blender/characters, assets/characters, assets/anims, client/src/cha
 - Client: set `factory.camera`; give `pos` = seat or bed during sit_down, stand_up, lie_down, get_up.
 - Look pass done: hair of solid locks (`locks` in wearkit.py), collars, buttons, pockets, folds, outfit colour sets (`SETS` in looks.ts), broader men, children, wrinkles for elders (bake.ts), pair clips for any two sizes (`stoop`, `pairHands` in person.ts), clothes LODs that keep hems (`collapse` in meshtools.py).
 - Second look pass done (heads, hair, clothes): [x] `sculpt.py` = neck, trapezius, collarbones, jaw, cheeks, nose [x] proportions in looks.ts/bake.ts (head 1.07, wider shoulders, shorter neck) [x] hair of single strands that fray at the tips (materials.ts), loose hairs [x] collars, seams (`groove`), hanging cloth (bake.ts), denim, 4 patterns [x] new: henley jumper denim_jacket pleated_skirt wide_trousers [x] `FACES`, sheet docs/img/characters/faces.jpg (`who` in a lab cell).
-- Numbers (`lab.stats`): 16K-21K triangles within 5 m (full beard + shirt 23.6K), 9K-12.5K to 18 m, 3K-4.9K beyond; 4/4/1 draws; wardrobe.glb 5.8 MB; build 40-70 ms.
-- Next (polish): coarse curls (flat strips), folds drawn by the cloth shader look like contour lines in hard light, white dots where a pattern meets the arm seam, blazer without a real shoulder pad, skin colour zones could be stronger; the creator (client/src/creator, other owner) has no names for patterns 5-8 and the new clothes yet.
+- Numbers (`lab.stats`, 80 random people): 17.5K triangles within 5 m on average, 4 of 80 over 20K, 20.7K at most (full beard, curls, denim jacket, glasses), 9K-11K to 18 m, 3K-4.3K beyond; 4/4/1 draws; wardrobe.glb 5.6 MB; build 40-70 ms.
+- Next (polish): coarse curls (flat strips), folds drawn by the cloth shader look like contour lines in hard light, white dots where a pattern meets the arm seam, blazer without a real shoulder pad, skin colour zones could be stronger; done since: names in the creator, lighter beards and tops.
 
 ## Rules (sim)
 Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, docs/SOAK.md, tools/town/**, tools/wasm_hash.mjs.
@@ -70,7 +70,7 @@ Owner: client/src/render/**, client/src/world.ts, assets/{textures,town,objects}
 - [x] quality.ts says what each switch costs; `pixels` caps the picture size; shaders are built while the start picture shows (`View.warm`)
 - [x] Final pictures in docs/img/scenes (Ultra features at pixel ratio 1, software renderer)
 - Counts (`node tools/shots/counts.mjs`, busiest of the benchmark's scenes): Low 1,056 draws / 2.2 M triangles / 458 MB; High 1,109 / 3.1 M / 531 MB; Ultra 1,211 / 3.4 M / 626 MB (memory at a small window; at 3200x1800 estimate 0.6 GB more for the picture buffers).
-- Next, if anybody goes on: try it on a real card (nothing here was timed); sun patches at Ultra are fainter than at Low (wide penumbra); notes on fridges smear a little at Ultra; flower beds bloom in winter; indoor lamp shadows could be stronger; optional: venue clutter of their own.
+- Next, if anybody goes on: try it on a real card (nothing here was timed); sun patches at Ultra are fainter than at Low (wide penumbra); notes on fridges smear a little at Ultra; indoor lamp shadows could be stronger. Done since: flower beds fade (`bedding` in season.ts), venues have clutter of their own (`venue` in clutter.ts).
 - Estimated cost at Ultra on a 1440p screen (3200x1800 drawn; sums, not measurements): scene pass with 6 lamps the largest, then SSGI (140 M reads), GTAO (93 M), SSR, TRAA, bloom. If a real card misses 12 ms: turn off first `pixelRatio` 1.25 -> 1 (-36 %), then `gi`, then `lampSoft`.
 - Never seen on real hardware: noise of SSGI/soft shadows in motion (TRAA has to hide it), bandwidth of four targets (32 bytes a pixel, the WebGPU limit for colour attachments: no room for a fifth), the mirror's second pass.
 - Rules: at most 16 textures per material (count before adding); anything drawn by the client only must keep off the sim's surface points; outside trims go through `exterior` so that they follow the wall cut.
@@ -84,3 +84,11 @@ Owner: client/** (not client/src/render), tools/blender/characters, assets/chara
 - [x] 6 handshake and hand holding (fingers close, `clasp` in hold.ts), hugs, give, talk standing and seated, bath without clothes, stairs up and down looked at in strips; smoke parts `fixes`, `poses`, `turns`.
 - [x] Played: wedding, birthday, death + plea, fire, adoption, moving, swapping, merging, splitting, newcomers, files of households and houses (build > Place), stairs, ghost, publishing, retirement. `ui.play(home)` is the one way to change household (gives those left behind their free will back); `ui.sure(button, words)` = asks twice.
 - Every smoke part passes with the sim of 1b3a277 (run them in groups of four). Next: nothing open in the brief; clubs need a page when the sim has them. Weak: hosts do not come home for their own party (sim), never seen on a real graphics card.
+
+## Leftovers, client side (second run)
+Owner: client/**, assets/**, tools/** (not tools/town). All of briefs/left.md for the client is done:
+- [x] Clubs page on the phone, notes when a club meets  [x] names for patterns and new clothes, `FACES` as "Begin with" in the creator  [x] fast time while the whole household sleeps or is away (`hurry` in ui.ts, a setting, back when somebody wakes; choosing a speed by hand wins)
+- [x] A mind may lead a person: client/src/mind (mind.ts = the contract, standin.ts = the script, minds.ts = who is led; `ui.minds.make` puts another mind in the chair, `think` may answer with a promise). Switch and plan are on the notebook's first page. No model is called.
+- [x] Paddling pool with water and a proper seat, hollow oak, garden paths looked at  [x] venue clutter, flower beds in winter  [x] triangles, giving between sizes, palms in a hug; handshake, kiss, slow dance looked at in strips
+- [x] All 17 smoke parts pass with the private copy of the sim of 9c94af2 (new part `extras`: clubs, mind, fast time). Not yet run against the sim changes made since.
+- Next: run the smoke parts again when the rules' owner is done and the replays are recorded again. Weak: the stand-in's plan is a list, it does not look at wishes; new looks were seen in WebGL on a software renderer only.

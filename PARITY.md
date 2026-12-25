@@ -11,7 +11,7 @@ Status: `todo` not started, `part` works in part, `done` works and is tested; `(
 | 3 | Path-finding, reservations, unstuck | Believability | 0.25 m grid A*, slot reservations with expiry, yielding, three-stage unstuck, counted in tests | P0 | 1 | done |
 | 4 | Autonomy | "They have their own mind" | Offers scored by need curve x benefit x trait x mood x distance, with memory of recent actions; daily rhythm; three autonomy levels | P0 | 1 | done |
 | 5 | Action queue | Direct them like an orchestra | Up to 8 queued, cancel any, player orders beat self-chosen ones | P0 | 1 | done |
-| 6 | Clock and speeds | Control of pace | 1 game minute per second; pause, 1x, 3x, 8x; auto-fast while all sleep | P0 | 1 | part (pause and speeds done; no automatic fast forward while everybody sleeps) |
+| 6 | Clock and speeds | Control of pace | 1 game minute per second; pause, 1x, 3x, 8x; auto-fast while all sleep | P0 | 1 | done |
 | 7 | Camera, cutaway | See into the dollhouse | Orbit, pan, zoom, follow; walls up / cutaway / down; floor switch | P0 | 2 | done (client) |
 | 8 | Character animation | Feelings visible at a glance | Shared skeleton, clip + IK + foot lock, mood walks, faces | P0 | 2 | done (client) |
 | 9 | Character creator | Attachment starts here | Body and face sliders, hair, clothes per occasion, voice, walk, traits, randomise, family links | P0 | 3 | done (client) |
@@ -46,9 +46,9 @@ Status: `todo` not started, `part` works in part, `done` works and is tested; `(
 | 38 | Painting, writing, music, code income | Creative living | Works with quality and mood; sell or keep; royalties | P2 | 5 | done (sim) |
 | 39 | Gardening, fishing, collecting | Calm loops | Plants grow, harvest, cook or sell; fishing spot; finds | P2 | 5 | done (sim) |
 | 40 | Neighbour life goes on | Town feels alive | Jobs, love, babies, moves, deaths for unplayed homes; toggles; town news | P2 | 4/5 | done (sim) |
-| 41 | Garden and landscaping tools | Curb appeal | Outdoor objects, paths, fences, styled rooms; pools later | P2 | 5 | part (outdoor objects and beds; no paths, fences are bought piece by piece, no pools) |
+| 41 | Garden and landscaping tools | Curb appeal | Outdoor objects, paths, fences, styled rooms; pools later | P2 | 5 | done (paths and beds by floor paint, a paddling pool; fences are bought piece by piece; no pools to swim in) |
 | 42 | Fire and small emergencies | Enlivening disaster | Fire spreads slowly, alarm, extinguish, fire crew | P2 | 5 | done (sim) |
 | 43 | Ghosts | Loss is not the end | Visit at night near graves, coloured by mood | P2 | 5 | done (sim) |
-| 44 | Diaries and minds | Our own twist | Everyone keeps a diary; optional outside mind drives a person through the same actions | P1 | 1 | part (diaries done; an outside mind has its commands and tests, no mind is shipped) |
+| 44 | Diaries and minds | Our own twist | Everyone keeps a diary; optional outside mind drives a person through the same actions | P1 | 1 | done (diaries; a scripted mind can lead a person, with its plan on show; no language model is connected) |
 | 45 | Cast import, sharing files | Bring your own people | Cast files with people, histories, ties, models; household and lot export | P2 | 4 | done (sim) |
-| 46 | Fears, lot traits, clubs, burglars, secret places | Extras | Later | P3 | 5 | part (fears, lot traits, clubs and a fox in the bins done; the phone does not show clubs yet; no burglars, no secret places) |
+| 46 | Fears, lot traits, clubs, burglars, secret places | Extras | Later | P3 | 5 | part (fears, lot traits, clubs with a page on the phone, a fox in the bins and one secret place done; no burglars) |
