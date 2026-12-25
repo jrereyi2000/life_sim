@@ -38,7 +38,7 @@ export function morphWeights(a: Appearance, stage: string): Record<string, numbe
   add(fem ? 'feminine' : 'masculine', grown); add('child', kid * (kid > 1 ? .9 : 1)); if (stage === 'elder') { add('elder', 1); add('cheekFullness', -.5); add('noseSize', .35); add('earSize', .4); add('lipUpper', -.5); add('lipLower', -.4); }
   const wt = c(a.weight), mu = clamp(a.muscle ?? .5, 0, 1); add('weight', wt > 0 ? wt * .85 : 0); add('thin', wt < 0 ? -wt * .9 : 0); add('muscle', Math.max(0, mu - .35) * 1.4 * grown); if (wt > .3 && !fem) add('belly', (wt - .3) * .6); if (stage === 'toddler') add('belly', .12);
   add('jawWidth', c(f.jaw) * .7); add('chinWidth', c(f.jaw) * .4); add('cheekFullness', c(f.cheeks) * .7); add('cheekbones', c(f.cheeks) * .4); add('noseSize', c(f.nose) * .6); add('noseWidth', c(f.nose) * .3); add('browRidge', c(f.brow) * .5); add('browHeight', -c(f.brow) * .4); add('lipUpper', c(f.lips) * .8); add('lipLower', c(f.lips) * .8); add('eyeSize', c(f.eye_size) * .7);
-  if (fem && grown > .5) { add('lipUpper', .15); add('eyeSize', .3); add('jawWidth', -.1); } else if (grown > .5) { add('browRidge', .4); add('eyeSize', -.35); add('jawAngle', .5); add('neckWidth', .3); add('adamsApple', .5); }
+  if (fem && grown > .5) { add('neckWidth', -.7); add('lipUpper', .15); add('eyeSize', .3); add('jawWidth', -.1); } else if (grown > .5) { add('browRidge', .4); add('eyeSize', -.35); add('jawAngle', .5); add('neckWidth', .3); add('adamsApple', .5); }
   for (const [k, v] of Object.entries(a.shape ?? {})) add(k, clamp(Number(v) || 0, -1.4, 1.4) * (kid ? .55 : 1));
   return w;
 }
@@ -46,7 +46,7 @@ export const HEIGHT: Record<string, number> = { baby: .62, toddler: .88, child: 
 export function bodyHeight(a: Appearance, stage: string) { const g = ['teen', 'young_adult', 'adult', 'elder'].includes(stage); return (HEIGHT[stage] ?? 1.73) + (g ? (a.body === 'm' ? .045 : -.045) : 0) + ((a.height ?? .5) - .5) * (g ? .22 : .1) * (HEIGHT[stage] ?? 1.73) / 1.73; }
 /** relative size of each joint's region */
 export function proportion(name: string, stage: string, fem = false): number {
-  const T: Record<string, number[]> = { /* head neck spine arm hand leg foot */ toddler: [1.92, .56, 1.03, .80, .90, .74, .98], baby: [2.1, .45, 1.0, .6, .8, .10, .3], child: [1.44, .70, .98, .92, .94, .90, 1.0], teen: [1.17, .82, .98, .99, 1.02, 1, 1.02], elder: [1.13, .84, .985, 1, 1.02, .985, 1.01] }, t = T[stage] ?? [1.12, .81, 1, 1, 1.02, 1, 1];
+  const T: Record<string, number[]> = { /* head neck spine arm hand leg foot */ toddler: [1.92, .56, 1.03, .80, .90, .74, .98], baby: [2.1, .45, 1.0, .6, .8, .10, .3], child: [1.44, .70, .98, .92, .94, .90, 1.0], teen: [1.17, .92, .98, .99, 1.02, 1, 1.02], elder: [1.13, .93, .985, 1, 1.02, .985, 1.01] }, t = T[stage] ?? [1.12, .92, 1, 1, 1.02, 1, 1];
   if (name.startsWith('clavicle')) return t[2] * (fem && !['child', 'toddler', 'baby'].includes(stage) ? .87 : stage === 'toddler' || stage === 'baby' ? .70 : stage === 'child' ? .76 : .97); if (name === 'Head' || name.startsWith('eye')) return t[0]; if (name.startsWith('neck')) return t[1]; if (/^(hand|index|middle|ring|pinky|thumb|prop)/.test(name)) return t[4]; if (/arm/.test(name)) return t[3]; if (/^(thigh|calf)/.test(name)) return t[5]; if (/^(foot|ball)/.test(name)) return t[6]; return t[2];
 }
 const hex = (h: string | undefined, d = '#888888') => { const s = /^#[0-9a-f]{6}$/i.test(h ?? '') ? h! : d; return [1, 3, 5].map(i => { const v = parseInt(s.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); };

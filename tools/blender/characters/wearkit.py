@@ -108,7 +108,7 @@ def hairline(P):
     """signed distance-like field: > 0 on the hairy scalp"""
     x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]; fr = np.interp(x, [0, .025, .042, .056, .066, .08], [1.7765, 1.779, 1.774, 1.757, 1.728, 1.712]); bk = np.interp(z, [-.10, -.07, -.045, -.022, -.004, .012, .035, .06], [1.634, 1.634, 1.648, 1.672, 1.727, 1.728, 1.722, 1.75]); t = ss(.0, .045, z); line = bk * (1 - t) + fr * t; return y - line
 def cap(off=.004, grow=0., rag=.004, bald=None):
-    f = hairline(SV) + grow + rag * np.sin(SV[:, 0] * 900) * np.sin(SV[:, 2] * 800 + SV[:, 1] * 500); f = np.where(SV[:, 1] < 1.6, -1, f); f = np.minimum(f, bald(SV)) if bald else f; m = shell(f, off if callable(off) else (lambda P: np.full(len(P), off) * ss(-.004, .02, hairline(P) + grow)), 1, .0008); m.set(tip=0, shade=.62, solid=1, id=.5); m.cap = True; return m
+    f = hairline(SV) + grow + rag * np.sin(SV[:, 0] * 900) * np.sin(SV[:, 2] * 800 + SV[:, 1] * 500); f = np.where(SV[:, 1] < 1.6, -1, f); f = np.minimum(f, bald(SV)) if bald else f; m = shell(f, off if callable(off) else (lambda P: np.maximum(.0018, np.full(len(P), off) * ss(-.004, .012, hairline(P) + grow))), 1, .0008); m.set(tip=0, shade=.62, solid=1, id=.5); m.cap = True; return m
 def strands(roots, guide, width, segs=8, seed=0, curve=.25, tipw=.25, normal_mix=.55, shade=None):
     """hair cards. guide(root point (n,3), u in 0..1, rng dict) -> (n, segs+1, 3) path; card faces away from the head"""
     rng = np.random.default_rng(seed); n = len(roots); G = guide(roots, np.linspace(0, 1, segs + 1), rng); T_ = np.gradient(G, axis=1); T_ /= np.linalg.norm(T_, axis=2, keepdims=True) + 1e-9; out = G - HC; ax = np.array([0, 1., 0]); low = ss(1.70, 1.56, G[..., 1])[..., None]; out = out * [1, 1, 1] * (1 - low) + (out * [1, 0, 1]) * low; out -= T_ * (out * T_).sum(2, keepdims=True); out /= np.linalg.norm(out, axis=2, keepdims=True) + 1e-9
@@ -173,5 +173,6 @@ class Wardrobe:
         if hide is not None: ex['hide'] = w.acc((hide & (S.part <= 1)).astype(np.uint8), 'SCALAR')
         if face: ex['face'] = True
         if near: ex['near'] = True
+        if hung: ex['hung'] = True
         w.j['meshes'].append({'name': name, 'primitives': [{'attributes': A, 'indices': idx(tris)}], 'extras': ex}); s.log.append(f'{name}:{len(tris)}/{len(L[0]) if L else 0}/{len(L[1]) if len(L) > 1 else 0}')
     def save(s): s.w.save(OUT + '/wardrobe.glb'); print(' '.join(s.log)); print('wardrobe.glb', os.path.getsize(OUT + '/wardrobe.glb') // 1024, 'KB', len(s.log), 'parts')

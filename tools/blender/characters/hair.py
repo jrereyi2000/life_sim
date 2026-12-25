@@ -105,14 +105,14 @@ def brows(name, thick, arch, n=36, dens=1.):
     if not on(name): return
     out = []
     for s in (1, -1):
-        rng = np.random.default_rng(4); t = np.linspace(0, 1, n); x = .0125 + .0375 * t; yb = 1.7305 + arch * np.sin(np.clip(t * 1.25, 0, 1.2) * np.pi * .62) - .0075 * ss(.55, 1, t); th_ = thick * np.interp(t, [0, .15, .55, 1], [.75, 1, .85, .30]); R0, E1 = [], []
+        rng = np.random.default_rng(4); t = np.linspace(0, 1, n); x = .0125 + .0375 * t; yb = 1.7305 + arch * np.sin(np.clip(t * 1.25, 0, 1.2) * np.pi * .62) - .0075 * ss(.55, 1, t); th_ = thick * np.interp(t, [0, .15, .55, 1], [.55, 1, .85, .30]); R0, E1 = [], []
         for row in (-.5, 0, .5): R0.append(np.stack([x, yb + row * th_, 0 * x], 1)); ang = np.interp(t, [0, .2, .6, 1], [1.2, .55, .10, -.35]) - row * .5; ln = .0088 * np.interp(t, [0, .5, 1], [.8, 1, .8]); E1.append(np.stack([x + np.cos(ang) * ln, yb + row * th_ + np.sin(ang) * ln, 0 * x], 1))
         R0, E1 = np.concatenate(R0), np.concatenate(E1); 
         def g(r, u, rng2): P = R0[:, None] * (1 - u[None, :, None]) + E1[:, None] * u[None, :, None]; F_ = face_surface(P[..., 0].ravel(), P[..., 1].ravel()).reshape(P.shape); P[..., 2] = F_[..., 2] + .0009 + .0008 * np.sin(u * np.pi)[None]; return P * [s, 1, 1]
         out.append(ST(R0 * [s, 1, 1] + [0, 0, .08], g, .0042, segs=2, seed=2, curve=.05, tipw=.35, normal_mix=.7))
     for m in out: b, w = bindto(m.V); m.bind, m.bw = b, w; m.set(tip=.5, solid=0, shade=.9)
     m = join(*out); m.uv = np.concatenate([o.uv for o in out]); m.N = np.concatenate([o.N for o in out]); m.uv[:, 0] = .2 + m.uv[:, 0] * .6; m.cards = lambda t, r: t if r > .3 else t.reshape(-1, 8, 3)[::3].reshape(-1, 3); D.add(name, 'brows', m, weights=at(m, W), face=True, near=False)
-brows('brows_0', .0044, .0042); brows('brows_1', .0066, .0022)
+brows('brows_0', .0044, .0042); brows('brows_1', .0054, .0024)
 # --- lashes: a dark line on the lid margin plus fans of cards
 def lashes(name, length, n=26):
     if not on(name): return

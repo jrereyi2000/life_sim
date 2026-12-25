@@ -4,7 +4,7 @@ import type { CharacterFactory, Part } from './factory';
 import { eyeSphere } from './factory';
 import { bodyHeight, morphWeights, outfit, proportion, skinColor, linear } from './looks';
 import type { Appearance } from './types';
-import { qrot } from './rig';
+import { clamp, qrot, ss } from './rig';
 
 export interface Built {
   skin: THREE.BufferGeometry[]; cloth: THREE.BufferGeometry[]; hair: THREE.BufferGeometry[]; eyes: THREE.BufferGeometry; far: THREE.BufferGeometry;
@@ -28,7 +28,7 @@ export function build(f: CharacterFactory, a: Appearance, stage: string, wear: s
   for (let i = 0; i < B.nsrc; i++) { const o = B.first[i] * 3; for (let c = 0; c < 3; c++) src[i * 3 + c] = mor[o + c] - B.pos[o + c]; }
   // ---- proportions
   const young = stage === 'baby' ? 3 : stage === 'toddler' ? 2.2 : stage === 'child' ? 1.4 : 0, scale = new Float32Array(nj), P2 = new Float32Array(nj * 3), top = 1.8245; for (let j = 0; j < nj; j++) scale[j] = proportion(rig.names[j], stage, a.body === 'f');
-  const place = () => { for (let j = 0; j < nj; j++) { const p = rig.par[j]; if (p < 0) continue; for (let c = 0; c < 3; c++) P2[j * 3 + c] = P2[p * 3 + c] + scale[p] * (rig.bp[j * 3 + c] - rig.bp[p * 3 + c]); if (rig.names[j].startsWith('upperarm_') && !rig.names[j].includes('twist')) P2[j * 3 + 1] -= (a.body === 'f' ? .022 : .028) * scale[j]; if (rig.names[j] === 'neck_01') P2[j * 3 + 1] -= (.006 + .026 * young) * scale[j]; } };
+  const place = () => { for (let j = 0; j < nj; j++) { const p = rig.par[j]; if (p < 0) continue; for (let c = 0; c < 3; c++) P2[j * 3 + c] = P2[p * 3 + c] + scale[p] * (rig.bp[j * 3 + c] - rig.bp[p * 3 + c]); if (rig.names[j].startsWith('upperarm_') && !rig.names[j].includes('twist')) P2[j * 3 + 1] -= (a.body === 'f' ? .022 : .028) * scale[j]; if (rig.names[j] === 'neck_01') P2[j * 3 + 1] -= (.006 + .026 * young) * scale[j]; if (rig.names[j] === 'Head') P2[j * 3 + 1] -= .012 * scale[j]; } };
   place(); const J = rig.ix, foot = P2[J.foot_l * 3 + 1] - scale[J.foot_l] * rig.bp[J.foot_l * 3 + 1], hTop = P2[J.Head * 3 + 1] + scale[J.Head] * (top - rig.bp[J.Head * 3 + 1]) - foot, size = bodyHeight(a, stage) / hTop;
   for (let j = 0; j < nj; j++) scale[j] *= size; P2.fill(0); place(); const drop = P2[J.foot_l * 3 + 1] - scale[J.foot_l] * rig.bp[J.foot_l * 3 + 1]; for (let j = 1; j < nj; j++) P2[j * 3 + 1] -= drop; // soles on the floor
   for (const [s, x] of [['eye_l', 1], ['eye_r', -1]] as const) { const j = J[s], h = J.Head; for (let c = 0; c < 3; c++) P2[j * 3 + c] = P2[h * 3 + c] + scale[h] * ((c ? ec[c] : ec[0] * x) - rig.bp[h * 3 + c]); }
@@ -58,7 +58,14 @@ export function build(f: CharacterFactory, a: Appearance, stage: string, wear: s
     for (let k = 0; k < m.i.length; k++) { const i = m.i[k], v: [number, number, number] = [m.v[k * 3] * lid, m.v[k * 3 + 1] * lid, m.v[k * 3 + 2] * lid]; D.set(i, v); full.set(v, B.src[i] * 3); has[B.src[i]] = 1; }
     worn.forEach((w, n) => { if (!w.p.meta.face) return; const p = w.p; for (let i = 0; i < p.pos.length / 3; i++) { let x = 0, y = 0, z = 0, h = 0; for (let k = 0; k < 3; k++) { const b = p.bind[i * 3 + k], bw = p.bw[i * 3 + k]; h |= has[b]; x += full[b * 3] * bw; y += full[b * 3 + 1] * bw; z += full[b * 3 + 2] * bw; } if (h) D.set(at[n] + i, [x, y, z]); } });
     return D;
-  });
+  }), names = xs.map(m => m.name);
+  { // skirts: a shape for bent thighs, in which the cloth lies along the legs instead of standing off them
+    const D = new Map<number, [number, number, number]>(), bp = rig.bp, T = J.thigh_l * 3, K = J.calf_l * 3, F = J.foot_l * 3;
+    worn.forEach((w, n) => { if (!w.p.meta.hung) return; const p = w.p.pos; for (let i = 0; i < p.length / 3; i++) {
+      const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2], t = 1 - ss(.80, .95, y); if (t <= 0) continue; const [a0, b0] = y > bp[K + 1] ? [K, T] : [F, K], u = clamp((y - bp[a0 + 1]) / (bp[b0 + 1] - bp[a0 + 1]), 0, 1), cx = bp[a0] + (bp[b0] - bp[a0]) * u, cz = bp[a0 + 2] + (bp[b0 + 2] - bp[a0 + 2]) * u;
+      const r = .074 + .030 * ss(.55, .85, y) + .02 * ss(.45, .2, y), dz = z - cz, ex = Math.abs(x) - cx - r, ez = Math.abs(dz) - r; D.set(at[n] + i, [ex > 0 ? -Math.sign(x) * ex * .85 * t : 0, 0, ez > 0 ? -Math.sign(dz) * ez * .9 * t : 0]);
+    } }); if (D.size) { raw.push(D); names.push('sit'); }
+  }
   // ---- scale regions about their joints
   const xf = (i: number, x: number, y: number, z: number, out: Float32Array | number[], oi: number, dir = false) => { let X = 0, Y = 0, Z = 0; for (let k = 0; k < 4; k++) { const w = sw[i * 4 + k] / 255; if (!w) continue; const j = sj[i * 4 + k], s = scale[j]; if (dir) { X += w * s * x; Y += w * s * y; Z += w * s * z; } else { X += w * (P2[j * 3] + s * (x - rig.bp[j * 3])); Y += w * (P2[j * 3 + 1] + s * (y - rig.bp[j * 3 + 1])); Z += w * (P2[j * 3 + 2] + s * (z - rig.bp[j * 3 + 2])); } } out[oi] = X; out[oi + 1] = Y; out[oi + 2] = Z; };
   for (let i = 0; i < nv; i++) { if (i >= eyeAt && i < eyeAt + 2 * ne) { const l = i < eyeAt + ne, j = l ? J.eye_l : J.eye_r, s = scale[J.Head]; pos[i * 3] = P2[j * 3] + s * (pos[i * 3] - ec[0] * (l ? 1 : -1)); pos[i * 3 + 1] = P2[j * 3 + 1] + s * (pos[i * 3 + 1] - ec[1]); pos[i * 3 + 2] = P2[j * 3 + 2] + s * (pos[i * 3 + 2] - ec[2]); } else xf(i, pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], pos, i * 3); }
@@ -86,5 +93,5 @@ export function build(f: CharacterFactory, a: Appearance, stage: string, wear: s
   const geo = (ix: number[]) => { const g = new THREE.BufferGeometry(); for (const [k, v] of Object.entries(A)) g.setAttribute(k, v); g.setIndex(new THREE.BufferAttribute(new Ix(ix), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.6); return g; };
   const farIx = [...skinIx[2], ...clothIx[2], ...hairIx[2]], ti = [...touched].sort((x, y) => x - y);
   return { skin: skinIx.slice(0, 2).map(geo), cloth: clothIx.slice(0, 2).map(geo), hair: hairIx.slice(0, 2).map(geo), eyes: geo(eyeIx), far: geo(farIx), bind: P2, lt, scale, legScale: P2[J.pelvis * 3 + 1] / rig.bp[J.pelvis * 3 + 1], size, height: bodyHeight(a, stage),
-    face: { names: xs.map(m => m.name), targets, pos: A.position, nor: A.normal, basePos, baseNor, touched: Uint32Array.from(ti), lo: ti[0] ?? 0, hi: (ti[ti.length - 1] ?? 0) + 1 }, tris: [skinIx[0].length + clothIx[0].length + hairIx[0].length + eyeIx.length, skinIx[1].length + clothIx[1].length + hairIx[1].length + eyeIx.length, farIx.length].map(v => v / 3) };
+    face: { names, targets, pos: A.position, nor: A.normal, basePos, baseNor, touched: Uint32Array.from(ti), lo: ti[0] ?? 0, hi: (ti[ti.length - 1] ?? 0) + 1 }, tris: [skinIx[0].length + clothIx[0].length + hairIx[0].length + eyeIx.length, skinIx[1].length + clothIx[1].length + hairIx[1].length + eyeIx.length, farIx.length].map(v => v / 3) };
 }

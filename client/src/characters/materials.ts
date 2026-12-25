@@ -55,7 +55,7 @@ export function makeMaterials(t: CharacterTextures, tier: Tier): CharacterMateri
     hair.colorNode = col; hair.opacityNode = al; hair.alphaTest = .42; hair.side = THREE.DoubleSide; hair.roughnessNode = float(.52); if (hi) { hair.tintNode = col; hair.specularIntensityNode = float(.12); hair.shiftNode = strand.sub(.5).mul(.22).sub(.06); } }
   // ---- eyes: uv is the direction seen from the eye's front, aux.x = 1 on the front half
   const iris = Fn(() => {
-    const d = uv().sub(.5).mul(2), r = length(d), a = atan(d.y, d.x), R = float(.54), q = r.div(R), fib = sin(a.mul(31)).mul(.5).add(sin(a.mul(57).add(q.mul(4))).mul(.5)).mul(.5).add(.5), c = tint();
+    const d = uv().sub(.5).mul(2), r = length(d), a = atan(d.y, d.x), R = float(.585), q = r.div(R), fib = sin(a.mul(31)).mul(.5).add(sin(a.mul(57).add(q.mul(4))).mul(.5)).mul(.5).add(.5), c = tint();
     const ring = smoothstep(.80, 1.0, q), pup = smoothstep(.36, .42, q), body = c.mul(mix(float(.65), float(1.65), fib.mul(.5).add(smoothstep(.95, .45, q).mul(.5)))).mul(mix(float(1), float(.22), ring)).mul(mix(float(1.35), float(.8), smoothstep(-.4, .5, d.y))).mul(pup).add(.002);
     const white = mix(vec3(.80, .765, .73), vec3(.62, .40, .34), smoothstep(.62, 1.05, r).mul(.55)).mul(float(1).sub(smoothstep(.1, .62, d.y).mul(.42)));
     return mix(body, white, max(smoothstep(.96, 1.06, q), float(1).sub(aux.x)));

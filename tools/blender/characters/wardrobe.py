@@ -82,10 +82,10 @@ bottom('jeans', legs_(0, .105), loose(.006, .011, .012), leg=(.070, .066, .064, 
 bottom('chinos', legs_(0, .105), loose(.008, .013, .013), leg=(.074, .068, .060, .045, .0018), weave=.4, fold=.5)
 bottom('joggers', legs_(0, .098), loose(.012, .018, .010), 12, leg=(.080, .076, .050, None, .0035), zones=[wb(), cuffl(.125)], weave=.6, rough=.97, fold=.7)
 bottom('leggings', legs_(0, .10), lambda P: np.full(len(P), .0032), 1, zones=[wb()], minoff=.0025, weave=.15, rough=.6, fold=.1)
-bottom('shorts', legs_(0, .545), loose(.010, .026, .02), 10, leg=(.098, .098, .098, None, .002, .92), zones=[wb()], weave=.4, fold=.5)
+bottom('shorts', legs_(0, .545), loose(.010, .026, .02), 10, leg=(.092, .092, .092, None, .002, .92), zones=[wb()], weave=.4, fold=.5)
 bottom('scrubs_bottom', legs_(0, .105), loose(.011, .018, .015), 10, leg=(.084, .082, .080, .045, .003), weave=.35, fold=.6)
 bottom('pyjama_bottom', legs_(0, .105), loose(.012, .020, .015), 12, leg=(.088, .088, .088, .040, .0035), zones=[wb()], weave=.2, rough=.7, fold=.8)
-bottom('swim_shorts', legs_(0, .60), loose(.009, .024, .02), 8, leg=(.098, .098, .098, None, .002, .92), zones=[wb()], weave=.2, rough=.5, fold=.5)
+bottom('swim_shorts', legs_(0, .60), loose(.009, .024, .02), 8, leg=(.092, .092, .092, None, .002, .92), zones=[wb()], weave=.2, rough=.5, fold=.5)
 brief = lambda leg=.055, w=.985: np.where(AW > .3, -1., np.minimum(w - Y, Y - (.842 + np.maximum(X - .012, 0) * leg * 22 * np.where(Z > 0, 1.0, .55))))
 bottom('trunks_brief', np.where(AW > .3, -1, np.minimum(1.0 - Y, Y - .775)), lambda P: np.full(len(P), .0035), 1, zones=[wb(.982)], minoff=.0025, weave=.3, fold=.1)
 if on('bikini'):

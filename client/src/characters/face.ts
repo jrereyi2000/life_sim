@@ -16,6 +16,7 @@ const VIS = ['v_aa', 'v_ee', 'v_oh', 'v_mm', 'v_oo', 'v_aa', 'v_ee', 'v_fv'], MO
 export class Face {
   private w: Float32Array; private shown: Float32Array; private blinkAt = 1 + Math.random() * 3; private t = 0; private vis = 0; private visT = 0; private open = 0; private goal: W = {};
   /** eye direction, radians */ gx = 0; gy = 0; private sx = 0; private sy = 0; private sacc = 0;
+  /** how far the thighs are bent, for skirts */ sit = 0;
   constructor(private d: FaceData) { this.w = new Float32Array(d.names.length); this.shown = new Float32Array(d.names.length).fill(-1); }
   /** forced: weights from a lab page or cutscene */
   update(dt: number, mood: string, strength: number, clip: string, upper: string | null | undefined, talking: boolean, asleep: boolean, forced: W | null, apply: boolean, clipTime: number) {
@@ -25,9 +26,9 @@ export class Face {
     if (talking) { this.visT -= dt; if (this.visT <= 0) { this.visT = .07 + Math.random() * .10; this.vis = Math.floor(Math.random() * VIS.length); this.open = Math.random() < .14 ? .1 : .45 + Math.random() * .55; } for (const m of MOUTH) if (g[m]) g[m] *= .55; g[VIS[this.vis]] = (g[VIS[this.vis]] ?? 0) + this.open; }
     if (asleep) { g.blink_l = g.blink_r = 1; g.smile = .08; } else { this.blinkAt -= dt; if (this.blinkAt < 0) this.blinkAt = Math.random() < .15 ? .25 : 2 + Math.random() * 3.5; const b = this.blinkAt < .16 ? Math.sin(this.blinkAt / .16 * Math.PI) : 0; g.blink_l = Math.max(g.blink_l ?? 0, b * 1.15); g.blink_r = Math.max(g.blink_r ?? 0, b * 1.15); }
     this.sacc -= dt; if (this.sacc < 0) { this.sacc = .6 + Math.random() * 2.2; this.sx = (Math.random() - .5) * .16; this.sy = (Math.random() - .5) * .08; } this.gx = asleep ? 0 : this.sx; this.gy = asleep ? 0 : this.sy;
-    if (forced) { for (const k in g) g[k] = 0; add(forced, 1); this.gx = this.gy = 0; }
-    const { names } = this.d; let dirty = false; for (let i = 0; i < names.length; i++) { const n = names[i], rate = forced ? 1 : n.startsWith('blink') ? 1 : 1 - Math.exp(-dt * (n.startsWith('v_') ? 22 : 7)); this.w[i] += (clamp(g[n] ?? 0, 0, 1.2) - this.w[i]) * rate; if (Math.abs(this.w[i] - this.shown[i]) > .012) dirty = true; }
-    if (dirty && apply) this.write();
+    if (this.sit > .02) g.sit = this.sit; if (forced) { for (const k in g) g[k] = 0; add(forced, 1); g.sit = this.sit; this.gx = this.gy = 0; }
+    const { names } = this.d; let dirty = false, bent = false; for (let i = 0; i < names.length; i++) { const n = names[i], rate = forced ? 1 : n.startsWith('blink') || n === 'sit' ? 1 : 1 - Math.exp(-dt * (n.startsWith('v_') ? 22 : 7)); this.w[i] += (clamp(g[n] ?? 0, 0, 1.2) - this.w[i]) * rate; if (Math.abs(this.w[i] - this.shown[i]) > .012) { dirty = true; if (n === 'sit') bent = true; } }
+    if ((dirty && apply) || bent) this.write();
   }
   private write() {
     const { targets, pos, nor, basePos, baseNor, touched, lo, hi } = this.d, P = pos.array as Float32Array, N = nor.array as Float32Array;

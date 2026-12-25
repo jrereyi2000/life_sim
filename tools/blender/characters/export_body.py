@@ -117,13 +117,23 @@ def styled(s):
     """base positions with BASE_MIX applied, morph deltas to match, eye centre, eye scale"""
     M = np.load(CD + '/morphs.npz'); ey = json.load(open(CD + '/eyes.json')); V = s.V.copy(); e = E0C.copy(); sc = 1.
     for k, v in BASE_MIX.items(): V += M['S_' + k] * v; e = e + np.array(ey[k][0]) * v; sc += ey[k][1] * v
+    w = bridge_w(s.V) * (s.part == 0); T = s.F[(s.part[s.F] == 0).all(1)]; A = adjacency(T, len(V)); dg = np.asarray(A.sum(1)).ravel(); dg[dg == 0] = 1
+    for _ in range(12): V = V + (A @ V / dg[:, None] - V) * w[:, None] * .6
     X = np.abs(s.V[:, 0]); r = np.linalg.norm(np.stack([X, s.V[:, 1], s.V[:, 2]], 1) - E0C, axis=1); w = (1 + (sc - 1) * (1 - ss(.0175, .0340, r)))[:, None]
     return V, {k: M[k] * w if k[2:] in LIDS else M[k] for k in M.files}, ey, e, RE * sc
+def bridge_w(P):
+    """1 on the bridge of the nose between the eyes, where the sockets left a crease"""
+    x = np.abs(P[:, 0]); return (1 - ss(.008, .020, x)) * ss(1.7095, 1.716, P[:, 1]) * (1 - ss(1.733, 1.741, P[:, 1])) * (P[:, 2] > .06)
+def calm_bridge(s, src, tris, uv):
+    """take the crease out of the stored normal map (safe to repeat)"""
+    p = OUT + '/skin_normal.webp'; im = np.asarray(Image.open(p).convert('RGB')).astype(float); n = im.shape[0]; ids, bb = uvraster(uv, tris, n, n); on = ids >= 0; w = np.zeros((n, n)); T = tris[ids[on]]; w[on] = np.einsum('ij,ij->i', bb[on], bridge_w(s.V[src])[T]) * (s.part[src][T[:, 0]] == 0)
+    if np.abs(im - [128, 128, 255])[w > .9].max() < 14: return
+    im = im * (1 - w[..., None]) + np.array([128, 128, 255]) * w[..., None]; Image.fromarray(im.round().astype(np.uint8)).save(p, quality=92)
 LIDS = ('blink_l', 'blink_r', 'squint', 'eyeWide', 'eyeOpen', 'eyeRound')
 def main(tex=True):
     s = Base(); W = np.load(CD + '/weights.npz')['W']; tc, UV = charts(s, W); src, tris, uv = split(s.F, tc, UV); print('verts', len(src), 'tris', len(tris))
     if tex: bake(s, s.F, src, tris, uv, tc)
-    SV, M, ey, ec, er = styled(s); w = Writer(); skeleton_nodes(w); V = SV[src]; N = normals(SV, s.F)[src]; o = np.argsort(-W, 1)[:, :4]; ww = np.take_along_axis(W, o, 1); q = np.round(ww * 255).astype(int); q[:, 0] += 255 - q.sum(1)
+    calm_bridge(s, src, tris, uv); SV, M, ey, ec, er = styled(s); w = Writer(); skeleton_nodes(w); V = SV[src]; N = normals(SV, s.F)[src]; o = np.argsort(-W, 1)[:, :4]; ww = np.take_along_axis(W, o, 1); q = np.round(ww * 255).astype(int); q[:, 0] += 255 - q.sum(1)
     hw = np.where((s.part >= 2) & (s.part < 5), 0, np.where(s.V[:, 1] > 1.6, .55, .3)) + .25 * (np.abs(s.V[:, 0]) > .55); hw = np.where((s.V[:, 1] > 1.63) & (s.V[:, 2] > .055), .78, hw); drop = np.isin(s.part, (2, 3, 4, 1))
     fr = SV.copy(); L1 = lod(fr, s.F, 5200, src, tris, uv, hw, drop); L2 = lod(fr, s.F, 1500, src, tris, uv, hw * .8, drop); print('lods', len(L1), len(L2))
     A = {'POSITION': w.acc(V.astype(np.float32), 'VEC3', 34962, minmax=True), 'NORMAL': w.acc(N.astype(np.float32), 'VEC3', 34962), 'TEXCOORD_0': w.acc(uv.astype(np.float32), 'VEC2', 34962), 'JOINTS_0': w.acc(o[src].astype(np.uint8), 'VEC4', 34962), 'WEIGHTS_0': w.acc(q[src].astype(np.uint8), 'VEC4', 34962, norm=True)}
