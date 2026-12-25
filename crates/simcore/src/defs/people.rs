@@ -105,6 +105,9 @@ pub struct StageDef {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct MoodDef {
+    /// How much its moodlets count against those of other moods.
+    #[serde(default = "one")]
+    pub weight: f32,
     pub id: String,
     pub name: String,
     /// "good", "bad" or "even"

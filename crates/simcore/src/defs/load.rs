@@ -343,7 +343,7 @@ impl Defs {
             e.push("stages.json: all seven life stages must be there, once each".into());
         }
         let n = self.names.clone();
-        let mut tag = |s: &str| Tag::find(&n, s).unwrap_or_default();
+        let tag = |s: &str| Tag::find(&n, s).unwrap_or_default();
         let mut k = Known {
             acts: n.interactions.names.iter().enumerate().map(|(i, s)| (s.clone(), ActKey(i as u16))).collect(),
             tag_seat: tag("seat"),

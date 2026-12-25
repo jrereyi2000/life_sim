@@ -146,6 +146,11 @@ impl World {
         bed % 24.0
     }
 
+    /// Rested or not, one turns over once more until about seven and a half hours after bedtime.
+    pub fn still_night(&self, d: &Defs, pid: u32) -> bool {
+        (self.hour() - self.bedtime(d, pid) + 24.0) % 24.0 < 7.4 + (pid % 7) as f32 * 0.12
+    }
+
     fn sleepiness(&self, d: &Defs, pid: u32, hour: f32) -> f32 {
         let since = (hour - self.bedtime(d, pid) + 24.0) % 24.0;
         if since < 7.5 {

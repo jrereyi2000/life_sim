@@ -355,6 +355,10 @@ impl World {
             _ => 0,
         }
     }
+    pub fn indoors(&self, lot: u32, l: u8, p: V2) -> bool {
+        let r = self.room_of(lot, l, p) as usize;
+        self.cache(lot).and_then(|c| c.rooms.get(r)).is_some_and(|r| !r.outside)
+    }
     pub fn person_room(&self, pid: u32) -> u16 {
         let p = self.p(pid);
         self.room_of(p.lot, p.l, p.pos())

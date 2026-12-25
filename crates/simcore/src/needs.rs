@@ -134,9 +134,10 @@ impl World {
         if !l.buff.is_none() && (t / 10) % 12 == 0 {
             self.buff(d, pid, l.buff, 0, "");
         }
+        let night = l.asleep && care == 0 && self.p(pid).action.as_ref().is_some_and(|a| d.act(a.order.act).id == "sleep");
         if !l.until.is_empty() && t >= lo {
             let who = if care != 0 { care } else { pid };
-            finished |= l.until.iter().all(|(n, v)| self.p(who).needs[n.i()] >= *v);
+            finished |= l.until.iter().all(|(n, v)| self.p(who).needs[n.i()] >= *v) && !(night && self.still_night(d, who));
         }
         if finished && hi > t {
             let p = self.pm(pid);
@@ -260,7 +261,8 @@ impl World {
         let p = self.pm(pid);
         let mut sum = [0.0f32; 24];
         for b in &p.buffs {
-            sum[d.moodlets[b.def.i()].mood.i()] += b.n;
+            let m = d.moodlets[b.def.i()].mood;
+            sum[m.i()] += b.n * d.moods[m.i()].weight;
         }
         let mut best = d.k.fine;
         let mut top = 0.8f32;
