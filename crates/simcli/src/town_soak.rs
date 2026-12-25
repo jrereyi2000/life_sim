@@ -182,7 +182,7 @@ pub fn pulse(d: Arc<Defs>, a: &Args, seed: u64, days: f32) -> Result<(), String>
                 let mut l: Vec<_> = s.w.people.iter().filter(|q| !q.dead && q.id != *m && s.w.could_love(*m, q.id)).map(|q| (s.w.romance(*m, q.id) as i32, s.w.friend(*m, q.id) as i32, (s.w.attraction(&s.d, *m, q.id) * 100.0) as i32, q.first.clone(), q.partner != 0)).collect();
                 l.sort_by(|a, b| b.cmp(a));
                 l.truncate(4);
-                println!("   {} {:?} {:.0} partner {} due {} | {:?}", p.first, p.stage, p.age, s.w.people.get(p.partner).map(|q| q.first.as_str()).unwrap_or("-"), p.due != 0, l);
+                println!("   {} {:?} {:.0} [cake {} out {} dead {} party {} minded {}] partner {} due {} | {:?}", p.first, p.stage, p.age, p.cake, p.out, p.dead, p.party, p.minded, s.w.people.get(p.partner).map(|q| q.first.as_str()).unwrap_or("-"), p.due != 0, l);
             }
         }
         println!("empty {:?}", s.w.vacant_lots());

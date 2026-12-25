@@ -1,5 +1,5 @@
 //! Checks that must hold at every moment. Used by tests, the sweep and soaks; never by the game itself.
-use crate::defs::Defs;
+use crate::defs::{Defs, Stage};
 use crate::place::ItemLoc;
 use crate::state::World;
 
@@ -44,6 +44,11 @@ impl World {
                 if p.slot.is_some() && p.slot == q.slot {
                     out.push(format!("{} and {} share a slot", p.first, q.first));
                 }
+            }
+        }
+        for p in self.people.iter().filter(|p| !p.dead && p.cake && p.stage < Stage::Elder) {
+            if p.age > d.stages[p.stage as usize].days + 3.0 {
+                out.push(format!("{} has been waiting for a birthday since long ago", p.first));
             }
         }
         let mut seen = std::collections::BTreeSet::new();

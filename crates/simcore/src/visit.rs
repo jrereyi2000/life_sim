@@ -61,6 +61,7 @@ impl World {
                 let age = if (me.stage >= Stage::Teen) != (q.stage >= Stage::Teen) { 25.0 } else { 0.0 };
                 let score = self.friend(pid, *m) + self.romance(pid, *m).max(0.0) * 0.6 + r as f32 - age
                     + if *m == me.partner { 60.0 } else { 0.0 }
+                    + if me.partner == 0 && q.partner == 0 && self.could_love(pid, *m) { 35.0 * self.attraction(d, pid, *m).max(0.0) } else { 0.0 }
                     + if self.is_kin(pid, *m) { 25.0 } else { 0.0 };
                 if score > 12.0 && best.is_none_or(|b| score > b.0) {
                     best = Some((score, h.lot, *m));
@@ -130,7 +131,10 @@ impl World {
                 let waited = t - g.since;
                 let coming = d.act_named("answer_door").is_some_and(|a| self.homes.get(g.home).is_some_and(|h| h.members.iter().any(|m| self.p(*m).lot == g.lot && (self.p(*m).acting() == Some(a) || self.p(*m).queue.iter().any(|o| o.act == a)))));
                 let someone = self.homes.get(g.home).is_some_and(|h| h.members.iter().any(|m| self.is_in(*m, g.lot)));
-                if (waited > PATIENCE && !(coming && waited < 2 * PATIENCE)) || (!someone && waited > 60) {
+                // The one who asked them is on the way home: that is worth a longer wait.
+                let hurrying = d.act_named("go_home").is_some_and(|a| self.homes.get(g.home).is_some_and(|h| h.members.iter().map(|m| self.p(*m)).any(|h| h.stage >= Stage::Teen && (h.acting() == Some(a) || h.queue.iter().any(|o| o.act == a)))));
+                let patience = if hurrying { 6 * PATIENCE } else if coming { 2 * PATIENCE } else { PATIENCE };
+                if waited > patience || (!someone && !hurrying && waited > 60) {
                     self.count.add("nobody_opened");
                     self.pm(pid).guest = None;
                     let name = self.homes.get(g.home).map(|h| h.name.clone()).unwrap_or_default();
@@ -410,6 +414,11 @@ impl World {
             let act = d.act_named("visit").ok_or("Nobody visits here")?;
             let choice = if stay { format!("{lot}+stay") } else { lot.to_string() };
             self.send(d, guest, act, choice, Source::Duty);
+            // Who asks somebody round does not wander off.
+            if self.p(pid).mode() == Source::Auto && self.p(pid).pair == 0 && (self.p(pid).lot != mine || self.p(pid).acting() == d.act_named("go_out")) {
+                self.interrupt(d, pid);
+                let _ = self.send_to(d, pid, mine, Source::Duty);
+            }
         } else {
             self.send_to(d, guest, lot, Source::Duty)?;
         }

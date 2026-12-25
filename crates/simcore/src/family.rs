@@ -541,7 +541,7 @@ impl World {
             let loyal = (p.has(d.trait_("loyal")) as u8 + q.has(d.trait_("loyal")) as u8) as f32;
             match bond {
                 Bond::Dating | Bond::Engaged | Bond::Married => {
-                    let sour = (-f - 5.0).max(0.0) * 0.012 + (8.0 - ro).max(0.0) * if bond == Bond::Married { 0.004 } else { 0.02 };
+                    let sour = (-f - 5.0).max(0.0) * 0.012 + (22.0 - ro).max(0.0) * if bond == Bond::Married { 0.004 } else { 0.02 };
                     if sour > 0.0 && self.rng.chance((sour / (1.0 + loyal)).min(0.5)) {
                         let (x, y) = if self.rng.chance(0.5) { (a, b) } else { (b, a) };
                         self.part(d, x, y, if f < -5.0 { "too many slammed doors" } else { "it had gone quiet" });
@@ -590,7 +590,7 @@ impl World {
             let keen = if self.p(pid).has(d.trait_("family_minded")) { 3.0 } else { 1.0 };
             let kids = self.homes.get(home).map(|h| h.members.iter().filter(|m| !self.p(**m).stage.grown()).count()).unwrap_or(0);
             if !crowded && kids < 3 && self.p(pid).due == 0 && stage != Stage::Elder && self.homes.get(home).is_some_and(|h| h.funds > 900 && h.members.len() < 6) {
-                let ask = if couple { 0.07 } else { 0.004 } * keen / (1.0 + kids as f32);
+                let ask = if couple { 0.2 } else { 0.008 } * keen / (1.0 + kids as f32);
                 if self.rng.chance(ask) {
                     if couple && self.rel(pid, partner).is_some_and(|r| r.romance > 40.0 && r.friend > 20.0) && self.p(partner).due == 0 {
                         self.try_for_baby(d, pid, partner);

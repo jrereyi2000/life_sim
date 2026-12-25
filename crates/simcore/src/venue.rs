@@ -116,7 +116,7 @@ impl World {
             return 0.0;
         }
         // Somebody is on their way here.
-        if self.expected(self.home_lot(pid)) {
+        if self.expected(self.home_lot(pid)) || self.people.iter().any(|q| q.guest.as_ref().is_some_and(|g| g.host == pid && g.state == 2) && q.lot == self.home_lot(pid) && !q.dead) {
             return 0.0;
         }
         if self.last_minder(pid) || p.needs[1] < 24.0 || p.needs[2] < 30.0 || p.dying != 0 {

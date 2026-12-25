@@ -36,6 +36,7 @@ impl World {
         }
         for k in 0..self.convs.len() {
             if let Some((id, until)) = self.convs.0.get(k).map(|c| (c.id, c.until)) {
+                self.elbow_room(id);
                 if until <= t {
                     self.conv_step(d, id);
                 }
@@ -110,7 +111,7 @@ impl World {
             self.venue_minute(d, id);
             self.guest_minute(d, id);
         }
-        if m % 10 == 0 && self.people.0[i].stage <= crate::defs::Stage::Toddler {
+        if m % 10 == 0 && (self.people.0[i].stage <= crate::defs::Stage::Toddler || self.people.0[i].out && self.people.0[i].action.is_none()) {
             self.minder(d, id);
         }
         if m % 90 == 0 {

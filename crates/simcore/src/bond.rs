@@ -327,8 +327,8 @@ impl World {
             if idle > 1.0 && !same {
                 let k = if kin { 0.4 } else { 1.0 };
                 let pull = |x: f32, by: f32| if x > 0.0 { (x - by).max(0.0) } else { (x + by * 0.6).min(0.0) };
-                r.friend = pull(r.friend, 1.1 * k);
-                r.romance = pull(r.romance, 1.3 * k);
+                r.friend = pull(r.friend, 0.5 * k);
+                r.romance = pull(r.romance, 0.5 * k);
             }
         }
         let _ = d;

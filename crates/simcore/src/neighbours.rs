@@ -23,6 +23,9 @@ impl World {
         }
         let n = self.population();
         let empty = self.vacant_lots();
+        if empty.is_empty() && n < 28 && self.rng.chance(0.5) {
+            self.lodger(d);
+        }
         if empty.is_empty() || n >= 32 {
             return;
         }
@@ -47,6 +50,31 @@ impl World {
             n => format!("{n} people and one van"),
         };
         self.news("moved", who, home, format!("New in town: the {name} household at {place}, {count}."));
+        self.furnish(d, home);
+    }
+
+    /// No empty house, but a quiet one with a spare room: somebody young moves in.
+    fn lodger(&mut self, d: &Defs) {
+        let homes: Vec<u32> = self
+            .homes
+            .iter()
+            .filter(|h| h.lot != 0 && !self.played(h.id) && h.members.len() <= 2 && h.funds > 600)
+            .filter(|h| h.members.iter().all(|m| self.p(*m).stage.grown() && self.p(*m).dying == 0))
+            .map(|h| h.id)
+            .collect();
+        let Some(home) = self.rng.pick(&homes).copied() else { return };
+        let last = self.rng.pick(&d.people_names.last).cloned().unwrap_or("Moss".into());
+        let p = self.random_person(d, Stage::YoungAdult, &last);
+        let id = self.settle_in(d, p, home);
+        let host = self.homes.get(home).unwrap().members[0];
+        self.rel_mut(host, id).friend = 15.0;
+        self.rev += 1;
+        self.count.add("lodgers");
+        let lot = self.home_lot(id);
+        let (name, first) = (self.homes.get(home).unwrap().name.clone(), self.p(id).first.clone());
+        self.event(json!({"t": self.tick, "k": "moved_in", "home": home, "lot": lot, "who": id}));
+        self.write_diary(id, 4, "I have rented a room. It came with a chair and an opinion about the bathroom.".into());
+        self.news("moved", id, home, format!("{first} {last} has taken the spare room at the {name} place."));
         self.furnish(d, home);
     }
 
@@ -173,7 +201,7 @@ impl World {
             }
             let Some(p) = ok else { continue };
             tries += 1;
-            if tries > 24 {
+            if tries > 90 {
                 return false;
             }
             let Ok((_, ids)) = self.place(d, lot, def, lv, p.x, p.z, rot, "") else { continue };

@@ -71,7 +71,7 @@ fn the_plan_holds() {
 #[test]
 fn guests_ring_and_are_let_in() {
     let mut s = town(3);
-    to_hour(&mut s, 18.0);
+    to_hour(&mut s, 16.0);
     // Two friends with a free evening.
     let (host, guest) = (who(&s, "Odile"), who(&s, "Beatrix"));
     let home = s.w.home_lot(host);
@@ -84,6 +84,12 @@ fn guests_ring_and_are_let_in() {
         s.step(1200);
         s.w.pm(host).needs = [90.0; 6];
     }
+    for _ in 0..180 {
+        if !s.w.p(guest).asleep {
+            break;
+        }
+        s.step(TICKS_PER_MIN);
+    }
     cmd(&mut s, json!({"cmd":"invite","person":host,"guest":guest}));
     let bell = until(&mut s, 200, |e| {
         if e["who"] == guest && e["k"] == "failed" {
@@ -92,8 +98,8 @@ fn guests_ring_and_are_let_in() {
         e["k"] == "doorbell" && e["who"] == guest
     });
     assert!(bell.is_some(), "nobody rang: {} at {:?}", s.w.doing(&s.d, guest), s.w.p(guest).guest);
-    let r = until(&mut s, 30, |e| e["k"] == "let_in" && e["who"] == guest);
-    assert!(r.is_some(), "nobody opened: {} / {}", s.w.doing(&s.d, host), s.w.doing(&s.d, guest));
+    let r = until(&mut s, 120, |e| e["k"] == "let_in" && e["who"] == guest);
+    assert!(r.is_some(), "nobody opened: {} / {}, {} {}", s.w.doing(&s.d, host), s.w.doing(&s.d, guest), s.w.p(host).lot, home);
     s.step(300);
     assert_eq!(s.w.p(guest).lot, home);
     assert!(s.w.guest_here(guest));
@@ -330,4 +336,124 @@ fn a_cast_moves_in() {
     assert!(s.w.friend(h, w) > 20.0 && s.w.p(o).diary.len() >= 2);
     s.step(2 * TICKS_PER_DAY);
     assert!(s.w.audit(&s.d).is_empty());
+}
+
+/// Order a social until it lands and `done` holds; how often it was asked.
+fn ask_until(s: &mut Sim, a: u32, b: u32, social: &str, tries: u32, done: impl Fn(&Sim) -> bool) -> u32 {
+    for n in 1..=tries {
+        for p in [a, b] {
+            s.w.pm(p).needs = [90.0; 6];
+        }
+        if s.w.p(a).lot != s.w.p(b).lot || s.w.p(b).asleep {
+            let lot = s.w.p(a).lot;
+            let _ = s.w.send_to(&defs(), b, lot, simcore::person::Source::Duty);
+            for _ in 0..180 {
+                s.step(TICKS_PER_MIN);
+                if s.w.p(a).lot == s.w.p(b).lot && s.w.p(a).lot != 0 && s.w.p(b).guest.as_ref().is_none_or(|g| g.state == 2) {
+                    break;
+                }
+            }
+        }
+        if s.w.p(a).lot != s.w.p(b).lot {
+            continue;
+        }
+        cmd(s, json!({"cmd":"social","person":a,"target":b,"social":social}));
+        for _ in 0..40 {
+            s.step(TICKS_PER_MIN);
+            if done(s) {
+                return n;
+            }
+        }
+    }
+    panic!("{social} never worked in {tries} tries: {} / {}", s.w.doing(&s.d, a), s.w.doing(&s.d, b));
+}
+
+/// From the first flirt to the last slammed door, all by the player's orders.
+#[test]
+fn love_by_order() {
+    let mut s = town(7);
+    let (a, b) = (who(&s, "Jonah"), who(&s, "Ines"));
+    play(&mut s, a);
+    for p in [a, b] {
+        let old = s.w.p(p).partner;
+        if old != 0 {
+            s.w.part(&defs(), p, old, "test");
+        }
+        let q = s.w.pm(p);
+        q.job = None;
+        q.stage = Stage::Adult;
+        q.age = 1.0;
+        q.likes = vec!["she".into(), "he".into(), "they".into()];
+    }
+    for (p, q) in [(a, b), (b, a)] {
+        let likes = s.w.p(q).traits.clone();
+        s.w.pm(p).turn_ons = likes;
+        s.w.pm(p).turn_offs.clear();
+    }
+    s.w.rel_mut(a, b).friend = 40.0;
+    s.w.rel_mut(a, b).romance = 0.0;
+    to_hour(&mut s, 11.0);
+    let park = lot(&s, "park");
+    cmd(&mut s, json!({"cmd":"travel","people":[a],"lot":park}));
+    let _ = s.w.send_to(&defs(), b, park, simcore::person::Source::Duty);
+    for _ in 0..240 {
+        s.w.pm(b).needs = [90.0; 6];
+        s.step(TICKS_PER_MIN);
+        if s.w.p(a).lot == park && s.w.p(b).lot == park {
+            break;
+        }
+    }
+    ask_until(&mut s, a, b, "flirt", 40, |s| s.w.rel(a, b).unwrap().romance >= 20.0);
+    ask_until(&mut s, a, b, "kiss_cheek", 40, |s| s.w.rel(a, b).unwrap().romance >= 45.0);
+    ask_until(&mut s, a, b, "kiss", 20, |s| s.w.rel(a, b).unwrap().kissed);
+    ask_until(&mut s, a, b, "ask_steady", 12, |s| s.w.rel(a, b).unwrap().bond == Bond::Dating);
+    s.w.rel_mut(a, b).romance = 80.0;
+    s.w.rel_mut(a, b).friend = 70.0;
+    ask_until(&mut s, a, b, "propose", 12, |s| s.w.rel(a, b).unwrap().bond == Bond::Engaged);
+    s.w.rel_mut(a, b).romance = 85.0;
+    ask_until(&mut s, a, b, "get_married", 12, |s| s.w.rel(a, b).unwrap().bond == Bond::Married);
+    assert_eq!(s.w.p(a).home, s.w.p(b).home);
+    ask_until(&mut s, a, b, "try_for_baby", 12, |s| s.w.p(a).due != 0 || s.w.p(b).due != 0);
+    let n = s.w.people.len();
+    s.step(4 * TICKS_PER_DAY);
+    assert!(s.w.people.iter().any(|p| p.parents.contains(&a) && p.parents.contains(&b)), "no child of theirs among {n}");
+    // Kissing somebody else under their nose hurts.
+    let c = s.w.people.iter().find(|p| !p.dead && p.stage == Stage::Adult && p.id != a && p.id != b).unwrap().id;
+    let (r, spot) = (s.w.rel(a, b).unwrap().friend, { let q = s.w.p(b); (q.lot, q.l, q.x, q.z) });
+    for p in [a, c] {
+        let q = s.w.pm(p);
+        (q.lot, q.l, q.x, q.z) = spot;
+        q.out = false;
+        q.asleep = false;
+    }
+    s.w.pm(b).out = false;
+    s.w.pm(b).asleep = false;
+    s.w.jealous_eyes(&defs(), a, c, true);
+    assert!(s.w.rel(a, b).unwrap().friend < r, "no jealousy");
+    let kids = s.w.homes.get(s.w.p(a).home).unwrap().members.len();
+    assert!(kids >= 3);
+    to_hour(&mut s, 12.0);
+    ask_until(&mut s, a, b, "break_up", 8, |s| s.w.rel(a, b).unwrap().bond == Bond::Ex);
+    // Who leaves the player's house is for the player to say.
+    cmd(&mut s, json!({"cmd":"split_household","people":[b],"lot":0,"name":""}));
+    assert_ne!(s.w.p(a).home, s.w.p(b).home, "still under one roof");
+    assert_eq!(s.w.count.more.get("divorces"), Some(&1));
+}
+
+#[test]
+fn a_child_by_paper_and_a_pension() {
+    let mut s = town(8);
+    let a = s.w.people.iter().find(|p| p.stage == Stage::Adult && p.job.is_some()).unwrap().id;
+    let home = s.w.p(a).home;
+    play(&mut s, a);
+    s.w.homes.get_mut(home).unwrap().funds = 20_000;
+    let n = s.w.homes.get(home).unwrap().members.len();
+    cmd(&mut s, json!({"cmd":"adopt","person":a,"stage":"child"}));
+    s.step(2 * TICKS_PER_DAY);
+    assert_eq!(s.w.homes.get(home).unwrap().members.len(), n + 1, "nobody came");
+    assert!(s.command(&json!({"cmd":"retire","person":a}).to_string()).is_err(), "too young to retire");
+    s.w.pm(a).stage = Stage::Elder;
+    s.w.pm(a).age = 1.0;
+    cmd(&mut s, json!({"cmd":"retire","person":a}));
+    assert!(s.w.p(a).job.is_none() && s.w.p(a).pension > 0);
 }

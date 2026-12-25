@@ -614,7 +614,7 @@ impl World {
                     ("dinner_party", 18.0)
                 } else if r > 1.0 - 0.04 * warm * if weekend { 2.5 } else { 1.0 } && funds > 300 {
                     ("house_party", 18.0)
-                } else if self.rng.chance(0.14 * romantic) {
+                } else if self.rng.chance(if partner == 0 { 0.24 } else { 0.12 } * romantic) {
                     ("date", 15.0 + self.rng.below(5) as f32)
                 } else {
                     continue;
@@ -626,7 +626,9 @@ impl World {
                 let guests = if kind == "date" {
                     let mut best: Option<(f32, u32)> = None;
                     for q in self.people.iter().filter(|q| !q.dead && q.id != host) {
-                        let ro = self.romance(host, q.id);
+                        // A first date takes a little spark and somebody one has met.
+                        let spark = if partner == 0 && self.friend(host, q.id) > 8.0 { self.attraction(d, host, q.id) } else { 0.0 };
+                        let ro = self.romance(host, q.id) + if spark > 0.2 { 12.0 + spark * 20.0 } else { 0.0 };
                         if (partner != 0 && q.id != partner) || (partner == 0 && q.partner != 0) || !self.could_love(host, q.id) || (q.id != partner && ro < 12.0) {
                             continue;
                         }

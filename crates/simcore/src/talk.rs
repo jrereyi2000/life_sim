@@ -229,6 +229,37 @@ impl World {
         }
     }
 
+    /// Two standing talkers in one spot shuffle apart, a few centimetres a tick.
+    pub fn elbow_room(&mut self, id: u32) {
+        let Some(c) = self.convs.get(id) else { return };
+        let on_foot: Vec<(u32, V2)> = c
+            .members
+            .iter()
+            .map(|m| self.p(m.id))
+            .filter(|p| p.posture == Posture::Stand && p.walk.is_none() && p.shift.is_none() && p.pair == 0 && p.slot.is_none() && p.lot == c.lot && p.l == c.level)
+            .map(|p| (p.id, p.pos()))
+            .collect();
+        let (lot, l) = (c.lot, c.level);
+        for (i, a) in on_foot.iter().enumerate() {
+            for b in &on_foot[i + 1..] {
+                let gap = a.1.dist(b.1);
+                if gap > 0.55 {
+                    continue;
+                }
+                let away = if gap > 0.02 { (a.1 - b.1) * (1.0 / gap) } else { forward((a.0 % 7) as f32) };
+                for (who, at, by) in [(a.0, a.1, 0.05), (b.0, b.1, -0.05)] {
+                    let q = at + away * by;
+                    let ok = self.lot(lot).zip(self.cache(lot)).is_some_and(|(x, c)| c.nav.free(l, q - x.origin()) && !c.nav.crosses_wall(l, at - x.origin(), q - x.origin()));
+                    if ok {
+                        let p = self.pm(who);
+                        (p.x, p.z) = (q.x, q.z);
+                        self.mark_id(who);
+                    }
+                }
+            }
+        }
+    }
+
     /// Called when a conversation's timer runs out.
     pub fn conv_step(&mut self, d: &Defs, id: u32) {
         let t = self.tick;
@@ -723,7 +754,7 @@ impl World {
                     } else {
                         // Free hearts look about.
                         let free = if q.partner == 0 { 1.0 } else { 0.1 };
-                        (pull * 3.6 + r * 0.05).clamp(0.0, 4.0) * free
+                        (pull * 4.5 + r * 0.06).clamp(0.0, 5.0) * free
                     }
                 }
                 "deep" => 0.25 + (f * 0.01).clamp(0.0, 0.9),
@@ -746,7 +777,7 @@ impl World {
             if let Some(u) = rel.and_then(|r| r.recent.iter().find(|u| u.0 == SocialKey(i as u16))) {
                 x /= 1.0 + 1.5 * u.2 as f32;
             }
-            if !self.all_met(d, me, Target::Person(to), &s.when) {
+            if !self.all_met(d, me, Target::Person(to), &s.when) || !self.all_met(d, me, Target::Person(to), &s.own_when) {
                 continue;
             }
             w[i] = x;
@@ -766,7 +797,7 @@ impl World {
         }
         let (lot, l, at) = (p.lot, p.l, p.pos());
         let shy: f32 = p.traits.iter().map(|t| d.traits[t.i()].says.get("any").copied().unwrap_or(1.0)).product();
-        let want = (0.10 + (100.0 - p.needs[5]) * 0.006) * shy;
+        let want = (0.16 + (100.0 - p.needs[5]) * 0.006) * shy;
         if !self.rng.chance(want) {
             return;
         }

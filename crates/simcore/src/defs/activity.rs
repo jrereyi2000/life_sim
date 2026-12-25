@@ -294,6 +294,9 @@ pub struct SocialDef {
     pub to: Vec<Stage>,
     #[serde(default)]
     pub when: Vec<Cond>,
+    /// More conditions that hold only when people think of it themselves.
+    #[serde(default)]
+    pub own_when: Vec<Cond>,
     /// 0..1 chance to land with a neutral stranger in a neutral mood.
     pub chance: f32,
     #[serde(default)]
