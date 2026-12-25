@@ -98,19 +98,23 @@ export class SimLoop {
     if (!this.asked && this.walked - this.now < chunk + Math.max(1, rate * 0.05)) { this.sim.begin(this.walked, chunk, this.due(chunk)); this.walked += chunk; this.asked = true; }
   }
 
+  /** Several states as one: nothing that changed or happened on the way is lost. */
+  private join(l: Ran[]): Ran { const last = l[l.length - 1]; if (l.length === 1) return last; const o = new Map<number, SnapObj>(); for (const r of l) for (const x of r.s.o) o.set(x.id, x); const st = l.filter(r => r.st).pop(); return { ...last, s: { ...last.s, o: [...o.values()] }, e: l.flatMap(r => r.e), st: st?.st, w: st?.w }; }
+
   /** Jump without drawing the ticks in between (tools). */
   jump(n: number) {
-    this.settle();
-    while (n > 0) { const k = Math.min(n, 200); this.sim.run(this.walked, k, this.due(k)); this.walked += k; n -= k; }
-    this.advance(1);
+    this.settle(); const l: Ran[] = [];
+    for (n++; n > 0;) { const k = n > 1 ? Math.min(n - 1, 200) : 1; l.push(this.sim.run(this.walked, k, this.due(k))); this.walked += k; n -= k; }
+    this.show(this.join(l));
     this.now = this.b.tick; this.a = this.b;
   }
 
   command<T = unknown>(c: Command): Reply<T> {
-    this.collect(true); for (const r of this.ready) { this.takeObjects(r.s); if (r.e.length) this.hear.forEach(h => h.events?.(r.e)); } this.ready = [];
+    this.collect(true); const late = this.ready.length ? this.join(this.ready) : null; this.ready = [];
+    if (late?.e.length) this.hear.forEach(h => h.events?.(late.e));
     const r = this.sim.command<T>(c);
     // Edits show at once, also while paused.
-    const s = this.sim.snapshot();
+    let s = this.sim.snapshot(); if (late) { const o = new Map(late.s.o.map(x => [x.id, x])); for (const x of s.o) o.set(x.id, x); s = { ...s, o: [...o.values()] }; }
     this.takeObjects(s);
     this.b = { ...s, tick: this.walked };
     if (s.rev !== this.static.rev) this.refreshStatic();

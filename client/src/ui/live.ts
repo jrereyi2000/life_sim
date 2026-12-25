@@ -18,6 +18,7 @@ export class Live {
   events(ev: SimEvent[]) {
     const ui = this.ui, home = ui.home, name = (i: number) => ui.personInfo(i)?.first ?? 'Somebody';
     for (const e of ev) {
+      if (e.k === 'piece' && e.kind === 'painting' && e.work) ui.world.extras.finished(Number(e.work), String(e.title), e.who!, Number(e.quality ?? 60));
       if (e.k === 'doorbell' && e.lot === home?.lot) { const g = e.who!; this.ask(`door${g}`, g, `${name(g)} is at the door.`, [['Let them in', () => ({ cmd: 'answer_door', person: this.speaker(), guest: g })], ['Not now', () => ({ cmd: 'turn_away', person: this.speaker(), guest: g })]], 900, () => !(ui.loop.b.p.find(p => p.id === g) as { door?: boolean } | undefined)?.door); }
       else if (e.k === 'plea' && home) { const w = e.who!; if (home.members.includes(w) || home.members.includes(ui.selected)) this.ask(`plea${w}`, w, `${name(w)} is dying. Somebody could plead, once.`, [['Plead', () => ({ cmd: 'plead', person: home.members.includes(w) && ui.selected === w ? home.members.find(i => i !== w) ?? ui.selected : ui.selected, target: w })], ['Let it be', () => null]], Math.max(100, Number(e.until ?? 0) - ui.loop.b.tick)); }
       else if (e.k === 'fire' && e.lot === home?.lot) { const o = Number(e.object); this.ask('fire', 0, 'Something is burning in the house!', [['Put it out', () => ({ cmd: 'extinguish', person: this.speaker(), object: o })], ['Show me', () => { const p = ui.world.objects.placed.get(o); if (p) ui.world.cam.goto(p.pos.x, p.pos.z, { dist: 9, level: p.level }); return null; }]], 600, () => !((ui.loop.obj.get(o)?.fire ?? 0) > 0)); }
@@ -30,6 +31,7 @@ export class Live {
       else if (e.k === 'upgrade' && home?.members.includes(e.who!)) ui.toast(`${ui.world.objects.placed.get(Number(e.object))?.def.name ?? 'It'}: ${String(e.name).toLowerCase()} from now on.`, 'wrench', 5000);
       else if (e.k === 'zap' && home?.members.includes(e.who!)) ui.toast(`${name(e.who!)} got a shock. The plug has won this round.`, 'bolt', 7000, e.who);
       else if (e.k === 'piece' && home?.members.includes(e.who!) && e.work) this.ask(`work${e.work}`, e.who!, `${name(e.who!)} has finished "${e.title}".`, [['Have a look', () => { ui.book.open('works'); return null; }], ['Later', () => null]], 400);
+      else if (e.k === 'work_hung') ui.world.extras.still();
       else if (e.k === 'work_sold' && home?.members.includes(e.who!)) ui.toast(`"${e.title}" is sold.`, 'coin', 4000);
       else if (e.k === 'ghost' && e.lot === home?.lot) { const p = ui.personInfo(e.who!); if (e.state === 'comes') ui.toast(`It has become cold in the house. ${p ? `${p.first} ${p.last}` : 'Somebody'} is back${{ sad: ', and sad', angry: ', and not pleased', playful: ', and in a playful mood' }[e.mood as string] ?? ''}.`, 'ghost', 9000); else ui.toast('The house is only a house again.', 'ghost', 4000); }
       else if (e.k === 'ghost_seen' && home?.members.includes(e.who!)) ui.toast(e.dear ? `${name(e.who!)} has seen ${name(Number(e.ghost))} again.` : `${name(e.who!)} has seen a ghost.`, 'ghost', 6000, e.who);

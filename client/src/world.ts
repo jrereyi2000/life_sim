@@ -12,6 +12,7 @@ import { CameraRig } from './render/camera';
 import { boards, dress, type Prop } from './render/town';
 import type { Quality } from './render/quality';
 import { joinParts } from './render/glb';
+import { Extras, crops, dyed } from './render/extras';
 import { PeopleLayer } from './people/people';
 import { GhostLayer } from './people/ghosts';
 
@@ -35,6 +36,7 @@ export class World {
   private loose = new THREE.Group();
   private looseKey = '';
   readonly effects: Effects;
+  readonly extras: Extras;
   mode: WallMode = 'cut';
   showRoof = false;
   activeLot = 0;
@@ -47,7 +49,7 @@ export class World {
     for (const k in bundle) if (k.startsWith('objects/')) for (const d of bundle[k] as ObjDef[]) this.defs.set(d.id, d);
     for (const s of (bundle['surfaces.json'] ?? []) as SurfaceDef[]) this.surfaces.set(s.id, s);
     this.lib = new MaterialLibrary(assets, q); this.store = new ModelStore(assets);
-    this.effects = new Effects(q); this.view = new View(canvas, q, this.field);
+    this.effects = new Effects(q); this.extras = new Extras(this); this.view = new View(canvas, q, this.field);
     this.objects = new ObjectLayer(this.store, this.lib, this.defs); this.objects.lodDist = q.lod;
     this.people = new PeopleLayer(this.objects); this.ghosts = new GhostLayer(q.ao);
     this.cam = new CameraRig(this.view.camera, canvas);
@@ -62,7 +64,7 @@ export class World {
     progress('Mixing paint'); await this.lib.load();
     progress('Opening the curtains'); await this.view.init();
     this.ground = new Ground(this.lib, this.q, this.defs);
-    this.view.scene.add(this.ground.group, this.objects.group, this.people.group, this.ghosts.group, this.loose, this.effects.mesh);
+    this.view.scene.add(this.ground.group, this.objects.group, this.people.group, this.ghosts.group, this.extras.group, this.loose, this.effects.mesh);
     this.loop.on({ static: (s, w) => this.setStatic(s, w), snapshot: s => this.snapshot(s), events: e => this.events(e) });
   }
 
@@ -92,7 +94,7 @@ export class World {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const l of s.lots) { x0 = Math.min(x0, l.x); x1 = Math.max(x1, l.x + l.w); z0 = Math.min(z0, l.z); z1 = Math.max(z1, l.z + l.d); }
     this.cam.bounds = { x0: x0 - 8, x1: x1 + 8, z0: z0 - 8, z1: z1 + 10 };
     const sz = s.street.nodes.reduce((a, n) => a + n[1], 0) / Math.max(1, s.street.nodes.length); this.view.sky.south = sz < (z0 + z1) / 2 ? -1 : 1;
-    this.people.sync(w.people); this.home = w;
+    this.people.sync(w.people); this.home = w; this.extras.still();
     this.fieldAt = -1e9; this.aimWalls(true); this.view.dirtyLamps();
   }
   home!: WorldQ; private layout = ''; private props: Prop[] = []; private boards = new THREE.Group();
@@ -113,7 +115,7 @@ export class World {
 
   private snapshot(s: Snapshot) {
     for (const o of s.o) this.objects.liveChanged(o);
-    const key = s.o.some(o => o.items) || !this.looseKey ? 'x' : this.looseKey;
+    const key = s.o.some(o => o.items || o.st?.weeds !== undefined || o.st?.crop !== undefined) || !this.looseKey ? 'x' : this.looseKey;
     if (key === 'x' || JSON.stringify(s.f) !== this.floorKey) this.placeItems(s);
     this.doors(s);
   }
@@ -125,7 +127,9 @@ export class World {
     const want = new Map<string, THREE.Matrix4[]>();
     const add = (m: string, x: THREE.Matrix4) => { const a = want.get(m); if (a) a.push(x); else want.set(m, [x]); };
     for (const [id, o] of this.loop.obj) {
-      const p = this.objects.placed.get(id); if (!p || !o.items?.length || !p.vis) continue;
+      const p = this.objects.placed.get(id); if (!p || !p.vis) continue;
+      if (p.def.tags.includes('garden_bed')) { const at = p.def.surfaces?.find(q => q.id === 'plant')?.points[0] ?? [0, 0.36, 0]; for (const c of crops(o)) add(`${c.model}#${c.variant}`, p.matrix.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(at[0], at[1], at[2]), new THREE.Quaternion(), new THREE.Vector3(c.w, c.h, c.w)))); }
+      if (!o.items?.length) continue;
       for (const [surf, n, model, iid] of o.items) {
         const pt = p.def.surfaces?.find(q => q.id === surf)?.points[n]; if (!pt) continue;
         // plates face the seat side of the table; small things get a little life of their own
@@ -135,11 +139,12 @@ export class World {
     }
     for (const [iid, model, , level, x, z] of s.f ?? []) if (this.levelShown(x, z, level)) add(model, new THREE.Matrix4().compose(new THREE.Vector3(x, level * 3, z), new THREE.Quaternion().setFromAxisAngle(UP, iid), new THREE.Vector3(1, 1, 1)));
     for (const c of [...this.loose.children]) { (c as THREE.InstancedMesh).dispose(); c.removeFromParent(); }
-    for (const [model, l] of want) {
+    for (const [key, l] of want) {
+      const [model, variant = ''] = key.split('#');
       const m = this.store.peek('items', model);
       if (!m) { if (m === undefined) void this.store.load('items', model).then(() => { this.looseKey = ''; }); continue; }
       let g = this.itemGeo.get(model); if (!g) this.itemGeo.set(model, g = joinParts(m.parts.filter(p => !p.name.startsWith('flame')), 0));
-      for (const [mat, geo] of g) { const x = new THREE.InstancedMesh(geo, this.lib.get(this.lib.resolve(model, '', mat)), l.length); l.forEach((t, i) => x.setMatrixAt(i, t)); x.castShadow = x.receiveShadow = true; x.computeBoundingSphere(); this.loose.add(x); }
+      for (const [mat, geo] of g) { const x = new THREE.InstancedMesh(geo, this.lib.get(dyed(this.lib.resolve(model, '', mat), mat, variant)), l.length); l.forEach((t, i) => x.setMatrixAt(i, t)); x.castShadow = x.receiveShadow = true; x.computeBoundingSphere(); this.loose.add(x); }
     }
   }
   private itemGeo = new Map<string, Map<string, THREE.BufferGeometry>>();
@@ -251,6 +256,7 @@ export class World {
     this.objects.update(dt, minute);
     if (!this.looseKey) this.placeItems(loop.b);
     this.people.perFrame = this.instant ? 99 : 1; this.people.pace = loop.pace; this.people.update(dt, loop.now, loop.people()); this.ghosts.update(loop.pace ? Math.min(0.1, dt * Math.min(3, loop.pace)) : 0, loop, this.people.make, this.instant);
+    this.extras.update(dt);
     this.ground.update(view.camera.position, cam.target, cam.dist);
     // lamps and soft light
     this.effects.sources = this.objects.sources(); this.effects.update(this.reducedMotion ? dt * 0.4 : dt, view.camera);
