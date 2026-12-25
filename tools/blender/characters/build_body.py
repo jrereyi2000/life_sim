@@ -102,6 +102,8 @@ def assemble():
     ev, et = ear_mesh(); extra['ear'] = n; add(ev, et, 'ear')
     V = np.concatenate(V); F = np.concatenate(F); part = np.concatenate(part); mir = np.concatenate(mir); sp = part >= 2; q = np.nonzero(sp & (part < 5))[0]; from scipy.spatial import cKDTree; mir[q] = q[cKDTree(V[q]).query(V[q] * [-1, 1, 1])[1]]; extra['headn'] = len(hv); extra['lid'] = np.array([[ix[('lid', k, i, 'L')] for i in range(NR)] for k in range(5)]); extra['ring'] = np.array(ring)
     print('total', len(V), len(F), round(time.time() - t0, 1)); a = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1); print('degenerate', (a < 1e-10).sum(), 'mirror err', np.abs(V[mir] * [-1, 1, 1] - V)[part != 4].max()); F = F[a > 1e-12]
+    f = F[(part[F] == 0).all(1)]; hole = [L[::-1] for L in boundary_loops(f) if len(L) == 3]; print('filled', len(hole))
+    if hole: F = np.concatenate([F, np.array(hole)])
     return dict(V=V, F=F, part=part, mir=mir, N=H['N'], tag=np.array([f'{t[0]}:{t[1]}:{t[2]}:{t[3]}' for t in tag]), **extra)
 def normals_(V, T):
     a, b, c = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]; fn = np.cross(b - a, c - a); N = np.zeros_like(V)

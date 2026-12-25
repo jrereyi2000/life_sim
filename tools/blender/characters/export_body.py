@@ -111,16 +111,25 @@ def sparse_morph(w, D, tol=2e-5):
 def skeleton_nodes(w):
     w.j['nodes'] = [{'name': j['name'], 'translation': [round(float(x), 6) for x in LT[i]], 'rotation': [round(float(x), 7) for x in LR[i]], **({'children': [k for k in range(NJ) if PAR[k] == i]} if (PAR == i).any() else {})} for i, j in enumerate(J)]
     ib = np.zeros((NJ, 4, 4)); R = qmat(BQ); ib[:, 3, 3] = 1; ib[:, :3, :3] = R.transpose(0, 2, 1); ib[:, :3, 3] = -np.einsum('jab,jb->ja', R.transpose(0, 2, 1), BP); w.j['skins'] = [{'joints': list(range(NJ)), 'skeleton': 0, 'inverseBindMatrices': w.acc(ib.transpose(0, 2, 1).reshape(-1, 16).astype(np.float32), 'MAT4')}]
+# art direction of the neutral face, in slider units: larger eyes, shorter lower face, smaller nose
+BASE_MIX = dict(eyeSize=1.8, faceLength=-1.0, noseSize=-.40, cheekFullness=.7, faceWidth=.4, neckWidth=-.8, jawWidth=-.15, mouthWidth=.35, lipUpper=.35, lipLower=.3, eyeSpacing=-.15, noseHump=-.5, chinLength=.2)
+def styled(s):
+    """base positions with BASE_MIX applied, morph deltas to match, eye centre, eye scale"""
+    M = np.load(CD + '/morphs.npz'); ey = json.load(open(CD + '/eyes.json')); V = s.V.copy(); e = E0C.copy(); sc = 1.
+    for k, v in BASE_MIX.items(): V += M['S_' + k] * v; e = e + np.array(ey[k][0]) * v; sc += ey[k][1] * v
+    X = np.abs(s.V[:, 0]); r = np.linalg.norm(np.stack([X, s.V[:, 1], s.V[:, 2]], 1) - E0C, axis=1); w = (1 + (sc - 1) * (1 - ss(.0175, .0340, r)))[:, None]
+    return V, {k: M[k] * w if k[2:] in LIDS else M[k] for k in M.files}, ey, e, RE * sc
+LIDS = ('blink_l', 'blink_r', 'squint', 'eyeWide', 'eyeOpen', 'eyeRound')
 def main(tex=True):
     s = Base(); W = np.load(CD + '/weights.npz')['W']; tc, UV = charts(s, W); src, tris, uv = split(s.F, tc, UV); print('verts', len(src), 'tris', len(tris))
     if tex: bake(s, s.F, src, tris, uv, tc)
-    w = Writer(); skeleton_nodes(w); V = s.V[src]; N = normals(s.V, s.F)[src]; o = np.argsort(-W, 1)[:, :4]; ww = np.take_along_axis(W, o, 1); q = np.round(ww * 255).astype(int); q[:, 0] += 255 - q.sum(1)
+    SV, M, ey, ec, er = styled(s); w = Writer(); skeleton_nodes(w); V = SV[src]; N = normals(SV, s.F)[src]; o = np.argsort(-W, 1)[:, :4]; ww = np.take_along_axis(W, o, 1); q = np.round(ww * 255).astype(int); q[:, 0] += 255 - q.sum(1)
     hw = np.where((s.part >= 2) & (s.part < 5), 0, np.where(s.V[:, 1] > 1.6, .55, .3)) + .25 * (np.abs(s.V[:, 0]) > .55); hw = np.where((s.V[:, 1] > 1.63) & (s.V[:, 2] > .055), .78, hw); drop = np.isin(s.part, (2, 3, 4, 1))
-    fr = s.V.copy(); L1 = lod(fr, s.F, 5200, src, tris, uv, hw, drop); L2 = lod(fr, s.F, 1500, src, tris, uv, hw * .8, drop); print('lods', len(L1), len(L2))
+    fr = SV.copy(); L1 = lod(fr, s.F, 5200, src, tris, uv, hw, drop); L2 = lod(fr, s.F, 1500, src, tris, uv, hw * .8, drop); print('lods', len(L1), len(L2))
     A = {'POSITION': w.acc(V.astype(np.float32), 'VEC3', 34962, minmax=True), 'NORMAL': w.acc(N.astype(np.float32), 'VEC3', 34962), 'TEXCOORD_0': w.acc(uv.astype(np.float32), 'VEC2', 34962), 'JOINTS_0': w.acc(o[src].astype(np.uint8), 'VEC4', 34962), 'WEIGHTS_0': w.acc(q[src].astype(np.uint8), 'VEC4', 34962, norm=True)}
-    M = np.load(CD + '/morphs.npz'); ey = json.load(open(CD + '/eyes.json')); names = [k for k in M.files]; T = [{'POSITION': sparse_morph(w, M[k][src])} for k in names]
+    names = list(M); T = [{'POSITION': sparse_morph(w, M[k][src])} for k in names]
     idx = lambda a: w.acc(a.reshape(-1).astype(np.uint16), 'SCALAR', 34963); mat = lambda n: {'name': n, 'pbrMetallicRoughness': {'baseColorFactor': [.62, .42, .33, 1], 'metallicFactor': 0, 'roughnessFactor': .6}}
-    w.j['materials'] = [mat('skin')]; ex = {'morphs': [k[2:] for k in names], 'kinds': [k[0] for k in names], 'eyes': ey, 'eye': {'center': E0C.tolist(), 'radius': RE}, 'lods': [idx(L1), idx(L2)], 'src': w.acc(src.astype(np.uint16), 'SCALAR'), 'part': w.acc(s.part.astype(np.uint8), 'SCALAR'), 'bindPos': np.round(BP, 6).tolist(), 'mouthY': MOUTH_Y}
+    w.j['materials'] = [mat('skin')]; ex = {'morphs': [k[2:] for k in names], 'kinds': [k[0] for k in names], 'eyes': ey, 'eye': {'center': ec.tolist(), 'radius': er}, 'lods': [idx(L1), idx(L2)], 'src': w.acc(src.astype(np.uint16), 'SCALAR'), 'part': w.acc(s.part.astype(np.uint8), 'SCALAR'), 'bindPos': np.round(BP, 6).tolist(), 'mouthY': MOUTH_Y}
     w.j['meshes'] = [{'name': 'Body', 'primitives': [{'attributes': A, 'indices': idx(tris), 'material': 0, 'targets': T}], 'weights': [0] * len(T), 'extras': {'targetNames': [k[2:] for k in names]}}]; w.j['nodes'].append({'name': 'Body', 'mesh': 0, 'skin': 0}); w.j['scenes'] = [{'nodes': [0, NJ]}]; w.j['scene'] = 0; w.j['extras'] = ex
     w.save(OUT + '/body.glb'); np.savez(CD + '/split.npz', src=src, tris=tris, uv=uv, tc=tc); print('body.glb', os.path.getsize(OUT + '/body.glb') // 1024, 'KB')
 if __name__ == '__main__': main('notex' not in sys.argv)

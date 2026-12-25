@@ -144,6 +144,8 @@ def main():
     s = Base(); M = {}; eyes = {}
     for k, p in SDFM.items(): M[k], de = s.sdf_morph(p); eyes[k] = [de.tolist(), 0.]; print(k, np.abs(M[k]).max().round(3), end=' ', flush=True)
     S, e2 = sliders(s); eyes.update(e2); 
+    for k, v in dict(faceLength=-1.3, eyeSize=1.5, noseSize=-.9, noseLength=-.8, cheekFullness=.9, foreheadHeight=.5, jawWidth=-.3, chinLength=-.5, browRidge=-.8, neckWidth=-.9).items():
+        M['child'] = M['child'] + S[k] * v; a = eyes['child']; eyes['child'] = [(np.array(a[0]) + np.array(e2[k][0]) * v).tolist(), a[1] + e2[k][1] * v]
     for k in S: S[k] = s.propagate(S[k]) if not k.startswith('ear') else S[k]
     X = expressions(s); np.savez_compressed(CD + '/morphs.npz', **{'B_' + k: v.astype(np.float32) for k, v in M.items()}, **{'S_' + k: v.astype(np.float32) for k, v in S.items()}, **{'X_' + k: v.astype(np.float32) for k, v in X.items()}); json.dump(eyes, open(CD + '/eyes.json', 'w')); print(len(M), len(S), len(X))
 if __name__ == '__main__': main()

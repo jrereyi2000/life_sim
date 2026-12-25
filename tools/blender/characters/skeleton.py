@@ -1,7 +1,7 @@
 """Shared Alderwick skeleton: UAL2 joint names, hierarchy and T-pose, plus a few extra joints. Axes: metres, y up, facing +z, left = +x."""
 import glob, json, os
 import numpy as np
-from gltfio import Glb, qmul, qinv, qrot, qaxis
+from gltfio import Glb, qmul, qinv, qrot, qaxis, mat2q
 DL = os.environ.get('ALDERWICK_DL', '/home/user/dl')
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '../../..'))
 CACHE = os.path.join(HERE, 'skeleton.json')
@@ -38,8 +38,8 @@ if len(J) < 70:
     for s, x in (('_l', 1), ('_r', -1)):
         P, Q = _glob(J); N = {j['name']: i for i, j in enumerate(J)}
         _add('eye' + s, 'Head', (.0325 * x, 1.706, .074), I)
-        # prop joints: origin in the closed palm, +y along the held bar towards the thumb side, +z out of the back of the hand towards the knuckles' front
-        h = N['hand' + s]; _add('prop' + s, 'hand' + s, P[h] + qrot(Q[h], np.array([0.0, .085, .0])) + np.array([0, -.032, .0]), I)
+        # prop joints: origin in the closed palm, +y along a held bar towards the thumb, +z along the fingers (knuckles' front), so a cup stands on +y
+        h = N['hand' + s]; _add('prop' + s, 'hand' + s, P[h] + np.array([x * .085, -.034, .0]), mat2q(np.array([[0, 0, x], [x, 0, 0], [0, 1., 0]])))
         for b, c, f in (('upperarm', 'lowerarm', .5), ('lowerarm', 'hand', .6), ('thigh', 'calf', .5)):
             i, k = N[b + s], N[c + s]; _add(b + '_twist_01' + s, b + s, P[i] + (P[k] - P[i]) * f, Q[i])
 NAMES = [j['name'] for j in J]; IX = {n: i for i, n in enumerate(NAMES)}; PAR = np.array([j['parent'] for j in J])
