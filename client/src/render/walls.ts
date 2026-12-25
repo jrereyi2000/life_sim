@@ -79,7 +79,7 @@ export class LotView {
       const g = new THREE.Group(); this.storeys.push(g); this.group.add(g);
       const walls = new QuadSet(), floors = new QuadSet();
       for (const w of lot.walls) if (w.l === l) this.segment(w, walls, proxy);
-      this.nodes(l, walls); exterior({ lot, rooms, row: this.row, runOf: this.runOf, defs }, l, walls);
+      this.nodes(l, walls); const ext = new QuadSet(); exterior({ lot, rooms, row: this.row, runOf: this.runOf, defs }, l, ext); for (const [k, q] of ext.m) { walls.get(k).append(q); if (/^(trim|stonesill|metal|roof|box)/.test(k)) proxy.append(q); }
       this.floors(l, floors, proxy, objects);
       this.emit(g, walls, true); this.emit(g, floors, false);
     }
@@ -88,7 +88,7 @@ export class LotView {
     for (let l = 0; l < n; l++) {
       const rs = buildRoof(lot, rooms, l, `out:${lot.id}:${outer}`);
       this.emit(this.roof, rs, false);
-      for (const q of rs.m.values()) this.shadowMesh(q.build());
+      const cast = new Quads(); for (const q of rs.m.values()) cast.append(q); if (!cast.empty) this.shadowMesh(cast.build());
     }
   }
 

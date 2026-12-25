@@ -22,6 +22,7 @@ export class Quads {
     f([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], d, h); f([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], d, h);
     f([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], w, d); f([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], w, d);
   }
+  append(o: Quads) { const k = this.p.length / 3, add = (a: number[], b: number[]) => { for (const v of b) a.push(v); }; add(this.p, o.p); add(this.n, o.n); add(this.u, o.u); add(this.c, o.c); add(this.e, o.e); for (const i of o.i) this.i.push(i + k); }
   get empty() { return this.i.length === 0; }
   build(extra = false): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
