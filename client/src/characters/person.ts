@@ -155,10 +155,13 @@ export class Person3D {
       const o = (x === 'r' ? s.heldR : s.heldL) ?? null, G = this.held[x]; if (o !== this.heldObj[x]) { const was = this.heldObj[x]; if (was && was.parent === G) G.remove(was); if (o) G.add(o); this.heldObj[x] = o; } if (!o) continue;
       const i = rig.ix['prop_' + x], e = o.userData.extras ?? o.userData, grip = e.grip as number[] | undefined, nm = o.name || o.userData.model || '', level = !!grip && !/^(mug|glass|coffee|guitar|book|phone|knife|fork|spoon)/.test(nm) || BIG.test(nm);
       if (nm === 'baby' && name === 'comfort_baby') { const l = rig.ix.prop_l * 3, r = rig.ix.prop_r * 3; M.makeRotationZ(.16); M.setPosition((P[l] + P[r]) / 2 + .05, (P[l + 1] + P[r + 1]) / 2 - .06, (P[l + 2] + P[r + 2]) / 2 - .075); } // cradled, head at the left elbow
+      else if (nm === 'guitar' && name === 'guitar') { // rests on the belly, neck through the left hand
+        const l = rig.ix.prop_l * 3, c = rig.ix.spine_02 * 3, k = this.built.scale[rig.ix.spine_02]; TV.set(P[c] - .07 * k, P[c + 1] - .05 * k, P[c + 2] + .215 * k); GY.set(P[l] - TV.x, P[l + 1] - TV.y, P[l + 2] - TV.z - .02).normalize(); GZ.set(-.12, .16, 1).addScaledVector(GY, -(-.12 * GY.x + .16 * GY.y + GY.z)).normalize(); GX.crossVectors(GY, GZ); M.makeBasis(GX, GY, GZ).setPosition(TV); const w = Math.min(1, .35 + .65 * this.built.height / 1.7); M.scale(M3.set(w, w, w));
+      }
       else if (level) { const sd = x === 'r' ? 1 : -1, r = grip ? Math.min(.16, Math.hypot(grip[0], grip[2])) : .1; M.makeTranslation(P[i * 3] + sd * r * .8, P[i * 3 + 1] + (name === 'walk_carry' || this.carry[x] > .5 ? .03 : -.02), P[i * 3 + 2] + .03); }
       else { M.compose(TV.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), TQ.set(Q[i * 4], Q[i * 4 + 1], Q[i * 4 + 2], Q[i * 4 + 3]), ONE); const g = grip ?? (/^(mug|glass|coffee)/.test(nm) ? [-.05, .05, 0] : [0, 0, 0]); M.multiply(M2.makeTranslation(-g[0], -g[1], -g[2])); }
       G.matrix.copy(M); G.matrixWorldNeedsUpdate = true;
     }
   }
 }
-const IDQ = new Float32Array([0, 0, 0, 1]), IQ = new Float32Array(4), q2 = new Float32Array(4), TV = new THREE.Vector3(), TQ = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), M2 = new THREE.Matrix4(); void arc; void Y;
+const GX = new THREE.Vector3(), GY = new THREE.Vector3(), GZ = new THREE.Vector3(), M3 = new THREE.Vector3(); const IDQ = new Float32Array([0, 0, 0, 1]), IQ = new Float32Array(4), q2 = new Float32Array(4), TV = new THREE.Vector3(), TQ = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), M2 = new THREE.Matrix4(); void arc; void Y;
