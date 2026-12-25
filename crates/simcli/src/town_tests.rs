@@ -63,7 +63,7 @@ fn the_plan_holds() {
     let n = s.w.population();
     assert!((24..=28).contains(&n), "{n} residents");
     // Everybody knows somebody outside their own four walls.
-    for p in s.w.people.iter().filter(|p| p.stage > Stage::Toddler) {
+    for p in s.w.people.iter().filter(|p| p.stage > Stage::Toddler && p.regular.is_none()) {
         assert!(s.w.rels.iter().any(|r| (r.a == p.id || r.b == p.id) && s.w.p(r.a).home != s.w.p(r.b).home), "{} knows nobody", p.first);
     }
 }

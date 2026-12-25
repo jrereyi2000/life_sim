@@ -1,6 +1,7 @@
 //! One test per finding of the independent reviews (docs/reviews).
 use crate::town_tests::*;
 use serde_json::json;
+use simcore::clock::hhmm;
 use simcore::defs::*;
 use simcore::person::*;
 
@@ -437,4 +438,50 @@ fn building_nonsense_is_mentioned() {
     let a = said(cmd(&mut s, json!({"cmd":"delete_opening","lot":lot,"at":[1,3],"along":"x","level":0})));
     assert!(a.contains("Nobody can get into"), "{a}");
     assert_eq!(said(cmd(&mut s, json!({"cmd":"undo"}))), "");
+}
+
+/// Somebody stands behind every counter, and the café is worth looking into at noon and in the evening.
+#[test]
+fn places_are_staffed_and_busy() {
+    let (mut open, mut staffed) = (std::collections::BTreeMap::new(), std::collections::BTreeMap::new());
+    let (mut noon, mut evening, mut n) = (0, 0, 0);
+    let mut hours = [0u32; 24];
+    for seed in [3, 4] {
+        let mut s = town(seed);
+        for m in 0..3 * 144 {
+            s.step(100);
+            let h = s.w.hour();
+            for l in s.w.lots.iter().filter(|l| l.kind != "home" && l.kind != "park") {
+                let v = s.w.venue_of(&s.d, l.id).unwrap();
+                if !s.w.is_open(&s.d, l.id) || h < v.hours[0] + 0.3 || h > v.hours[1] - 0.6 {
+                    continue;
+                }
+                *open.entry(l.kind.clone()).or_insert(0) += 1;
+                *staffed.entry(l.kind.clone()).or_insert(0) += s.w.people.iter().any(|p| p.present() && p.stage.grown() && s.w.on_duty_at(&s.d, p.id, l.id) && p.lot == l.id) as u32;
+                if l.kind == "library" && std::env::var("SHOW").is_ok() {
+                    let who: Vec<_> = s.w.people.iter().filter(|p| p.job.as_ref().is_some_and(|j| j.until != 0 && s.w.workplace(&s.d, j.career) == l.id)).map(|p| format!("{} {} lot {} until {}", p.first, s.w.doing(&s.d, p.id), p.lot, hhmm(p.job.as_ref().unwrap().until))).collect();
+                    println!("{} day {} {who:?}", hhmm(s.w.tick), s.w.tick / 14_400);
+                }
+                if l.kind == "cafe" {
+                    let g = s.w.people.iter().filter(|p| p.present() && p.lot == l.id && !s.w.on_duty(p.id)).count() as u32;
+                    hours[h as usize] += g;
+                    n += (h as u32 == 12) as u32;
+                    if (12.0..13.5).contains(&h) { noon += g }
+                    if (17.5..19.5).contains(&h) { evening += g }
+                }
+            }
+            if m % 24 == 0 {
+                let bad = s.w.audit(&s.d);
+                assert!(bad.is_empty(), "{bad:?}");
+            }
+        }
+    }
+    let (noon, evening) = (noon as f32 / n as f32 / 1.5, evening as f32 / n as f32 / 2.0);
+    println!("guests at noon {noon:.1}, in the evening {evening:.1}; by hour {:?}", hours.map(|x| (x as f32 / n as f32 * 10.0).round() / 10.0));
+    for (k, o) in &open {
+        let part = staffed[k] as f32 / *o as f32;
+        println!("{k}: somebody at work {:.0} %", part * 100.0);
+        assert!(part > 0.9, "{k}: only {part}");
+    }
+    assert!(noon >= 3.0 && evening >= 3.0, "noon {noon}, evening {evening}");
 }

@@ -50,6 +50,9 @@ impl World {
             }
             self.fire_minute(d);
             self.ghost_minute(d);
+            if t % 100 == 0 {
+                self.regulars(d);
+            }
         }
         if t % TICKS_PER_HOUR == 0 {
             let h = t % TICKS_PER_DAY / TICKS_PER_HOUR;
@@ -87,7 +90,7 @@ impl World {
     /// Rarer personal business, spread out so no tick is heavy.
     fn minute_extras(&mut self, d: &Defs, i: usize) {
         let p = &self.people.0[i];
-        if p.dead {
+        if p.dead || p.out && p.regular.is_some() {
             return;
         }
         let (id, due) = (p.id, p.due);
@@ -115,7 +118,7 @@ impl World {
         if m % 10 == 0 && (self.people.0[i].stage <= crate::defs::Stage::Toddler || self.people.0[i].out && self.people.0[i].action.is_none()) {
             self.minder(d, id);
         }
-        if m % 90 == 0 {
+        if m % 90 == 0 && self.people.0[i].regular.is_none() {
             self.new_wants(d, id);
             self.ambition_check(d, id);
         }

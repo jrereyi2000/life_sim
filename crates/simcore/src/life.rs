@@ -21,7 +21,7 @@ impl World {
     /// Once a day: ageing, babies due, illness of old age.
     pub fn day_life(&mut self, d: &Defs) {
         let rate = self.age_rate();
-        for pid in self.people.iter().filter(|p| !p.dead).map(|p| p.id).collect::<Vec<_>>() {
+        for pid in self.people.iter().filter(|p| !p.dead && p.regular.is_none()).map(|p| p.id).collect::<Vec<_>>() {
             let p = self.pm(pid);
             p.age += rate;
             let (stage, age, span) = (p.stage, p.age, p.lifespan);

@@ -39,7 +39,7 @@ impl World {
         let t = self.tick;
         let p = &mut self.people.0[i];
         let pid = p.id;
-        if p.dead {
+        if p.dead || p.out && p.regular.is_some() {
             return;
         }
         let activity = match &p.action {

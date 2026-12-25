@@ -288,7 +288,7 @@ impl World {
         if list.is_empty() || !(7.0..21.0).contains(&self.hour()) {
             return;
         }
-        for pid in self.people.iter().filter(|p| !p.dead && !p.asleep && p.stage >= Stage::Child).map(|p| p.id).collect::<Vec<_>>() {
+        for pid in self.people.iter().filter(|p| !p.dead && !p.asleep && p.stage >= Stage::Child && p.regular.is_none()).map(|p| p.id).collect::<Vec<_>>() {
             let p = self.p(pid);
             let mut rate = 0.012;
             for (t, k) in [("clumsy", 2.0), ("anxious", 1.6), ("gloomy", 1.6), ("forgetful", 1.5), ("cheerful", 0.5), ("easygoing", 0.6)] {

@@ -74,7 +74,7 @@ pub fn run_days(s: &mut Sim, days: f32, t: &mut Tally, timed: bool) {
         t.ticks += 1;
         if k % 100 == 0 {
             let h = hour(s.w.tick) as u32;
-            for id in s.w.people.iter().filter(|p| !p.dead).map(|p| p.id).collect::<Vec<_>>() {
+            for id in s.w.people.iter().filter(|p| !p.dead && p.regular.is_none()).map(|p| p.id).collect::<Vec<_>>() {
                 *t.hours.entry(h).or_default().entry(place_of(s, id).into()).or_default() += 1;
                 let p = s.w.p(id);
                 if p.present() && !p.asleep {

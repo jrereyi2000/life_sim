@@ -55,7 +55,7 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32, shuffle: bool) -> Town {
     let mut o = Town { seed, ..Default::default() };
     if shuffle {
         // Other characters in the same bodies, so that a trait is not just "Percival".
-        for id in s.w.people.iter().map(|p| p.id).collect::<Vec<_>>() {
+        for id in s.w.people.iter().filter(|p| p.regular.is_none()).map(|p| p.id).collect::<Vec<_>>() {
             let n = s.w.p(id).traits.len();
             let mut l = vec![];
             while l.len() < n {
@@ -112,7 +112,7 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32, shuffle: bool) -> Town {
         }
         if k % 100 == 0 {
             let h = hour(s.w.tick) as u32;
-            for id in s.w.people.iter().filter(|p| !p.dead).map(|p| p.id).collect::<Vec<_>>() {
+            for id in s.w.people.iter().filter(|p| !p.dead && p.regular.is_none()).map(|p| p.id).collect::<Vec<_>>() {
                 let place = place_of(&s, id);
                 *o.hours.entry(h).or_default().entry(place.into()).or_default() += 1;
                 let p = s.w.p(id);
@@ -160,7 +160,7 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32, shuffle: bool) -> Town {
     o.funds = s.w.homes.iter().filter(|h| h.lot != 0 && !h.members.is_empty()).map(|h| h.funds).collect();
     o.debt = s.w.homes.iter().filter(|h| h.debt > 0).count() as u32;
     o.couples = s.w.rels.iter().filter(|r| matches!(r.bond, Bond::Dating | Bond::Engaged | Bond::Married)).count();
-    for p in s.w.people.iter().filter(|p| !p.dead && p.stage >= Stage::Teen) {
+    for p in s.w.people.iter().filter(|p| !p.dead && p.regular.is_none() && p.stage >= Stage::Teen) {
         let Some(l) = lives.get(&p.id).filter(|l| l.samples > 7 * 144) else { continue };
         let mut u: Vec<f32> = p.time_use.iter().enumerate().map(|(i, m)| if away.contains(&d.activities[i].id.as_str()) { 0.0 } else { *m as f32 }).collect();
         let sum: f32 = u.iter().sum::<f32>().max(1.0);

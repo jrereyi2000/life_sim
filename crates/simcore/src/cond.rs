@@ -24,6 +24,9 @@ impl World {
         p.stage.grown()
             && q.stage.grown()
             && !self.is_kin(a, b)
+            // Somebody waits for them in the next town.
+            && p.regular.is_none()
+            && q.regular.is_none()
             && p.likes.contains(&q.pronoun)
             && q.likes.contains(&p.pronoun)
     }

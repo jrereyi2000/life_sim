@@ -9,7 +9,7 @@ fn an_ambition_and_what_it_gives() {
     let mut s = town(21);
     let pid = who(&s, "Maren");
     play(&mut s, pid);
-    assert!(s.w.people.iter().filter(|p| !p.dead && !p.stage.small()).all(|p| !p.lives.is_empty()), "everybody wants something");
+    assert!(s.w.people.iter().filter(|p| !p.dead && !p.stage.small() && p.regular.is_none()).all(|p| !p.lives.is_empty()), "everybody wants something");
     cmd(&mut s, json!({"cmd":"set_ambition","person":pid,"ambition":"kitchen_legend"}));
     let q = ask(&mut s, json!({"q":"ambitions","person":pid}));
     assert_eq!(q["current"], "kitchen_legend");

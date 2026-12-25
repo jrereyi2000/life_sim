@@ -428,6 +428,9 @@ impl World {
     }
 
     fn go_home(&mut self, d: &Defs, pid: u32, phase: u8) -> Flow {
+        if self.is_regular(pid) {
+            return self.go_to_bus(d, pid, phase);
+        }
         if phase == 1 {
             return Flow::Next;
         }

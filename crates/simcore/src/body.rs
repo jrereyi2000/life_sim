@@ -240,20 +240,23 @@ impl World {
 
     /// And brings them back; from the stop they walk home.
     pub fn alight(&mut self, d: &Defs, pid: u32) {
-        let gate = self.lot(self.home_lot(pid)).map(|l| l.gate_world());
-        let stop = gate.and_then(|g| self.street.stop(g));
+        let gate = self.lot(self.home_lot(pid)).map(|l| l.gate_world()).filter(|_| !self.street.stops.is_empty());
         let away = self.lodging(pid) || self.p(pid).stage == crate::defs::Stage::Baby;
-        let Some(s) = stop.filter(|_| !away) else { return self.come_back(d, pid) };
-        let s = s + v2(self.rng.range(-2.0, 2.0), self.rng.range(-0.4, 0.4));
-        let id = self.new_id();
-        let act = d.act_named("go_home");
+        let Some(gate) = gate.filter(|_| !away) else { return self.come_back(d, pid) };
+        self.arrive_by_bus(pid, gate);
+        if let Some(act) = d.act_named("go_home") {
+            let id = self.new_id();
+            self.pm(pid).queue.insert(0, crate::person::Order { id, act, source: Source::Duty, ..Default::default() });
+        }
+    }
+
+    /// Off the bus, at the stop nearest to where they are going.
+    pub fn arrive_by_bus(&mut self, pid: u32, near: V2) {
+        let s = self.street.stop(near).unwrap_or(near) + v2(self.rng.range(-2.0, 2.0), self.rng.range(-0.4, 0.4));
         let p = self.pm(pid);
         p.out = false;
         p.outfit = "everyday".into();
         (p.lot, p.l, p.x, p.z) = (0, 0, s.x, s.z);
-        if let Some(act) = act {
-            p.queue.insert(0, crate::person::Order { id, act, source: Source::Duty, ..Default::default() });
-        }
         self.mark_id(pid);
         self.event(serde_json::json!({"t": self.tick, "k": "bus", "who": pid, "to": "home", "at": [s.x, s.z]}));
     }

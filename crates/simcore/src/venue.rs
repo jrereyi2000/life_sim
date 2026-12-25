@@ -30,8 +30,8 @@ impl World {
     pub fn posts(&self, d: &Defs, career: CareerKey) -> Option<(usize, usize)> {
         let lot = self.workplace(d, career);
         let v = self.venue_of(d, lot)?;
-        let n = self.people.iter().filter(|q| !q.dead && q.job.as_ref().is_some_and(|j| d.careers[j.career.i()].venue == v.id && d.careers[j.career.i()].kind != "school")).count();
-        let same = self.people.iter().filter(|q| !q.dead && q.job.as_ref().is_some_and(|j| j.career == career)).count();
+        let n = self.people.iter().filter(|q| !q.dead && q.regular.is_none() && q.job.as_ref().is_some_and(|j| d.careers[j.career.i()].venue == v.id && d.careers[j.career.i()].kind != "school")).count();
+        let same = self.people.iter().filter(|q| !q.dead && q.regular.is_none() && q.job.as_ref().is_some_and(|j| j.career == career)).count();
         Some((same, if n >= v.staff { same } else { v.staff }))
     }
 
@@ -298,7 +298,7 @@ impl World {
     fn wish_at<'a>(&mut self, d: &Defs, pid: u32, v: &'a VenueDef) -> Option<&'a MenuDef> {
         let p = self.p(pid);
         let h = self.home_of(pid);
-        let (funds, stock, heads) = h.map(|h| (h.funds, h.pantry, h.members.len() as i32)).unwrap_or((0, 0, 1));
+        let (funds, stock, heads) = h.map(|h| (h.funds, h.pantry, h.members.len() as i32)).unwrap_or((if p.regular.is_some() { 60 } else { 0 }, 99, 1));
         let hungry = p.needs[0] < 62.0;
         let grown = p.stage >= Stage::Teen;
         let w: Vec<f32> = v
@@ -375,7 +375,7 @@ impl World {
                 };
                 let Some(m) = pick else { return Flow::Fail("there is nothing they can pay for".into()) };
                 let home = self.p(pid).home;
-                if m.price > 0 && !self.money(home, -m.price, &m.name.to_lowercase()) {
+                if m.price > 0 && !self.is_regular(pid) && !self.money(home, -m.price, &m.name.to_lowercase()) {
                     return Flow::Fail("there is not enough money".into());
                 }
                 let server = self.server_at(d, counter);

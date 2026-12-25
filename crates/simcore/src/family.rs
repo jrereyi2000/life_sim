@@ -19,7 +19,7 @@ impl World {
         home != 0 && home == self.settings.active
     }
     pub fn population(&self) -> usize {
-        self.people.iter().filter(|p| !p.dead).count()
+        self.people.iter().filter(|p| !p.dead && p.regular.is_none()).count()
     }
 
     // ---- birthdays ----

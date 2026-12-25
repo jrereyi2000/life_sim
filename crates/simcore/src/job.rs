@@ -53,22 +53,7 @@ impl World {
         let start = c.shifts.get(shift).map(|s| s.hours[0]).unwrap_or(c.ranks[0].hours[0]);
         // Starting tomorrow if today's shift has begun.
         let last = if self.hour() + 1.5 > start { today } else { today.wrapping_sub(1) };
-        self.pm(pid).job = Some(Job {
-            career,
-            rank: 0,
-            performance: 45.0,
-            hired: t,
-            last_day: last,
-            warnings: 0,
-            task: 0.0,
-            until: 0,
-            came: 0,
-            leave: 2,
-            homework: 0.0,
-            shift: shift as u8,
-            strikes: 0,
-            good: 0,
-        });
+        self.pm(pid).job = Some(Job { last_day: last, shift: shift as u8, ..Job::new(career, t) });
         self.event(json!({"t": t, "k": "hired", "who": pid, "career": c.id, "title": c.ranks[0].title}));
         if c.kind != "school" {
             let text = format!("{} starts as {} ({}).", self.p(pid).first, c.ranks[0].title, c.name);
@@ -105,7 +90,7 @@ impl World {
         let t = self.tick;
         let p = self.p(pid);
         let j = p.job.as_ref().unwrap();
-        if j.until != 0 {
+        if j.until != 0 || p.regular.is_some() {
             return;
         }
         let today = day(t);
@@ -354,7 +339,11 @@ impl World {
             return true;
         }
         self.pm(pid).outfit = "everyday".into();
-        self.end_shift(d, pid);
+        if self.is_regular(pid) {
+            self.pm(pid).job = None;
+        } else {
+            self.end_shift(d, pid);
+        }
         if let Some(k) = d.act_named("go_home") {
             let id = self.new_id();
             self.pm(pid).queue.push(Order { id, act: k, source: Source::Duty, ..Default::default() });

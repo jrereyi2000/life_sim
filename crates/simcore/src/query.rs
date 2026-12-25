@@ -121,7 +121,7 @@ impl World {
             .iter()
             .map(|p| {
                 json!({"id": p.id, "first": p.first, "last": p.last, "pronoun": p.pronoun, "stage": p.stage.id(), "home": p.home,
-                    "dead": p.dead, "appearance": p.appearance, "parents": p.parents, "partner": p.partner})
+                    "dead": p.dead, "appearance": p.appearance, "parents": p.parents, "partner": p.partner, "regular": p.regular.is_some()})
             })
             .collect();
         json!({"name": self.name, "tick": self.tick, "day": day(self.tick), "weekday": DAY_NAMES[weekday(self.tick)],
@@ -254,7 +254,7 @@ impl World {
         Ok(json!({
             "id": p.id, "first": p.first, "last": p.last, "pronoun": p.pronoun, "home": p.home, "stage": p.stage.id(),
             "stage_name": d.stages[p.stage as usize].name, "age": p.age, "days_in_stage": d.stages[p.stage as usize].days,
-            "dead": p.dead, "cause": p.cause, "appearance": p.appearance, "outfit": p.outfit, "out": p.out, "lot": p.lot,
+            "dead": p.dead, "cause": p.cause, "regular": p.regular.is_some(), "appearance": p.appearance, "outfit": p.outfit, "out": p.out, "lot": p.lot,
             "traits": p.traits.iter().map(|t| { let t = &d.traits[t.i()]; json!({"id": t.id, "name": t.name, "desc": t.desc}) }).collect::<Vec<_>>(),
             "needs": needs, "mood": {"id": mood.id, "name": mood.name, "strength": p.ms, "color": mood.color}, "moodlets": moodlets,
             "skills": skills, "job": job, "sparks": p.sparks,

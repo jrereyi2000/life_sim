@@ -25,6 +25,7 @@ impl Sim {
             return Err("the bundle has no \"world\"".into());
         }
         let mut w = World::from_file(&d, &d.world, seed)?;
+        w.fill_bus(&d);
         w.listen = true;
         Ok(Sim { d, w, fresh: true })
     }

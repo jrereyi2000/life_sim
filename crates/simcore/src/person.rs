@@ -197,6 +197,12 @@ pub struct Job {
     #[serde(default)]
     pub good: u8,
 }
+impl Job {
+    /// The first day on the lowest step.
+    pub fn new(career: CareerKey, hired: u32) -> Job {
+        Job { career, rank: 0, performance: 45.0, hired, last_day: 0, warnings: 0, task: 0.0, until: 0, came: 0, leave: 2, homework: 0.0, shift: 0, strikes: 0, good: 0 }
+    }
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Want {
@@ -378,6 +384,9 @@ pub struct Person {
     pub party: u32,
     #[serde(default)]
     pub guest: Option<Guest>,
+    /// Lives in the next town and comes by bus.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regular: Option<crate::regulars::Regular>,
     /// Walking with others: nobody faster than this (0 = own pace). Ends on arrival.
     #[serde(default)]
     pub pace: f32,

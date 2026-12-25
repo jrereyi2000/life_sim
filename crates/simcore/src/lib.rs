@@ -39,6 +39,7 @@ pub mod person;
 pub mod place;
 pub mod query;
 pub mod rng;
+pub mod regulars;
 pub mod roles;
 pub mod sane;
 pub mod share;
