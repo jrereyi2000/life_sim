@@ -57,7 +57,7 @@ await end();
 
 parts.saves = async () => {
 const { p, ok, aw, draw, shot, end } = await game('saves');
-await p.locator('[data-v=save]').click(); await p.locator('[data-save="1"]').click(); await p.waitForTimeout(400); ok('a save is listed', await p.locator('[data-load="1"]').count() === 1); const h0 = await aw(() => window.__aw.loop.sim.hash()); await aw(() => window.__aw.step(50)); await p.locator('[data-load="1"]').click(); await p.waitForTimeout(500); ok('loading brings back the same world', h0 === await aw(() => window.__aw.loop.sim.hash()));
+await p.locator('[data-v=save]').click(); await p.locator('[data-save="1"]').click(); await p.locator('[data-load="1"]').waitFor().catch(() => {}); ok('a save is listed', await p.locator('[data-load="1"]').count() === 1); const h0 = await aw(() => window.__aw.loop.sim.hash()); await aw(() => window.__aw.step(50)); await p.locator('[data-load="1"]').click(); await p.waitForTimeout(500); ok('loading brings back the same world', h0 === await aw(() => window.__aw.loop.sim.hash()));
 await p.locator('[data-v=gear]').click(); await draw(1); await shot('settings');
 await end();
 };
