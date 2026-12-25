@@ -9,8 +9,8 @@ const lines0 = {}; const b = await chromium.launch({ args: ['--enable-unsafe-swi
 async function game(part, { size = [1100, 620], query = 'q=low&manual=1&seed=3' } = {}) {
   lines0[part] = []; const p = await (await b.newContext({ viewport: { width: size[0], height: size[1] } })).newPage(), errs = [], lines = lines0[part]; p.setDefaultTimeout(9000); const born = Date.now();
   p.on('pageerror', e => errs.push(e.message.slice(0, 300) + (e.stack ?? '').split('\n')[1])); p.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) errs.push(m.text().slice(0, 300)); });
-  const ok = (n, v, x = '') => { if (!v) bad++; lines.push(`${v ? 'ok  ' : 'FAIL'} ${part}: ${n} ${v ? '' : JSON.stringify(x)}`); };
-  await p.goto(base + '?' + query); await p.waitForFunction(() => window.__aw?.ready, null, { timeout: 120000 });
+  const ok = (n, v, x = '') => { if (!v) bad++; lines.push(`${v ? "ok  " : "FAIL"} ${part} ${A.times ? ((Date.now() - born) / 1000).toFixed(1) : ""}: ${n} ${v ? '' : JSON.stringify(x)}`); };
+  await p.goto(base + '?' + query + (dir ? '' : '&set=' + encodeURIComponent('{"pixelRatio":0.25,"sunMap":512}'))); await p.waitForFunction(() => window.__aw?.ready, null, { timeout: 120000 });
   const aw = (f, a) => p.evaluate(f, a), draw = (n = 2) => p.evaluate(n => window.__aw.frames(n), n), at = (x, y, z) => p.evaluate(v => window.__aw.screen(...v), [x, y, z]);
   const click = async (x, y, z, o) => { const [a, c] = await at(x, y, z); await p.mouse.move(a, c); await draw(1); await p.mouse.click(a, c, o); await draw(1); };
   const drag = async (a, c) => { const s = await at(...a), e = await at(...c); await p.mouse.move(...s); await p.mouse.down(); await p.mouse.move((s[0] + e[0]) / 2, (s[1] + e[1]) / 2); await draw(1); await p.mouse.move(...e); await draw(1); await p.mouse.up(); await draw(1); };
@@ -18,7 +18,7 @@ async function game(part, { size = [1100, 620], query = 'q=low&manual=1&seed=3' 
   await aw(() => { window.__aw.world.instant = true; window.__aw.ui.settings.tutorial = 9; document.querySelector('.tips').innerHTML = ''; }); await draw(3);
   const lot = await aw(() => { const l = window.__aw.loop.static.lots[0]; return { ...l, walls: 0, floors: 0 }; });
   const look = (x, z, dist = 14, level = 0) => aw(v => window.__aw.cam(v[0], v[1], { dist: v[2], yaw: Math.PI - .4, pitch: 1.1, level: v[3] }), [x, z, dist, level]).then(() => draw(3));
-  const toast = () => p.locator('.toast').last().innerText().catch(() => '');
+  const toast = () => aw(() => [...document.querySelectorAll('.toast')].pop()?.innerText ?? '');
   return { p, ok, aw, draw, at, click, drag, shot, lot, look, toast, end: () => { ok('no errors in the console', !errs.length, errs.slice(0, 4)); console.log(lines.join('\n') + `\n     ${part}: ${((Date.now() - born) / 1000).toFixed(0)} s`); return p.close(); } };
 }
 
