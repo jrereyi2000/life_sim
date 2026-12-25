@@ -1,6 +1,7 @@
 /** Character lab. charlab.html?clip=chop&t=.5&stage=adult&outfit=everyday&body=f&seed=3&cam=full&yaw=30&mood=happy&play=1 ; window.lab.sheet() makes contact sheets for tests. */
 import * as THREE from 'three/webgpu';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { pass } from 'three/tsl';
 import { CharacterFactory, Person3D, randomAppearance, type AnimState, type Appearance } from './index';
 import type { Tier } from './types';
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => (q.has(k) ? Number(q.get(k)) : d), status = document.getElementById('s')!;
@@ -25,13 +26,18 @@ async function main() {
   };
   const sheet = async (cells: Cell[], cols: number, w: number, h: number, quality = .82) => {
     const out = document.createElement('canvas'), rows = Math.ceil(cells.length / cols); out.width = cols * w; out.height = rows * h; const g = out.getContext('2d')!; r.setPixelRatio(1); r.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); let i = 0;
-    for (const c of cells) { place(c); await r.renderAsync(scene, cam); g.drawImage(canvas, (i % cols) * w, Math.floor(i / cols) * h); i++; } return out.toDataURL('image/jpeg', quality);
+    const rt = new THREE.RenderTarget(w, h, { type: THREE.UnsignedByteType, depthBuffer: false }), sp: any = pass(scene, cam, { samples: 4 } as any), pipe = new THREE.RenderPipeline(r); pipe.outputNode = sp;
+    for (const c of cells) {
+      place(c); r.setRenderTarget(rt); pipe.render(); r.setRenderTarget(null); const px = await r.readRenderTargetPixelsAsync(rt, 0, 0, w, h) as Uint8Array, row = px.length === w * h * 4 ? w * 4 : Math.ceil(w * 4 / 256) * 256, im = g.createImageData(w, h);
+      for (let y = 0; y < h; y++) im.data.set(px.subarray(y * row, y * row + w * 4), y * w * 4); g.putImageData(im, (i % cols) * w, Math.floor(i / cols) * h); i++;
+    }
+    rt.dispose(); return out.toDataURL('image/jpeg', quality);
   };
   const stats = (c: Cell) => { const p = person(c, 0); return { tris: p.built.tris, verts: p.built.face.pos.count, draws: [4, 4, 1] }; };
   (window as any).lab = { sheet, stats, f, THREE, person, clips: [...f.bank.clips.keys()], parts: [...f.parts.keys()], bench: (n: number) => { const p = person({ seed: 1 }, 0), s = state({ clip: 'chop' }, new THREE.Vector3(), 0); const t = performance.now(); for (let i = 0; i < n; i++) p.update(.016, s); const u = (performance.now() - t) / n, t2 = performance.now(); for (let i = 0; i < 5; i++) p.setAppearance(p.appearance); return { updateMs: u, buildMs: (performance.now() - t2) / 5 }; } };
   const c: Cell = { seed: num('seed', 1), stage: q.get('stage') ?? 'adult', outfit: q.get('outfit') ?? 'everyday', clip: q.get('clip') ?? 'idle', t: num('t', 0), up: q.get('up') ?? undefined, mood: q.get('mood') ?? 'fine', ms: num('ms', 1), yaw: num('yaw', 25), cam: q.get('cam') ?? 'full', lod: q.has('lod') ? num('lod', 0) : undefined, speed: num('speed', 0), a: q.has('body') ? { body: q.get('body') as 'f' | 'm' } : undefined };
   cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); status.textContent = q.has('quiet') ? '' : `${c.clip} ${JSON.stringify(stats(c))}`;
-  if (!q.has('quiet')) { if (q.has('play')) { let last = performance.now(); r.setAnimationLoop(() => { const n = performance.now(), dt = (n - last) / 1000; last = n; c.t = (c.t ?? 0) + dt / f.bank.get(c.clip!).meta.duration; place(c, dt); r.render(scene, cam); }); } else { place(c); await r.renderAsync(scene, cam); } }
+  if (!q.has('quiet')) { if (q.has('play')) { let last = performance.now(); r.setAnimationLoop(() => { const n = performance.now(), dt = (n - last) / 1000; last = n; c.t = (c.t ?? 0) + dt / f.bank.get(c.clip!).meta.duration; place(c, dt); r.render(scene, cam); }); } else { place(c); r.render(scene, cam); } }
   document.title = 'ready';
 }
 main().catch(e => { status.textContent = String(e?.stack ?? e); document.title = 'error'; console.error(e); });
