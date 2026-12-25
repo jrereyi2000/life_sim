@@ -4,7 +4,7 @@ import type { MaterialLibrary, MatEntry } from './materials';
 import { joinParts } from './glb';
 
 /** Who lives in a house, as far as it shows in what lies about. */
-export interface Home { kids: number; babies: number; people: number; rich: number; bookish: boolean; messy: boolean; tidy: boolean; foodie: boolean }
+export interface Home { kids: number; babies: number; people: number; rich: number; bookish: boolean; messy: boolean; tidy: boolean; foodie: boolean; /** cafe, shop, library ... for places that are nobody's home */ venue?: string }
 type C3 = [number, number, number];
 const MATS: Record<string, MatEntry> = { cloth: { tex: 'cotton' }, gloss: { tex: 'ceramic' }, paper: { tex: 'paper' }, wood: { tex: 'wood_pale' }, wicker: { tex: 'wicker', tint: '#ffffff' }, plastic: { tex: 'plastic' }, leaf: { tex: 'leaf_broad' } };
 const hex = (h: string): C3 => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
@@ -30,6 +30,9 @@ class Shapes {
   geometry(k: string): THREE.BufferGeometry { const b = this.by.get(k)!, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); g.setIndex(b.i); return g; }
 }
 
+type Put = (x: number, y: number, z: number, ...r: any[]) => unknown;
+/** The hands and boxes of `build`, lent to the venues. */
+interface Kit { W: number; H: number; D: number; p: Placed; s: Shapes; r: () => number; pick: <X>(a: X[]) => X; spot: (x: number, z: number, q: number) => number | null; books: Put; jar: Put; plant: Put; frame: Put; basket: Put; folded: Put; beside: (x: number, z: number, q: number) => boolean }
 /** Things that show that somebody lives here: jars, books, towels, magnets, shoes, toys. Only looks; the sim knows nothing of them, so they keep off the places where it puts things and people. */
 export class Clutter {
   readonly group = new THREE.Group();
@@ -77,6 +80,7 @@ export class Clutter {
       const basket = (x: number, y: number, z: number, k: number, c: C3) => { s.at(x, y, z).lathe('wicker', [[0.001, 0], [0.15 * k, 0], [0.19 * k, 0.24 * k], [0.175 * k, 0.24 * k], [0.15 * k, 0.12 * k]], WHITE, 14); for (let i = 0; i < 5; i++) s.at(x + (r() - 0.5) * 0.14 * k, y + (0.13 + r() * 0.05) * k, z + (r() - 0.5) * 0.14 * k, r() * 6, (r() - 0.5) * 0.6).box('cloth', 0.17 * k, 0.06 * k, 0.13 * k, i ? pick(CLOTHS) : c); };
       const folded = (x: number, y: number, z: number, a: number, b: number, n: number, yaw = 0) => { for (let i = 0; i < n; i++) { const c = pick(CLOTHS); s.at(x + (r() - 0.5) * 0.008, y + i * 0.028, z, yaw + (r() - 0.5) * 0.06).box('cloth', a, 0.026, b, c); } };
 
+      if (h.venue && this.venue(h.venue, id, { W, H, D, p, s, r, pick, spot, books, jar, plant, frame, basket, folded, beside: (x, z, q) => { w.set(x, 0.05, z).applyMatrix4(p.matrix); return free(w.x, w.y, w.z, q, p); } })) continue;
       if (/^counter_(plain|corner|island)|sink_kitchen/.test(id)) {
         const back = id === 'counter_island' ? 0.02 : -D / 2 + 0.11, kind = Math.floor(r() * 5);
         if (kind === 0) for (let i = 0; i < 4; i++) { const x = -0.38 + i * 0.105, y = spot(x, back, 0.04); if (y !== null) jar(x, y, back, [[0.75, 0.6, 0.38], [0.36, 0.2, 0.1], [0.85, 0.8, 0.68], [0.6, 0.24, 0.12]][i] as C3, 1.15 - i * 0.12); }
@@ -111,7 +115,7 @@ export class Clutter {
       } else if (id === 'toy_box' || id === 'dollhouse' || id === 'crib') {
         for (let i = 0; i < (this.amount === 2 ? 11 : 7); i++) { const x = (r() - 0.5) * (W + 0.7), z = D / 2 + 0.12 + r() * 0.45, c = pick(TOYS); w.set(x, 0.05, z).applyMatrix4(p.matrix); if (!free(w.x, w.y, w.z, 0.06, p)) continue; const k = r(); if (k < 0.6) s.at(x, 0, z, r() * 3).box('plastic', 0.055, 0.055, 0.055, c); else if (k < 0.75) s.at(x, 0, z).ball('plastic', 0.06, c); else { s.at(x, 0.018, z, r() * 6).box('plastic', 0.06, 0.035, 0.13, c).box('plastic', 0.05, 0.03, 0.06, WHITE, 0.035); } }
       } else if (id === 'sink_bathroom') {
-        const y = spot(W / 2 - 0.07, -D / 2 + 0.08, 0.03), z = spot(-W / 2 + 0.07, -D / 2 + 0.08, 0.03); if (y !== null) { s.at(W / 2 - 0.07, y, -D / 2 + 0.08).lathe('gloss', [[0.001, 0], [0.028, 0], [0.03, 0.08], [0.025, 0.08], [0.024, 0.02]], WHITE); for (let i = 0; i < Math.min(4, h.people); i++) s.at(W / 2 - 0.07, y + 0.015, -D / 2 + 0.08, i * 1.7, 0.16).box('plastic', 0.008, 0.15, 0.006, TOYS[i % 5]).box('plastic', 0.011, 0.022, 0.012, WHITE, 0.14); } if (z !== null) s.at(-W / 2 + 0.07, z, -D / 2 + 0.08).lathe('gloss', [[0.001, 0], [0.026, 0], [0.026, 0.1], [0.008, 0.115], [0.008, 0.145], [0.001, 0.146]], pick(CLOTHS)).box('gloss', 0.012, 0.01, 0.05, STEEL, 0.142);
+        const y = spot(W / 2 - 0.07, -D / 2 + 0.08, 0.03), z = spot(-W / 2 + 0.07, -D / 2 + 0.08, 0.03); if (y !== null) { s.at(W / 2 - 0.07, y, -D / 2 + 0.08).lathe('gloss', [[0.001, 0], [0.028, 0], [0.03, 0.08], [0.025, 0.08], [0.024, 0.02]], WHITE); for (let i = 0; i < (h.venue ? 0 : Math.min(4, h.people)); i++) s.at(W / 2 - 0.07, y + 0.015, -D / 2 + 0.08, i * 1.7, 0.16).box('plastic', 0.008, 0.15, 0.006, TOYS[i % 5]).box('plastic', 0.011, 0.022, 0.012, WHITE, 0.14); } if (z !== null) s.at(-W / 2 + 0.07, z, -D / 2 + 0.08).lathe('gloss', [[0.001, 0], [0.026, 0], [0.026, 0.1], [0.008, 0.115], [0.008, 0.145], [0.001, 0.146]], pick(CLOTHS)).box('gloss', 0.012, 0.01, 0.05, STEEL, 0.142);
       } else if (id === 'bathtub' || id.startsWith('toilet')) {
         const z0 = id === 'bathtub' ? 0 : -D / 2 + 0.1, xs = id === 'bathtub' ? [-W / 2 + 0.05, W / 2 - 0.05] : [-0.09, 0.1]; for (const x of xs) for (let i = 0; i < 2; i++) { const z = id === 'bathtub' ? (i ? D / 2 - 0.12 : -D / 2 + 0.12) : z0, y = spot(x, z, 0.028); if (y === null || !maybe(0.8)) continue; if (id === 'bathtub') s.at(x, y, z).lathe('plastic', [[0.001, 0], [0.027, 0], [0.027, 0.13], [0.012, 0.145], [0.012, 0.165], [0.001, 0.166]], pick(CLOTHS)); else if (!i) s.at(x, y, z).lathe('paper', [[0.02, 0], [0.052, 0], [0.052, 0.1], [0.02, 0.1]], WHITE, 14); }
         if (id === 'bathtub') { s.at(W * 0.18, H - 0.24, D / 2 + 0.006, 0, 0.01).box('cloth', 0.36, 0.25, 0.018, pick(CLOTHS)); }
@@ -121,6 +125,40 @@ export class Clutter {
       }
     }
     return levels.length ? Array.from(levels, s => { const g = new THREE.Group(); if (s) for (const k of s.by.keys()) { const m = new THREE.Mesh(s.geometry(k), this.lib.get(MATS[k])); m.receiveShadow = true; m.castShadow = this.amount === 2 && k !== 'paper'; g.add(m); } return g; }) : [];
+  }
+  /** What lies about where people work, read, sweat and drink coffee. True: that is all this piece gets, false: it is dressed as at home. */
+  private venue(kind: string, id: string, k: Kit): boolean {
+    const { W, H, D, p, s, r, pick, spot } = k, glass = (x: number, y: number, z: number, c: C3) => s.at(x, y, z).lathe('gloss', [[0.001, 0], [0.034, 0], [0.036, 0.09], [0.031, 0.09], [0.03, 0.012], [0.001, 0.012]], c);
+    const on = (x: number, z: number, q: number, f: (y: number) => void) => { const y = spot(x, z, q); if (y !== null) f(y); };
+    const pens = (x: number, z: number) => on(x, z, 0.035, y => { glass(x, y, z, pick(CLOTHS)); for (let i = 0; i < 5; i++) s.at(x, y + 0.015, z, i * 1.3, 0.12 + r() * 0.12).box('wood', 0.007, 0.14 + r() * 0.03, 0.007, pick(TOYS)); });
+    const papers = (x: number, y: number, z: number, n: number) => { for (let i = 0; i < n; i++) s.at(x + r() * 0.015, y + i * 0.004, z, (r() - 0.5) * 0.3).box('paper', 0.17, 0.004, 0.23, i === n - 1 && r() < 0.4 ? pick(SPINES) : WHITE); };
+    const bottle = (x: number, y: number, z: number, c: C3) => s.at(x, y, z).lathe('plastic', [[0.001, 0], [0.032, 0], [0.032, 0.15], [0.016, 0.175], [0.016, 0.2], [0.001, 0.201]], c);
+    /** a card that stands on its own: a menu, a price, "back in five minutes" */
+    const card = (x: number, y: number, z: number, w: number, h: number, back: C3, ink: C3) => { for (const a of [-1, 1]) s.at(x, y, z + a * h * 0.13, 0, -a * 0.25).box('paper', w, h, 0.004, back); for (let i = 0; i < 4; i++) s.at(x - w * 0.08 * (i % 2), y + h * (0.75 - i * 0.17), z + h * (0.075 + i * 0.043) + 0.005, 0, -0.25).box('paper', w * (0.7 - (i % 2) * 0.16), h * 0.05, 0.003, ink); };
+    if (id === 'counter_cafe') {
+      const a = W / 2 - 0.1, b = -D / 2 + 0.12, f = D / 2 - 0.12;
+      if (kind === 'cafe') { for (let i = 0; i < 3; i++) on(-a + (i % 2) * 0.09, b + (i > 1 ? 0.09 : 0), 0.035, y => { const n = 3 + Math.floor(r() * 3); for (let q = 0; q < n; q++) glass(-a + (i % 2) * 0.09, y + q * 0.055, b + (i > 1 ? 0.09 : 0), WHITE); }); on(a, b, 0.05, y => k.jar(a, y, b, [0.42, 0.24, 0.12], 1.3)); on(a, f, 0.05, y => card(a, y, f, 0.15, 0.2, [0.06, 0.07, 0.065], [0.85, 0.82, 0.72])); }
+      else if (kind === 'library') { on(-a, b, 0.09, y => k.books(-a + 0.04, y, b + 0.03, 5 + Math.floor(r() * 3), 0.2)); on(a, f, 0.05, y => card(a, y, f, 0.13, 0.15, [0.9, 0.85, 0.7], [0.25, 0.2, 0.18])); pens(a, b); on(-0.12, b, 0.09, y => papers(-0.12, y, b + 0.03, 3)); }
+      else if (kind === 'shop') { for (let i = 0; i < 3; i++) on(-a + i * 0.11, b, 0.045, y => k.jar(-a + i * 0.11, y, b, TOYS[(i * 2 + p.s.id) % 5], 1.15)); on(a, b, 0.09, y => { for (let i = 0; i < 6; i++) s.at(a - 0.02, y + i * 0.006, b + 0.04, (r() - 0.5) * 0.08).box('paper', 0.2, 0.006, 0.26, [0.62, 0.45, 0.28]); }); for (const e of [1, -1]) if (k.beside(e * (W / 2 + 0.24), 0, 0.2)) { for (let i = 0; i < 4; i++) s.at(e * (W / 2 + 0.24), i * 0.055, 0, (r() - 0.5) * 0.06).lathe('plastic', [[0.001, 0], [0.13, 0], [0.175, 0.2], [0.165, 0.2], [0.125, 0.012]], TOYS[0], 8); break; } }
+      else if (kind === 'clinic') { on(-a, b, 0.05, y => k.plant(-a, y, b, 1.5)); on(a, f, 0.035, y => bottle(a, y, f, [0.75, 0.86, 0.9])); for (let i = 0; i < 3; i++) on(a - i * 0.12, b, 0.05, y => { for (let q = 0; q < 4; q++) s.at(a - i * 0.12, y + 0.01, b + q * 0.008, 0, -0.2).box('paper', 0.09, 0.19 - q * 0.02, 0.003, CLOTHS[(i * 2 + q) % 7]); }); pens(-a, f); }
+      else if (kind === 'gym') { on(-a + 0.08, b + 0.05, 0.12, y => k.folded(-a + 0.08, y, b + 0.05, 0.26, 0.2, 6)); for (let i = 0; i < 4; i++) on(a - i * 0.08, b, 0.032, y => bottle(a - i * 0.08, y, b, TOYS[(i + 1) % 5])); on(a, f, 0.05, y => card(a, y, f, 0.13, 0.15, WHITE, [0.6, 0.15, 0.1])); }
+      else { on(-a + 0.03, b + 0.02, 0.09, y => papers(-a + 0.03, y, b + 0.03, 7)); pens(a, b); on(a, f, 0.05, y => card(a, y, f, 0.14, 0.12, WHITE, [0.2, 0.25, 0.35])); on(-a, f, 0.03, y => s.at(-a, y, f).lathe('gloss', [[0.001, 0], [0.04, 0], [0.04, 0.008], [0.034, 0.012], [0.026, 0.034], [0.006, 0.045], [0.001, 0.052]], [0.7, 0.55, 0.25])); }
+      return true;
+    }
+    if (/^table_(cafe|dining|small)/.test(id)) {
+      // the sim's plates come first: what is left is the middle of a small table, or a hand's breadth beside the middle of a large one
+      const small = id === 'table_cafe', x = small ? 0 : 0.18; if (kind === 'library' || kind === 'school') { on(0, -D / 2 + 0.11, 0.1, y => k.books(0, y, -D / 2 + 0.12, 2 + Math.floor(r() * 3), r() * 0.5)); pens(x, 0); return true; }
+      if (kind === 'cafe') { const menu = (x: number) => on(x, 0, 0.04, y => card(x, y, 0, 0.09, 0.13, [0.92, 0.88, 0.76], [0.3, 0.16, 0.1])), sugar = (x: number) => on(x, 0, 0.04, y => k.jar(x, y, 0, WHITE, 0.62)); if (small) (r() < 0.5 ? menu : sugar)(0); else { sugar(x); menu(-x); } return true; }
+      return false;
+    }
+    if (id === 'desk_school') { on(-W / 2 + 0.14, 0.02, 0.07, y => papers(-W / 2 + 0.14, y, 0.02, 1 + Math.floor(r() * 3))); on(W / 2 - 0.1, -D / 2 + 0.07, 0.02, y => { for (let i = 0; i < 3; i++) s.at(W / 2 - 0.12 + i * 0.016, y, -D / 2 + 0.09, 0.2 + r() * 0.5).box('wood', 0.008, 0.008, 0.15, pick(TOYS)); }); if (r() < 0.6) { const c = pick(SPINES), x = (r() < 0.5 ? -1 : 1) * (W / 2 + 0.12); if (k.beside(x, 0, 0.1)) s.at(x, 0, 0, r() * 0.4).box('cloth', 0.15, 0.3, 0.26, c).box('cloth', 0.16, 0.1, 0.27, c.map(q => q * 0.7) as C3, 0.2); } return true; }
+    if (id === 'weight_bench' || id === 'treadmill') { const e = r() < 0.5 ? 1 : -1; for (const g of [e, -e]) { const x = g * (W / 2 + 0.2), z = D * 0.2; if (!k.beside(x, z, 0.16)) continue; if (id === 'treadmill') { bottle(x, 0, z, pick(TOYS)); k.folded(x, 0.001, z - 0.18, 0.22, 0.14, 1, 0.3); } else for (const q of [-0.09, 0.09]) { const y = 0.055; s.at(x + q, y, z).box('plastic', 0.024, 0.024, 0.15, STEEL, -0.012); for (const t of [-1, 1]) s.at(x + q, y, z + t * 0.095, 0, Math.PI / 2).lathe('plastic', [[0.001, -0.03], [0.055, -0.03], [0.055, 0.03], [0.001, 0.03]], [0.05, 0.05, 0.055], 6); } break; } return true; }
+    if (id === 'yoga_mat') { const x = W / 2 + 0.12; if (k.beside(x, 0.2, 0.1)) bottle(x, 0, 0.2, pick(TOYS)); return true; }
+    if (id === 'exam_bed') { on(0, D / 2 - 0.2, 0.12, y => k.folded(0, y, D / 2 - 0.2, 0.4, 0.26, 2)); return true; }
+    if (id === 'bookcase' && kind !== 'home') { on(-W * 0.25, 0, 0.09, y => k.books(-W * 0.25, y, 0, 3 + Math.floor(r() * 5), 0.2)); on(W * 0.22, 0, 0.09, y => (r() < 0.6 ? k.books(W * 0.22, y, 0, 2 + Math.floor(r() * 4), -0.3) : k.plant(W * 0.22, y, 0, 1.6))); if (kind === 'library' && r() < 0.35) { const x = (r() < 0.5 ? -1 : 1) * (W / 2 + 0.16); if (k.beside(x, 0, 0.13)) k.books(x, 0.001, 0, 5 + Math.floor(r() * 5), 0.3); } return true; }
+    if (id === 'filing_cabinet') { on(0, 0, 0.13, y => { if (r() < 0.6) { s.at(0, y, 0, 0.1).box('paper', 0.3, 0.2, 0.38, [0.62, 0.45, 0.28]).box('paper', 0.32, 0.04, 0.4, [0.72, 0.54, 0.35], 0.18); s.at(0.02, y + 0.06, 0.195, 0.1).box('paper', 0.12, 0.06, 0.006, WHITE); } else papers(0, y, 0, 9); }); return true; }
+    if (id.startsWith('fridge') && kind === 'shop') return true;
+    return false;
   }
   /** Front door of each lot, and which side of it (local z) is indoors. Set by the world. */
   readonly front = new Map<number, number>(); readonly inner = new Map<number, number>();

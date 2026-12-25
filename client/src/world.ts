@@ -114,7 +114,7 @@ export class World {
     }
   }
   private homeOf = (lot: number): Home | null => {
-    if (this.lots.get(lot)?.view.lot.kind !== 'home') return { kids: 0, babies: 0, people: 2, rich: 0.5, bookish: false, messy: false, tidy: false, foodie: false }; const h = this.home.homes.find(q => q.lot === lot); if (!h) return null; // nobody lives there: bare rooms
+    const kind = this.lots.get(lot)?.view.lot.kind; if (kind !== 'home') return { venue: kind ?? '', kids: 0, babies: 0, people: 2, rich: 0.5, bookish: kind === 'library' || kind === 'school', messy: false, tidy: false, foodie: false }; const h = this.home.homes.find(q => q.lot === lot); if (!h) return null; // nobody lives there: bare rooms
     const m = this.home.people.filter(p => h.members.includes(p.id) && !p.dead), tr = new Set<string>(); for (const p of m) try { for (const t of this.loop.query<{ traits?: (string | { id: string })[] }>({ q: 'person', id: p.id }).traits ?? []) tr.add(typeof t === 'string' ? t : t.id); } catch { /* a sim without that question */ }
     return { kids: m.filter(p => /child|toddler/.test(p.stage)).length, babies: m.filter(p => /baby|infant/.test(p.stage)).length, people: m.length, rich: Math.min(1, h.funds / 20000), bookish: tr.has('bookish'), messy: tr.has('messy'), tidy: tr.has('tidy') && !tr.has('messy'), foodie: tr.has('foodie') };
   };
