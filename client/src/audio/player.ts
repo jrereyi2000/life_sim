@@ -44,7 +44,7 @@ export class Sound {
     this.band = new Band(b, b.bus.music); voices.at = { ctx: c, to: b.bus.voice, wet: b.room }; this.levels(true);
   }
   /** The sliders in the settings. */
-  levels(now = false) { const b = this.b, v = this.ui.settings.sound; if (!b) return; const t = this.ctx!.currentTime, set = (g: GainNode, x: number, k = 0.08) => { if (now) g.gain.value = x; else g.gain.setTargetAtTime(x, t, k); }, sq = (x: number) => x * x; set(b.out, v.off ? 0 : sq(v.all) * 2.6); set(b.bus.music, sq(v.music) * 1.7 * this.duck, 0.7); set(b.bus.voice, sq(v.voice) * 1.5); set(b.bus.fx, sq(v.fx) * 2.2); set(b.bus.ui, sq(v.fx) * 1.6); set(b.bus.nature, sq(v.nature) * 2); }
+  levels(now = false) { const b = this.b, v = this.ui.settings.sound; if (!b) return; const t = this.ctx!.currentTime, set = (g: GainNode, x: number, k = 0.08) => { if (now) g.gain.value = x; else g.gain.setTargetAtTime(x, t, k); }, sq = (x: number) => x * x; set(b.out, v.off ? 0 : sq(v.all) * 4); set(b.bus.music, sq(v.music) * 1.7 * this.duck, 0.7); set(b.bus.voice, sq(v.voice) * 10); set(b.bus.fx, sq(v.fx) * 6); set(b.bus.ui, sq(v.fx) * 3); set(b.bus.nature, sq(v.nature) * 4); }
 
   /** How loud and how far to the side something at a place is. */
   private ear(s: Spot): { g: number; pan: number } {
@@ -70,7 +70,7 @@ export class Sound {
     const b = this.b; if (!b) return; const t = this.now; this.count('built'); if (!ok) { b.no(t); return; }
     if (/sell|refund/.test(cmd)) b.coin(t); else if (/paint|surface|floor|swatch/.test(cmd)) b.puff(b.place(b.bus.ui, 0.7), t, 1300, 0.1, 0.2, { attack: 0.06, to: 2600, q: 0.7 }); else if (/wall|room|roof|open/.test(cmd)) { b.knock(t, 0.5, -0.1); b.knock(t + 0.13, 0.35, 0.1); } else b.step(t, 'wood', 0.9, 0);
   }
-  door(id: number, open: boolean) { const b = this.b, p = this.ui.world.objects.placed.get(id); if (!b || !p || this.ui.loop.pace > 4) return; const { g, pan } = this.ear({ x: p.pos.x, z: p.pos.z, l: p.level }); if (g < 0.04) return; this.count('door'); if (id < 0) b.door(this.now, g * 0.7, pan, !open); else b.puff(b.place(b.bus.fx, g * 0.6, pan), this.now, open ? 500 : 260, 0.16, 0.07, { type: 'lowpass' }); }
+  door(id: number, open: boolean) { const b = this.b, p = this.ui.world.objects.placed.get(id); if (!b || !p || this.ui.loop.pace > 4) return; const { g, pan } = this.ear({ x: p.pos.x, z: p.pos.z, l: p.level }); if (g < 0.04) return; this.count('door'); if (id < 0) b.door(this.now, g * 0.45, pan, !open); else b.puff(b.place(b.bus.fx, g * 0.6, pan), this.now, open ? 500 : 260, 0.16, 0.07, { type: 'lowpass' }); }
   say(who: number, text: string, ghost = false) {
     if (!this.b) return; const p = this.ui.loop.b.p.find(q => q.id === who) ?? this.ui.loop.b.ghosts?.find(q => q.id === who), i = this.ui.personInfo(who), t = this.ctx!.currentTime; if (!p || !i) return;
     this.speaking = this.speaking.filter(s => s.until > t); if (this.speaking.some(s => s.who === who) || this.speaking.length >= (who === this.ui.selected ? 3 : 2)) return; const { g, pan } = this.ear(p); if (g < 0.06) return;
