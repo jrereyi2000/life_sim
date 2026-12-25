@@ -591,7 +591,9 @@ impl World {
         if p.lot != h.lot && !p.out {
             let family = self.people.get(p.carrier).is_some_and(|q| q.home == p.home);
             let minded = family || p.walk.is_some() || h.members.iter().any(|m| self.p(*m).stage >= Stage::Teen && self.p(*m).present() && self.p(*m).lot == p.lot);
-            if minded || p.pair != 0 || p.lot == 0 {
+            // Whoever carried them moved away or died on the way: a baby in the street is fetched, whoever is home.
+            let lost = p.stage == Stage::Baby && p.carrier == 0 && p.lot == 0;
+            if !lost && (minded || p.pair != 0 || p.lot == 0) {
                 return;
             }
         }

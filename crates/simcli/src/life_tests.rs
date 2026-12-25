@@ -404,3 +404,19 @@ fn nobody_dines_on_an_empty_plate() {
     }
     assert!(meals > 1_000);
 }
+
+/// A baby whose carrier died or moved away on the street once lay there for a day and a half.
+#[test]
+fn a_baby_in_the_street_is_fetched() {
+    let mut s = town(31);
+    let pid = who(&s, "Maren");
+    let home = s.w.p(pid).home;
+    let lot = s.w.home_lot(pid);
+    let baby = s.w.people.iter().find(|p| p.home == home && p.id != pid).unwrap().id;
+    let p = s.w.pm(baby);
+    (p.stage, p.lot, p.carrier, p.action, p.walk, p.job) = (simcore::defs::Stage::Baby, 0, 0, None, None, None);
+    p.queue.clear();
+    s.step(300);
+    let p = s.w.p(baby);
+    assert!(p.lot != 0 || p.carrier != 0 || p.out, "still in the street, {} {}", p.lot, lot);
+}
