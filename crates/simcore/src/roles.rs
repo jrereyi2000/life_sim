@@ -128,6 +128,11 @@ impl World {
         }
     }
 
+    /// Only somebody else's turn stands in the way: an order may wait for that.
+    pub fn just_taken(why: &str) -> bool {
+        why.ends_with(" is using it")
+    }
+
     fn busy_text(&self, d: &Defs, o: &Object) -> String {
         let _ = d;
         match o.used.iter().find(|u| **u != 0) {

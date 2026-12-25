@@ -343,7 +343,10 @@ fn a_cast_moves_in() {
 
 /// Order a social until it lands and `done` holds; how often it was asked.
 fn ask_until(s: &mut Sim, a: u32, b: u32, social: &str, tries: u32, done: impl Fn(&Sim) -> bool) -> u32 {
+    // Several, by turns: the same line all day long wears thin.
+    let l: Vec<&str> = social.split(' ').collect();
     for n in 1..=tries {
+        let social = l[(n as usize - 1) % l.len()];
         for p in [a, b] {
             s.w.pm(p).needs = [90.0; 6];
         }
@@ -412,8 +415,8 @@ fn love_by_order() {
     for p in [a, b] {
         cmd(&mut s, json!({"cmd":"set_autonomy","person":p,"level":0}));
     }
-    ask_until(&mut s, a, b, "flirt", 40, |s| s.w.rel(a, b).unwrap().romance >= 20.0);
-    ask_until(&mut s, a, b, "kiss_cheek", 40, |s| s.w.rel(a, b).unwrap().romance >= 45.0);
+    ask_until(&mut s, a, b, "compliment flirt tell_joke compliment_looks ask_day", 60, |s| s.w.rel(a, b).unwrap().romance >= 20.0);
+    ask_until(&mut s, a, b, "kiss_cheek gaze hold_hands compliment", 40, |s| s.w.rel(a, b).unwrap().romance >= 45.0);
     ask_until(&mut s, a, b, "kiss", 20, |s| s.w.rel(a, b).unwrap().kissed);
     ask_until(&mut s, a, b, "ask_steady", 12, |s| s.w.rel(a, b).unwrap().bond == Bond::Dating);
     s.w.rel_mut(a, b).romance = 80.0;
@@ -424,8 +427,18 @@ fn love_by_order() {
     assert_eq!(s.w.p(a).home, s.w.p(b).home);
     ask_until(&mut s, a, b, "try_for_baby", 12, |s| s.w.p(a).due != 0 || s.w.p(b).due != 0);
     let n = s.w.people.len();
+    for p in [a, b] {
+        cmd(&mut s, json!({"cmd":"set_autonomy","person":p,"level":2}));
+    }
     s.step(4 * TICKS_PER_DAY);
     assert!(s.w.people.iter().any(|p| p.parents.contains(&a) && p.parents.contains(&b)), "no child of theirs among {n}");
+    for _ in 0..600 {
+        if s.w.p(b).lot != 0 && !s.w.p(b).out {
+            break;
+        }
+        s.step(TICKS_PER_MIN);
+    }
+    assert_eq!((s.w.p(a).partner, s.w.p(b).partner), (b, a), "{:?} {:?} dead {}", s.w.rel(a, b).unwrap().bond, s.w.count.more, s.w.p(b).dead);
     // Kissing somebody else under their nose hurts.
     let c = s.w.people.iter().find(|p| !p.dead && p.stage == Stage::Adult && p.id != a && p.id != b).unwrap().id;
     let (r, spot) = (s.w.rel(a, b).unwrap().friend, { let q = s.w.p(b); (q.lot, q.l, q.x, q.z) });
@@ -438,10 +451,13 @@ fn love_by_order() {
     s.w.pm(b).out = false;
     s.w.pm(b).asleep = false;
     s.w.jealous_eyes(&defs(), a, c, true);
-    assert!(s.w.rel(a, b).unwrap().friend < r, "no jealousy");
+    assert!(s.w.rel(a, b).unwrap().friend < r, "no jealousy: {:?} {} {}", spot, s.w.p(a).partner == b, s.w.p(b).traits.iter().map(|t| s.d.traits[t.i()].id.clone()).collect::<Vec<_>>().join(" "));
     let kids = s.w.homes.get(s.w.p(a).home).unwrap().members.len();
     assert!(kids >= 3);
     to_hour(&mut s, 12.0);
+    for p in [a, b] {
+        cmd(&mut s, json!({"cmd":"set_autonomy","person":p,"level":0}));
+    }
     ask_until(&mut s, a, b, "break_up", 8, |s| s.w.rel(a, b).unwrap().bond == Bond::Ex);
     // Who leaves the player's house is for the player to say.
     cmd(&mut s, json!({"cmd":"split_household","people":[b],"lot":0,"name":""}));

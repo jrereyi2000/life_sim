@@ -158,9 +158,21 @@ impl World {
                 continue;
             }
             let (act, src) = (o.act, o.source);
+            let again = (src == Source::Player).then(|| o.clone());
             match self.begin(d, pid, o) {
                 Ok(()) => return true,
                 Err(why) => {
+                    if let Some(mut o) = again.filter(|_| World::just_taken(&why)) {
+                        if o.expires == 0 {
+                            o.expires = t + 1_200;
+                        }
+                        if t + 20 < o.expires {
+                            let p = self.pm(pid);
+                            p.queue.insert(0, o);
+                            p.next = t + 20;
+                            return true;
+                        }
+                    }
                     if src == Source::Player {
                         let text = format!("{} cannot {} now: {}", self.p(pid).first, d.act(act).name.to_lowercase(), why);
                         self.notice("refused", pid, text);

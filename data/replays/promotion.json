@@ -135,7 +135,7 @@
     }
   ],
   "from": "1 06:30",
-  "hash": "f8d6074c05e94693",
+  "hash": "c8e8ab9456bd833e",
   "id": "promotion",
   "length": 9900,
   "milestones": [
@@ -145,7 +145,7 @@
         "who": 1122
       },
       "text": "The shift begins",
-      "tick": 20447
+      "tick": 20482
     },
     {
       "event": {
@@ -153,7 +153,7 @@
         "who": 1122
       },
       "text": "Promoted",
-      "tick": 24007
+      "tick": 24002
     }
   ],
   "name": "Up a rung",

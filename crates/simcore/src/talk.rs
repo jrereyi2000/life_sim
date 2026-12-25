@@ -558,9 +558,7 @@ impl World {
                 c += d.feelings[fe.def.i()].accept;
             }
             if let Some(x) = r.recent.iter().find(|x| x.0 == s) {
-                if self.tick - x.1 < 3600 {
-                    c -= 0.16 * x.2 as f32;
-                }
+                c -= 0.16 * worn(x, self.tick);
             }
         }
         c.clamp(0.03, 0.97)
@@ -595,8 +593,8 @@ impl World {
         rel.recent.retain(|x| t - x.1 < 14_400);
         let again = match rel.recent.iter_mut().find(|x| x.0 == s) {
             Some(x) => {
+                x.2 = (worn(x, t) + 0.5) as u8 + 1;
                 x.1 = t;
-                x.2 = x.2.saturating_add(1);
                 x.2
             }
             None => {
@@ -784,7 +782,7 @@ impl World {
                 }
             }
             if let Some(u) = rel.and_then(|r| r.recent.iter().find(|u| u.0 == SocialKey(i as u16))) {
-                x /= 1.0 + 1.5 * u.2 as f32;
+                x /= 1.0 + 1.5 * worn(u, t);
             }
             if !self.all_met(d, me, Target::Person(to), &s.when) || !self.all_met(d, me, Target::Person(to), &s.own_when) {
                 continue;
@@ -840,6 +838,11 @@ pub enum Flow2 {
     Wait(u32),
     Over,
     No(&'static str),
+}
+
+/// How worn a line still is between two people: one use is forgotten in an hour and a half.
+fn worn(x: &(SocialKey, u32, u8), t: u32) -> f32 {
+    (x.2 as f32 - (t - x.1.min(t)) as f32 / 900.0).max(0.0)
 }
 
 /// The word for how a conversation feels.

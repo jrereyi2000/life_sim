@@ -298,8 +298,13 @@ impl World {
             if it.hidden || !it.ages.contains(&stage) {
                 continue;
             }
-            let why = self.available(d, pid, a, t).err();
+            let mut why = self.available(d, pid, a, t).err();
+            // Taken just now: the order can stand in line.
+            let after = why.take_if(|w| World::just_taken(w));
             let mut line = json!({"id": it.id, "name": it.name, "desc": it.desc, "icon": it.icon, "enabled": why.is_none(), "why": why});
+            if let Some(w) = after {
+                line["hint"] = json!(format!("{w}; they will wait"));
+            }
             if let Some(kind) = it.choices.strip_prefix("recipe:") {
                 let lv = self.p(pid).skill(d.skill("cooking"));
                 let funds = self.home_of(pid).map(|h| h.funds).unwrap_or(0);

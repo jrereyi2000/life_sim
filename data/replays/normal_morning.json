@@ -70,19 +70,10 @@
     }
   ],
   "from": "1 05:50",
-  "hash": "9bffea99bafc90f1",
+  "hash": "54db07d522c64bd9",
   "id": "normal_morning",
   "length": 1900,
   "milestones": [
-    {
-      "event": {
-        "act": "eat_food",
-        "k": "start",
-        "who": 1128
-      },
-      "text": "Joss eats what he cooked",
-      "tick": 18244
-    },
     {
       "event": {
         "act": "make_snack",
@@ -90,7 +81,16 @@
         "who": 1131
       },
       "text": "Poppy makes something quick",
-      "tick": 18254
+      "tick": 17936
+    },
+    {
+      "event": {
+        "act": "eat_food",
+        "k": "start",
+        "who": 1128
+      },
+      "text": "Joss eats what he cooked",
+      "tick": 18087
     },
     {
       "event": {
@@ -99,7 +99,7 @@
         "who": 1130
       },
       "text": "Otto leaves for school",
-      "tick": 18797
+      "tick": 18803
     },
     {
       "event": {
@@ -108,7 +108,7 @@
         "who": 1131
       },
       "text": "Poppy leaves for school",
-      "tick": 18797
+      "tick": 18808
     }
   ],
   "name": "A normal morning",

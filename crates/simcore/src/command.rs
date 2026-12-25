@@ -160,7 +160,11 @@ impl World {
         if p.stage == Stage::Baby {
             return Err(format!("{} is a baby and does as they please", p.first));
         }
-        self.allowed(d, pid, o.act, o.target)?;
+        match self.allowed(d, pid, o.act, o.target) {
+            // They will stand in line.
+            Err(why) if o.source == Source::Player && World::just_taken(&why) => o.expires = self.tick + 1_200,
+            r => r?,
+        }
         let id = self.new_id();
         o.id = id;
         let src = o.source;
