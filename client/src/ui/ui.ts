@@ -110,7 +110,17 @@ export class UI {
       <div class="speeds" role="group" aria-label="Speed">${[0, 1, 2, 3].map(i => `<button data-speed="${i}" title="${['Pause (Space)', 'Normal (1)', 'Fast (2)', 'Fastest (3)'][i]}">${i ? '<i></i>'.repeat(i) : icon('pause', 16)}</button>`).join('')}</div>`;
     this.parts.day.onclick = e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-speed]'); if (b) this.setSpeed(Number(b.dataset.speed)); };
   }
-  setSpeed(n: number) { if (n === 0) this.loop.paused = !this.loop.paused; else { this.loop.speed = n; this.loop.paused = false; } this.day(); }
+  /** Time runs by itself while nobody of the house is awake or here: the speed to go back to, 0 when it does not. */
+  private hurried = 0; private quietAt = 0; private declined = false;
+  /** Everybody of the household asleep, or away in places one cannot see. */
+  private still(): boolean { const m = this.home?.members.filter(i => !this.personInfo(i)?.dead) ?? [], at = new Map(this.loop.b.p.map(p => [p.id, p])); return m.length > 0 && m.every(i => { const p = at.get(i); return !p || p.out || p.anim?.id === 'sleep'; }); }
+  private hurry() {
+    const L = this.loop, off = !this.settings.hurry || !!this.replay || this.build.on || this.creator.on || this.title.on;
+    if (off || !this.still()) { this.quietAt = 0; this.declined = false; if (this.hurried) { L.speed = this.hurried; this.hurried = 0; this.day(); } return; }
+    if (this.hurried || this.declined || L.paused || L.speed === 3) return; this.quietAt ||= L.b.tick; if (L.b.tick - this.quietAt < 100) return; // ten minutes: long enough to be more than turning over
+    this.hurried = L.speed; L.speed = 3; const out = L.b.p.some(p => this.home.members.includes(p.id) && p.anim?.id === 'sleep'); this.toast(out ? 'Everybody is asleep. Time runs faster until somebody wakes.' : 'Nobody is at home. Time runs faster until somebody is back.', out ? 'moon' : 'walk', 3500); this.day();
+  }
+  setSpeed(n: number) { if (n) { this.declined = true; this.hurried = 0; } if (n === 0) this.loop.paused = !this.loop.paused; else { this.loop.speed = n; this.loop.paused = false; } this.day(); }
   private day() {
     const min = this.loop.b.min, q = (s: string) => this.parts.day.querySelector<HTMLElement>(s)!;
     q('.time').textContent = hhmm(min);
@@ -118,7 +128,7 @@ export class UI {
     const t = (min / 1440), up = min > 330 && min < 1260, k = up ? (min - 330) / 930 : ((min < 330 ? min + 1440 : min) - 1260) / 510, c = q('.sun');
     c.setAttribute('cx', String(12 + k * 216)); c.setAttribute('cy', String(28 - Math.sin(Math.PI * k) * 19)); c.classList.toggle('moon', !up); void t;
     this.parts.day.querySelectorAll<HTMLElement>('[data-speed]').forEach(b => { const n = Number(b.dataset.speed); b.setAttribute('aria-pressed', String(n === 0 ? this.loop.paused : !this.loop.paused && this.loop.speed === n)); });
-    this.root.classList.toggle('paused', this.loop.paused);
+    this.root.classList.toggle('paused', this.loop.paused); this.root.classList.toggle('hurried', !!this.hurried && !this.loop.paused);
   }
 
   // ---- right top: how the house is shown
@@ -335,6 +345,7 @@ export class UI {
       <label><input type="checkbox" name="edgeTurn"${s.edgeTurn ? ' checked' : ''}> Turn the view at the screen edge</label>
       <label><input type="checkbox" name="safeColours"${s.safeColours ? ' checked' : ''}> Colours that are easy to tell apart</label>
       <label><input type="checkbox" name="autosave"${s.autosave ? ' checked' : ''}> Save by itself every morning</label>
+      <label><input type="checkbox" name="hurry"${s.hurry ? ' checked' : ''}> Fast time while everybody sleeps or is away</label>
       <h3>Sound <button data-mute aria-pressed="${!s.sound.off}">${s.sound.off ? 'Off' : 'On'}</button></h3>
       ${([['all', 'Everything'], ['music', 'Music'], ['voice', 'Voices'], ['fx', 'Steps, kitchens, clicks'], ['nature', 'Birds, crickets, wind']] as const).map(([k, l]) => `<label>${l} <input type="range" name="sound.${k}" min="0" max="1" step="0.05" value="${s.sound[k]}"></label>`).join('')}
       <h3>The town</h3>
@@ -379,7 +390,7 @@ export class UI {
   frame(dt: number) {
     this.count(dt); this.life += dt * 1000; this.sound.frame(dt);
     this.clock += dt;
-    if (this.clock > 0.4 && (!this.loop.busy || this.clock > 1)) { this.clock = 0; this.refresh(); tipsFrame(this, this.parts.tips); }
+    if (this.clock > 0.4 && (!this.loop.busy || this.clock > 1)) { this.clock = 0; this.hurry(); this.refresh(); tipsFrame(this, this.parts.tips); }
     void this.studio.pump(); this.signs();
     const v = new THREE.Vector3(), cam = this.world.view.camera, n = this.life, laid: { x: number; y: number; w: number; h: number }[] = [], show: { b: Bubble; x: number; y: number }[] = [];
     for (const b of this.bubbles) {

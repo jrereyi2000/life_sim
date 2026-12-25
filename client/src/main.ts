@@ -21,7 +21,7 @@ const say = (s: string) => { boot.querySelector('p')!.textContent = s; };
 
 async function start() {
   const settings = loadSettings();
-  const bench = url.has('bench'), born = performance.now(); const tier = (bench ? benchTier(url) : url.get('q') ?? settings.quality) as Tier, q = { ...(TIERS[tier] ?? TIERS.high) };
+  const bench = url.has('bench'), born = performance.now(); if (bench) settings.hurry = false; const tier = (bench ? benchTier(url) : url.get('q') ?? settings.quality) as Tier, q = { ...(TIERS[tier] ?? TIERS.high) };
   if (!('gpu' in navigator) || url.has('webgl')) { q.webgl = true; q.pcss = false; }
   if (url.has('set')) Object.assign(q, JSON.parse(url.get('set')!));
   const text = await (await fetch('data.json')).text(), bundle = JSON.parse(text);

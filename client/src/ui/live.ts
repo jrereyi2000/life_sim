@@ -5,6 +5,8 @@ import { el, esc, hhmm, put } from './dom';
 import { icon } from './icons';
 
 interface Decision { id: number; kind: string; who: number; other?: number; text: string; options: { id: string; text: string }[]; neutral: string; since: number; until: number }
+/** The club behind a weekly meeting; '' for any other party. */
+const clubName = (ui: UI, kind: string): string => (ui.bundle['clubs.json'] as { id: string; name: string }[] | undefined)?.find(c => c.id === kind)?.name ?? '';
 /** What needs an answer now: the doorbell, a plea, a fire; and the party that is going on. */
 export class Live {
   private cards = el('section.asks'); private party = el('section.partybox'); private asked = new Map<string, { e: HTMLElement; until: number; gone: () => boolean }>(); private at = 0;
@@ -34,6 +36,7 @@ export class Live {
       else if (e.k === 'fire' && e.lot === home?.lot) { const o = Number(e.object); this.ask('fire', 0, 'Something is burning in the house!', [['Put it out', () => ({ cmd: 'extinguish', person: this.speaker(), object: o })], ['Show me', () => { const p = ui.world.objects.placed.get(o); if (p) ui.world.cam.goto(p.pos.x, p.pos.z, { dist: 9, level: p.level }); return null; }, true]], 600, () => !((ui.loop.obj.get(o)?.fire ?? 0) > 0)); this.calm(); }
       else if (e.k === 'party' && e.state === 'goal' && this.mine()?.id === e.id) { const g = this.mine()!.goals.find(x => x.id === e.goal); if (g) ui.toast(`${g.text}: done`, 'star', 3500); }
       else if (e.k === 'party' && e.state === 'ends' && e.id === this.last) { this.over(e); this.last = 0; }
+      else if (e.k === 'party' && e.club && e.state === 'planned') { const w = home?.members.filter(i => ui.loop.query<{ id: string; members: number[] }[]>({ q: 'clubs' }).find(c => c.id === e.kind)?.members.includes(i)) ?? []; if (w.length) ui.toast(`${clubName(ui, String(e.kind))} meet at ${hhmm(Number(e.start) / 10)}. ${w.map(name).join(' and ')} ${w.length > 1 ? 'are' : 'is'} expected.`, 'heart', 7000, w[0]); }
       else if (e.k === 'cake' && e.lot === home?.lot) ui.toast(`Candles for ${name(e.who!)}!`, 'gift', 5000);
       else if (e.k === 'ambition' && home?.members.includes(e.who!)) ui.toast(e.done ? `${name(e.who!)} has done it: ${e.name}. +${e.sparks} sparks` : `${name(e.who!)}: a step on the way, ${e.name}. +${e.sparks} sparks`, 'star', 9000, e.who);
       else if (e.k === 'perk' && home?.members.includes(e.who!) && e.id !== 'new_leaf') ui.toast(`${name(e.who!)} has a gift for life now: ${e.name}`, 'gift', 7000, e.who);
@@ -51,6 +54,7 @@ export class Live {
   /** How the party went, in the words of its kind, and what the guests thought of it. */
   private over(e: SimEvent) {
     if (e.tier === -1) { this.ui.toast('The party is off. Everybody has been told.', 'gift', 6000); return; }
+    const club = clubName(this.ui, String(e.kind ?? this.cur?.kind ?? '')); if (club) { this.ui.toast(`${club} are done for this week. Same time next week.`, 'heart', 6000); return; }
     const t = this.kinds(String(e.kind ?? this.cur?.kind ?? ''))?.tiers ?? [], n = typeof e.tier === 'number' ? e.tier - 1 : t.findIndex(x => x.name === e.tier), name = t[n]?.name ?? (typeof e.tier === 'string' ? e.tier : ''), done = this.cur?.goals.filter(g => g.done).length, of = this.cur?.goals.length;
     const word = n <= 0 ? 'Not much came of it, but everybody was fed.' : n < t.length - 1 ? 'The guests went home content.' : 'They will still talk about it next week.';
     this.ui.toast(`The party is over. ${name ? `${name}. ` : ''}${of ? `${done} of ${of} plans came off. ` : ''}${word}`, 'gift', 11000);
