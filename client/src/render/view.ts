@@ -72,7 +72,7 @@ export class View {
       col = vec4(beauty.rgb.mul(mix(k, float(1), sun.mul(0.65))), beauty.a);
     }
     if (q.ssr) {
-      const g = sp.getTextureNode('gloss'), r: any = ssr(col, depth, nrm, { metalnessNode: g.r, roughnessNode: g.g, reflectNonMetals: true, camera: this.camera } as any);
+      const g = sp.getTextureNode('gloss'), r: any = ssr(beauty, depth, nrm, { metalnessNode: g.r, roughnessNode: g.g, reflectNonMetals: true, camera: this.camera } as any);
       r.maxDistance.value = 3.5; r.thickness.value = 0.06;
       if (r.quality) r.quality.value = 0.5;
       col = vec4(col.rgb.add(r.rgb.mul(0.5)), col.a);
