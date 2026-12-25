@@ -27,7 +27,7 @@ export function pegDoll(p: WorldPerson): Figure {
   }, dispose() { g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); } };
 }
 
-interface Actor { id: number; fig: Figure; info: WorldPerson; outfit: string; from: { p: THREE.Vector3; yaw: number; key: string } | null; shown: THREE.Vector3; yaw: number; state: AnimState; held: [string | null, string | null]; scoot: number; chair: number; real: boolean; hidden: boolean }
+interface Actor { id: number; fig: Figure; info: WorldPerson; outfit: string; from: { p: THREE.Vector3; yaw: number; key: string } | null; shown: THREE.Vector3; yaw: number; state: AnimState; held: [string | null, string | null]; scoot: number; chair: number; real: boolean; hidden: boolean; cover?: THREE.Mesh | null; tucked?: boolean; abed?: number }
 
 const wrap = (d: number) => { d %= Math.PI * 2; return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d; };
 const ease = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
@@ -43,7 +43,7 @@ export class PeopleLayer {
   constructor(private objects: ObjectLayer) {}
 
   remakeAll() { for (const a of this.actors.values()) this.drop(a); this.actors.clear(); }
-  private drop(a: Actor) { a.fig.object.removeFromParent(); a.fig.dispose?.(); if (a.chair) this.objects.nudge(a.chair, 0); }
+  private drop(a: Actor) { this.uncover(a); a.fig.object.removeFromParent(); a.fig.dispose?.(); if (a.chair) this.objects.nudge(a.chair, 0); }
 
   private slot(s: SnapPerson['slot'] | undefined): { p: Placed; pos: THREE.Vector3; yaw: number; def: NonNullable<ObjDef['slots']>[number] } | null {
     if (!s) return null;
@@ -74,10 +74,31 @@ export class PeopleLayer {
       this.pose(a, L, now, dt);
       const vis = !s.out && this.visible(L.x, L.z, s.l);
       a.fig.object.visible = vis; a.hidden = !vis;
+      const bed = a.state.posture === 'lie' && a.state.clip === 'sleep' ? this.slot(s.slot)?.p : null;
+      if (bed?.def.tags.includes('bed')) { // tucked in
+        a.abed = (a.abed ?? 0) + dt; const settled = a.abed > 1.5;
+        if (!a.cover || settled !== a.tucked) { // laid once at first and once more when the sleeper has stopped turning
+          this.uncover(a); a.tucked = settled; const base = a.shown.clone(); if (a.state.hips) base.y = a.state.hips.y;
+          a.cover = this.objects.blanket(bed, this.bodyPoints(a, base), info.stage === 'child' ? 0.72 : 1); a.cover.position.copy(base); a.cover.rotation.y = a.yaw + Math.PI; this.group.add(a.cover);
+        }
+        a.cover.visible = vis;
+      } else if (a.cover) { this.uncover(a); a.abed = 0; }
       a.fig.update(vis ? dt : 0, a.state);
     }
     for (const [id, a] of this.actors) if (!seen.has(id)) { this.drop(a); this.actors.delete(id); }
   }
+
+  /** Points of the posed body around a place, turned so that the feet are at +z. */
+  private bodyPoints(a: Actor, base: THREE.Vector3): Float32Array {
+    const out: number[] = [], v = new THREE.Vector3(), w = new THREE.Vector3(), t = new THREE.Vector3(), M = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0); a.fig.object.updateMatrixWorld(true);
+    a.fig.object.traverse(o => {
+      const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; m.skeleton.update(); const { position: P, skinIndex: I, skinWeight: K } = m.geometry.attributes, B = m.skeleton.boneMatrices as Float32Array; if (!I || !B) return;
+      for (let i = 0; i < P.count; i += 5) { v.fromBufferAttribute(P as THREE.BufferAttribute, i).applyMatrix4(m.bindMatrix); w.set(0, 0, 0); for (let k = 0; k < 4; k++) { const q = K.getComponent(i, k); if (q) w.addScaledVector(t.copy(v).applyMatrix4(M.fromArray(B, I.getComponent(i, k) * 16)), q); } w.applyMatrix4(m.bindMatrixInverse).applyMatrix4(m.matrixWorld).sub(base).applyAxisAngle(up, Math.PI - a.yaw); out.push(w.x, w.y, w.z); }
+    });
+    return new Float32Array(out);
+  }
+
+  private uncover(a: Actor) { a.cover?.removeFromParent(); a.cover?.geometry.dispose(); a.cover = null; }
 
   private pose(a: Actor, L: LivePerson, now: number, dt: number) {
     const s = L.b, st = a.state, target = new THREE.Vector3(L.x, L.y, L.z);
@@ -151,7 +172,7 @@ export class PeopleLayer {
       if (p.hidden) continue;
       const h = p.state.posture === 'stand' ? 1.7 : p.state.posture === 'sit' ? 1.3 : 0.75;
       a.copy(p.shown).y += 0.15; b.copy(p.shown).y += h - 0.12;
-      if (p.state.posture === 'lie') { a.y = b.y = (p.state.hips?.y ?? p.shown.y + 0.5) + 0.15; a.x -= Math.sin(p.yaw) * 0.8; a.z -= Math.cos(p.yaw) * 0.8; b.x += Math.sin(p.yaw) * 0.75; b.z += Math.cos(p.yaw) * 0.75; }
+      if (p.state.posture === 'lie') { a.y = b.y = (p.state.hips?.y ?? p.shown.y + 0.5) + 0.15; a.x += Math.sin(p.yaw) * 0.8; a.z += Math.cos(p.yaw) * 0.8; b.x -= Math.sin(p.yaw) * 0.75; b.z -= Math.cos(p.yaw) * 0.75; }
       const d2 = ray.distanceSqToSegment(a, b, c); if (d2 > 0.24 * 0.24) continue;
       const t = c.distanceTo(ray.origin); if (!best || t < best.t) best = { id: p.id, t };
     }

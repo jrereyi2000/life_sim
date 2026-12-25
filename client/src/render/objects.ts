@@ -215,6 +215,25 @@ export class ObjectLayer {
     void minute;
   }
 
+  /** A blanket that lies on the given points of a sleeper's body, in the bed's own cloth. Axes are the sleeper's: head at -z, y = 0 is the mattress. */
+  blanket(p: Placed, body: Float32Array, long: number): THREE.Mesh {
+    const nu = 28, nv = 40, W = nu + 1, half = 0.5, g = new THREE.PlaneGeometry(1, 1, nu, nv), a = g.attributes.position as THREE.BufferAttribute, uvs = g.attributes.uv as THREE.BufferAttribute;
+    const z0 = -0.38 * long, z1 = 1.02, dx = half * 2 / nu, dz = (z1 - z0) / nv; let h = new Float32Array(W * (nv + 1));
+    for (let i = 0; i < body.length; i += 3) {
+      const x = Math.round((body[i] + half) / dx), z = Math.round((body[i + 2] - z0) / dz), y = Math.min(0.6, body[i + 1]);
+      if (x >= 0 && x <= nu && z >= 0 && z <= nv && y > h[z * W + x]) h[z * W + x] = y;
+    }
+    const at = (f: Float32Array, x: number, z: number) => f[Math.min(nv, Math.max(0, z)) * W + Math.min(nu, Math.max(0, x))];
+    for (let n = 0; n < 12; n++) { const o = h.slice(); for (let z = 0; z <= nv; z++) for (let x = 0; x <= nu; x++) h[z * W + x] = Math.max(at(o, x, z), Math.max(at(o, x - 1, z), at(o, x + 1, z), at(o, x, z - 1), at(o, x, z + 1)) - (n < 1 ? 0.004 : 0.036)); } // cloth spans from one high place to the next
+    for (let n = 0; n < 3; n++) { const o = h; h = new Float32Array(o.length); for (let z = 0; z <= nv; z++) for (let x = 0; x <= nu; x++) h[z * W + x] = at(o, x, z) * 0.4 + (at(o, x - 1, z) + at(o, x + 1, z) + at(o, x, z - 1) + at(o, x, z + 1)) * 0.15; }
+    for (let j = 0, i = 0; j <= nv; j++) for (let k = 0; k <= nu; k++, i++) {
+      const x = k * dx - half, z = z0 + j * dz, side = Math.max(0, Math.abs(x) - 0.42) / 0.08, fold = Math.sin(x * 19 + z * 7) * 0.006 + Math.sin(z * 23 - x * 11) * 0.005;
+      a.setXYZ(i, x, 0.03 + h[i] * (1 - Math.min(1, side) * 0.7) + fold - 0.09 * side * side - (j === 0 ? 0.03 : 0), z + (j === 0 ? 0.02 : 0) + Math.sin(x * 6) * 0.02 * (1 - j / nv)); uvs.setXY(i, x, z);
+    }
+    (g.index!.array as Uint16Array).reverse(); g.computeVertexNormals(); const n = g.attributes.normal; if (n.getY(nu * 10 + 5) < 0) { (g.index!.array as Uint16Array).reverse(); g.computeVertexNormals(); }
+    const m = new THREE.Mesh(g, this.lib.get(this.lib.resolve(p.model, p.s.swatch, 'fabric:duvet'))); m.castShadow = true; m.receiveShadow = true; m.name = 'blanket'; return m;
+  }
+
   /** Fire, smoke, steam, sparks and flies that belong to things in view. */
   sources(): Source[] {
     const out: Source[] = [];
