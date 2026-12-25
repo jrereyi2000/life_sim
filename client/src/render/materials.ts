@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, materialColor, normalMap, texture, uv, vec2, vec3, vec4, vertexColor, uniform, time, sin } from 'three/tsl';
+import { float, normalMap, texture, uv, vec2, vec3, vertexColor, uniform, time, sin } from './tsl';
 import type { Quality } from './quality';
 
 export interface MatEntry { tex: string; tint?: string; rough?: number; metal?: number; scale?: number; normal?: number; coat?: number; sheen?: number; glow?: number; glass?: number; add?: number; water?: number }

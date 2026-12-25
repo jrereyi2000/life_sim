@@ -1,0 +1,93 @@
+import type { LotS, V3 } from '../sim/types';
+import { roomAt, type Rooms } from './field';
+import { QuadSet, Quads } from './geo';
+
+interface R { x0: number; z0: number; x1: number; z1: number }
+
+/** Cover the footprint with rectangles, the biggest first; wings reach into the main body so that ridges meet. */
+function rects(w: number, d: number, on: (x: number, z: number) => boolean): R[] {
+  const left = new Set<number>(); for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) if (on(x, z)) left.add(z * w + x);
+  const out: R[] = [];
+  while (left.size && out.length < 8) {
+    let best: R | null = null, bs = 0;
+    const h = new Int32Array(w); // tallest column of `on` ending at this row
+    for (let z = 0; z < d; z++) {
+      for (let x = 0; x < w; x++) h[x] = on(x, z) ? h[x] + 1 : 0;
+      for (let x = 0; x < w; x++) { let m = h[x]; for (let e = x; e < w && h[e]; e++) { m = Math.min(m, h[e]); let fresh = 0; for (let a = z - m + 1; a <= z; a++) for (let b = x; b <= e; b++) if (left.has(a * w + b)) fresh++; const s = fresh + (e - x + 1) * m * 0.01; if (fresh && s > bs) { bs = s; best = { x0: x, z0: z - m + 1, x1: e + 1, z1: z + 1 }; } } }
+    }
+    if (!best) break;
+    const r = best; for (let z = r.z0; z < r.z1; z++) for (let x = r.x0; x < r.x1; x++) left.delete(z * w + x);
+    out.push(r);
+  }
+  return out;
+}
+
+/** Roof over the rooms of storey `l` that have nothing above them. lot.roof = {kind: gable|hip|flat, mat, pitch}. */
+export function buildRoof(lot: LotS, rooms: Rooms, l: number, gablePaint: string): QuadSet {
+  const out = new QuadSet(), kind = lot.roof?.kind ?? 'gable', mat = lot.roof?.mat || 'roof_shingle', pitch = lot.roof?.pitch ?? 0.62;
+  if (kind === 'none') return out;
+  const on = (x: number, z: number) => roomAt(rooms, l, x, z) > 0 && roomAt(rooms, l + 1, x, z) === 0;
+  const rs = rects(lot.w, lot.d, on), y = l * 3 + 2.8, tile = out.get(mat), trim = out.get('trim');
+  const main = rs[0];
+  rs.forEach((r0, k) => {
+    const r = { ...r0 };
+    if (kind === 'flat') {
+      const e = 0.12;
+      trim.box(r.x0 - e, y, r.z0 - e, r.x1 + e, y + 0.2, r.z1 + e);
+      out.get('bare').quad([r.x0 - e, y + 0.205, r.z1 + e], [r.x1 + e, y + 0.205, r.z1 + e], [r.x1 + e, y + 0.205, r.z0 - e], [r.x0 - e, y + 0.205, r.z0 - e], [[0, 0], [r.x1 - r.x0, 0], [r.x1 - r.x0, r.z1 - r.z0], [0, r.z1 - r.z0]]);
+      return;
+    }
+    // overlaps with the main body stop at its middle line
+    if (k && r.x0 < main.x1 && r.x1 > main.x0 && r.z0 < main.z1 && r.z1 > main.z0) {
+      const mx = (main.x0 + main.x1) / 2, mz = (main.z0 + main.z1) / 2;
+      if (r.z1 > main.z1) r.z0 = Math.max(r.z0, mz); else if (r.z0 < main.z0) r.z1 = Math.min(r.z1, mz);
+      if (r.x1 > main.x1) r.x0 = Math.max(r.x0, mx); else if (r.x0 < main.x0) r.x1 = Math.min(r.x1, mx);
+    }
+    // a lean-to where a higher storey rises next to a narrow strip
+    const alongX = r.x1 - r.x0 >= r.z1 - r.z0, L0 = alongX ? r.x0 : r.z0, L1 = alongX ? r.x1 : r.z1, S0 = alongX ? r.z0 : r.x0, S1 = alongX ? r.z1 : r.x1;
+    const P = (a: number, h: number, s: number): V3 => (alongX ? [a, h, s] : [s, h, a]);
+    const T = 0.07, eave = 0.42, half = (S1 - S0) / 2 + T, mid = (S0 + S1) / 2, rise = half * pitch, th = 0.11;
+    const quad = (q: Quads, a: V3, b: V3, c: V3, d: V3, uv: [number, number][]) => { if (alongX) q.quad(a, b, c, d, uv); else q.quad(b, a, d, c, [uv[1], uv[0], uv[3], uv[2]]); };
+    if (kind === 'hip' && half * 2 < L1 - L0 + 0.5) {
+      const a0 = L0 - T - eave, a1 = L1 + T + eave, r0a = a0 + half + eave, r1a = a1 - half - eave, yl = y - eave * pitch, yt = y + rise, sl = Math.hypot(half + eave, rise + eave * pitch);
+      for (const s of [1, -1]) {
+        const e = mid + s * (half + eave), A = P(a0, yl, e), B = P(a1, yl, e), C = P(r1a, yt, mid), D = P(r0a, yt, mid);
+        if (s > 0) quad(tile, A, B, C, D, [[a0, sl], [a1, sl], [r1a, 0], [r0a, 0]]); else quad(tile, B, A, D, C, [[a1, sl], [a0, sl], [r0a, 0], [r1a, 0]]);
+        const f0 = P(a0, yl - th, e), f1 = P(a1, yl - th, e);
+        if (s > 0) quad(trim, f0, f1, B, A, [[0, 0], [1, 0], [1, -th], [0, -th]]); else quad(trim, f1, f0, A, B, [[0, 0], [1, 0], [1, -th], [0, -th]]);
+      }
+      for (const s of [1, -1]) {
+        const e = s > 0 ? a1 : a0, rr = s > 0 ? r1a : r0a, A = P(e, yl, mid + half + eave), B = P(e, yl, mid - half - eave), C = P(rr, yt, mid);
+        const uv: [number, number][] = [[-half, sl], [half, sl], [0, 0], [0, 0]];
+        if (s > 0) quad(tile, A, B, C, C, uv); else quad(tile, B, A, C, C, uv);
+        const f0 = P(e, yl - th, mid + half + eave), f1 = P(e, yl - th, mid - half - eave);
+        if (s > 0) quad(trim, f0, f1, B, A, [[0, 0], [1, 0], [1, -th], [0, -th]]); else quad(trim, f1, f0, A, B, [[0, 0], [1, 0], [1, -th], [0, -th]]);
+      }
+      quad(out.get('bare'), P(a0, yl - th + 0.01, mid - half - eave), P(a1, yl - th + 0.01, mid - half - eave), P(a1, yl - th + 0.01, mid + half + eave), P(a0, yl - th + 0.01, mid + half + eave), [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      return;
+    }
+    const verge = 0.3, free = (a: number, sgn: number) => { // no overhang into the main body or a taller storey
+      const m = Math.floor(mid); const x = alongX ? a + (sgn > 0 ? 0 : -1) : m, z = alongX ? m : a + (sgn > 0 ? 0 : -1);
+      return roomAt(rooms, l, x, z) === 0 && roomAt(rooms, l + 1, x, z) === 0;
+    };
+    const a0 = L0 - (free(L0, -1) ? T + verge : 0), a1 = L1 + (free(L1, 1) ? T + verge : 0), yl = y - eave * pitch, yt = y + rise, sl = Math.hypot(half + eave, rise + eave * pitch);
+    for (const s of [1, -1]) {
+      const e = mid + s * (half + eave), up: V3 = [0, th, 0], add = (p: V3): V3 => [p[0], p[1] + up[1], p[2]];
+      const A = P(a0, yl, e), B = P(a1, yl, e), C = P(a1, yt, mid), D = P(a0, yt, mid);
+      const face = (q: Quads, a: V3, b: V3, c: V3, d: V3, uv: [number, number][]) => { if (s > 0) quad(q, a, b, c, d, uv); else quad(q, b, a, d, c, [uv[1], uv[0], uv[3], uv[2]]); };
+      face(tile, add(A), add(B), add(C), add(D), [[a0, sl], [a1, sl], [a1, 0], [a0, 0]]);
+      face(trim, D, C, B, A, [[a0, 0], [a1, 0], [a1, sl], [a0, sl]]);
+      face(trim, A, B, add(B), add(A), [[a0, 0], [a1, 0], [a1, -th], [a0, -th]]);
+      if (s > 0) { quad(trim, B, C, add(C), add(B), [[0, 0], [sl, 0], [sl, -th], [0, -th]]); quad(trim, D, A, add(A), add(D), [[0, 0], [sl, 0], [sl, -th], [0, -th]]); }
+      else { quad(trim, C, B, add(B), add(C), [[0, 0], [sl, 0], [sl, -th], [0, -th]]); quad(trim, A, D, add(D), add(A), [[0, 0], [sl, 0], [sl, -th], [0, -th]]); }
+    }
+    // gable walls
+    const wall = out.get(gablePaint);
+    for (const s of [1, -1]) {
+      const a = s > 0 ? L1 + T : L0 - T, A = P(a, y - 0.02, mid + half), B = P(a, y - 0.02, mid - half), C = P(a, yt, mid);
+      const uv: [number, number][] = [[-half, 0], [half, 0], [0, -rise], [0, -rise]];
+      if (s > 0) quad(wall, A, B, C, C, uv); else quad(wall, B, A, C, C, uv);
+    }
+  });
+  return out;
+}

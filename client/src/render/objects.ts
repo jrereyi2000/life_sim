@@ -1,0 +1,229 @@
+import * as THREE from 'three/webgpu';
+import type { ObjDef, ObjS, SnapObj } from '../sim/types';
+import type { MaterialLibrary } from './materials';
+import { joinParts, parseGlb, type Model } from './glb';
+import { grow } from './plants';
+import type { Lamp } from './field';
+
+const UP = new THREE.Vector3(0, 1, 0);
+export const SHADOW_ONLY = new THREE.MeshBasicNodeMaterial({ colorWrite: false, depthWrite: false });
+
+/** Model files by name, loaded once. */
+export class ModelStore {
+  private m = new Map<string, Model | null>();
+  private wait = new Map<string, Promise<Model | null>>();
+  bytes = 0;
+  constructor(private base: string) {}
+  peek(dir: string, name: string): Model | null | undefined { return this.m.get(`${dir}/${name}`); }
+  put(dir: string, name: string, m: Model) { this.m.set(`${dir}/${name}`, m); }
+  load(dir: string, name: string): Promise<Model | null> {
+    const k = `${dir}/${name}`;
+    let p = this.wait.get(k);
+    if (!p) this.wait.set(k, p = fetch(`${this.base}${k}.glb`).then(async r => {
+      const m = r.ok && !(r.headers.get('content-type') ?? '').includes('html') ? parseGlb(name, await r.arrayBuffer()) : null;
+      this.m.set(k, m); if (m) this.bytes += m.bytes; return m;
+    }).catch(() => { this.m.set(k, null); return null; }));
+    return p;
+  }
+}
+
+/** Parts that are only there in some states. `on` lamps glow, taps run, rings burn, curtains close. */
+interface Look { on: boolean; water: boolean; flame: boolean; closed: boolean; made: boolean }
+function partVisible(n: string, k: Look): boolean {
+  if (n.startsWith('flame')) return k.flame;
+  if (n === 'water') return k.water;
+  if (n === 'curtains_closed') return k.closed;
+  if (n.startsWith('duvet_open')) return !k.made;
+  if (n.startsWith('duvet')) return k.made;
+  return true;
+}
+
+export interface Placed { s: ObjS; def: ObjDef; model: string; matrix: THREE.Matrix4; pos: THREE.Vector3; yaw: number; level: number; look: Look; live: SnapObj | undefined; hangs: string | null; vis: boolean; far: boolean; group: string; box: THREE.Box3 }
+
+interface Batch { meshes: THREE.InstancedMesh[]; shadow: THREE.InstancedMesh | null; ids: number[]; cap: number }
+interface Actor { root: THREE.Group; parts: { node: THREE.Group; extras: any; base: THREE.Vector3; name: string }[]; open: number; goal: number; key: string; slide: number }
+
+export class ObjectLayer {
+  readonly group = new THREE.Group();
+  readonly placed = new Map<number, Placed>();
+  private batches = new Map<string, Batch>();
+  private actors = new Map<number, Actor>();
+  private geos = new Map<string, Map<string, THREE.BufferGeometry>>();
+  private dirty = true;
+  missing = new Set<string>();
+  /** 0 day .. 1 night, lamps that nobody switched follow it */
+  night = 0;
+  lodDist = 20;
+  private eye = new THREE.Vector3(1e9, 0, 0);
+  /** Hides things that hang on lowered walls or stand on hidden storeys. */
+  visible: (p: Placed) => boolean = () => true;
+
+  constructor(private store: ModelStore, private lib: MaterialLibrary, private defs: Map<string, ObjDef>) {}
+
+  setAll(list: ObjS[], extra: { id: number; def: string; level: number; x: number; y: number; z: number; yaw: number; swatch: string; lot: number; wall: string }[], live: Map<number, SnapObj>) {
+    this.placed.clear();
+    const add = (s: ObjS, yaw: number, wall: string | null) => {
+      const def = this.defs.get(s.def); if (!def) return;
+      const y = (def.place === 'ceiling' ? 2.8 : s.y) + s.level * 3 + (def.place === 'rug' ? 0.004 : 0);
+      const pos = new THREE.Vector3(s.x, y, s.z), matrix = new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromAxisAngle(UP, yaw), new THREE.Vector3(1, 1, 1));
+      const [w, h, d] = def.size, box = new THREE.Box3(new THREE.Vector3(-w / 2, def.place === 'ceiling' ? -h : 0, -d / 2), new THREE.Vector3(w / 2, def.place === 'ceiling' ? 0 : h, d / 2));
+      this.placed.set(s.id, { s, def, model: def.model, matrix, pos, yaw, level: s.level, look: { on: false, water: false, flame: false, closed: false, made: true }, live: live.get(s.id), hangs: wall, vis: true, far: false, group: '', box });
+      if (this.store.peek('objects', def.model) === undefined) void this.store.load('objects', def.model).then(m => { if (!m) { this.missing.add(def.model); this.store.put('objects', def.model, grow(def.model, def)); } this.dirty = true; });
+    };
+    for (const o of list) add(o, o.rot * Math.PI / 4, null);
+    for (const e of extra) add({ ...e, rot: 0 }, e.yaw, e.wall);
+    for (const id of [...this.actors.keys()]) if (!this.placed.has(id)) this.dropActor(id);
+    this.dirty = true;
+  }
+
+  liveChanged(o: SnapObj) { const p = this.placed.get(o.id); if (p) { p.live = o; this.dirty = true; } }
+
+  lampOn(p: Placed): boolean {
+    if (!p.def.light) return false;
+    const st = p.live?.st ?? p.s.state, v = st?.on;
+    if (p.live?.broken) return false;
+    return v !== undefined ? Number(v) > 0 : p.def.tags.includes('fireplace') ? false : this.night > 0.35;
+  }
+
+  private read(p: Placed) {
+    const st = (p.live?.st ?? p.s.state ?? {}) as Record<string, number | boolean>, t = p.def.tags, n = (k: string) => Number(st[k] ?? 0);
+    const on = p.def.light ? this.lampOn(p) : n('on') > 0;
+    p.look = { on, water: on && (t.includes('sink') || t.includes('shower') || t.includes('bathtub')) || n('water') > 0, flame: on && (t.includes('stove') || t.includes('fireplace') || p.def.id === 'candles' || t.includes('grill')) || p.def.id === 'candles' && this.night > 0.5, closed: t.includes('curtains') && this.night > 0.7, made: st.made === undefined || n('made') > 0 };
+  }
+
+  /** Smooth 0..1 opening of doors, lids and drawers. Things that move are drawn one by one, everything else in batches. */
+  setOpen(id: number, goal: number, part?: string) {
+    let a = this.actors.get(id);
+    const key = part ?? '';
+    if (!a) { if (!goal) return; const p = this.placed.get(id); if (!p || !this.store.peek('objects', p.model)) return; this.read(p); a = this.makeActor(p, key); if (!a) return; this.dirty = true; }
+    a.goal = goal; if (goal) a.key = key;
+  }
+  private makeActor(p: Placed, key: string): Actor | undefined {
+    const model = this.store.peek('objects', p.model); if (!model) return;
+    const root = new THREE.Group(); root.matrixAutoUpdate = false; root.matrix.copy(p.matrix);
+    const a: Actor = { root, parts: [], open: 0, goal: 0, key, slide: 0 };
+    const still = model.parts.filter(q => !q.name.startsWith('part_') && partVisible(q.name, p.look));
+    const mesh = (parent: THREE.Object3D, parts: typeof model.parts, atPivot: boolean) => {
+      for (const [m, g] of joinParts(atPivot ? parts.map(q => ({ ...q, pivot: new THREE.Vector3() })) : parts, 0)) { const x = new THREE.Mesh(g, this.lib.get(this.lib.resolve(p.model, p.s.swatch, m), { off: !p.look.on })); x.castShadow = !m.startsWith('glass'); x.receiveShadow = true; parent.add(x); }
+    };
+    mesh(root, still, false);
+    for (const q of model.parts) if (q.name.startsWith('part_')) { const node = new THREE.Group(); node.position.copy(q.pivot); mesh(node, [q], true); root.add(node); a.parts.push({ node, extras: q.extras, base: q.pivot, name: q.name }); }
+    root.updateMatrixWorld(true);
+    this.group.add(root); this.actors.set(p.s.id, a);
+    return a;
+  }
+  /** Slide a chair back by a share of its `scoot`, with whoever sits down. */
+  nudge(id: number, k: number) {
+    const p = this.placed.get(id); if (!p || !p.def.scoot) return;
+    let a = this.actors.get(id);
+    if (!a) { if (k <= 0) return; if (!this.store.peek('objects', p.model)) return; this.read(p); a = this.makeActor(p, ''); if (!a) return; this.dirty = true; }
+    a.slide = k * p.def.scoot; a.root.matrix.copy(p.matrix); a.root.matrix.elements[12] -= Math.sin(p.yaw) * a.slide; a.root.matrix.elements[14] -= Math.cos(p.yaw) * a.slide;
+    a.root.matrixWorldNeedsUpdate = true;
+  }
+  private dropActor(id: number) { const a = this.actors.get(id); if (!a) return; a.root.traverse(o => (o as THREE.Mesh).geometry?.dispose()); a.root.removeFromParent(); this.actors.delete(id); this.dirty = true; }
+
+  private geo(model: Model, look: Look, lod: 0 | 1): Map<string, THREE.BufferGeometry> {
+    const k = `${model.name}|${+look.water}${+look.flame}${+look.closed}${+look.made}|${lod}`;
+    let g = this.geos.get(k);
+    if (!g) this.geos.set(k, g = joinParts(model.parts.filter(p => partVisible(p.name, look)), lod));
+    return g;
+  }
+  private shadowGeo(model: Model, look: Look): THREE.BufferGeometry | undefined {
+    const k = `${model.name}|${+look.closed}${+look.made}|s`;
+    let g = this.geos.get(k);
+    if (!g) this.geos.set(k, g = joinParts(model.parts.filter(p => partVisible(p.name, look) && !p.name.startsWith('flame') && p.name !== 'water'), 1, m => (/^(glass|flame|water|glow)/.test(m) ? '' : 'all')));
+    return g.get('all');
+  }
+
+  /** Re-sort things into batches. Cheap: only matrices move. */
+  refresh(eye: THREE.Vector3, force = false) {
+    if (!force && !this.dirty && eye.distanceTo(this.eye) < 2.5) return;
+    this.dirty = false; this.eye.copy(eye);
+    const want = new Map<string, { p: Placed[]; model: Model; look: Look; lod: 0 | 1 }>(), shade = new Map<string, { p: Placed[]; model: Model; look: Look }>();
+    for (const p of this.placed.values()) {
+      const model = this.store.peek('objects', p.model); if (!model) continue;
+      this.read(p); p.vis = this.visible(p);
+      const actor = this.actors.get(p.s.id);
+      if (actor) { actor.root.visible = p.vis; continue; }
+      if (p.def.place !== 'rug') { const sk = `${p.model}|${+p.look.closed}${+p.look.made}`, a = shade.get(sk); if (a) a.p.push(p); else shade.set(sk, { p: [p], model, look: p.look }); }
+      if (!p.vis) continue;
+      const lod = p.pos.distanceTo(eye) > this.lodDist ? 1 : 0, L = p.look;
+      const k = `${p.model}|${p.s.swatch}|${+L.on}${+L.water}${+L.flame}${+L.closed}${+L.made}|${lod}`, a = want.get(k);
+      if (a) a.p.push(p); else want.set(k, { p: [p], model, look: { ...L }, lod });
+    }
+    for (const [k, b] of this.batches) if (!want.has(k) && !shade.has(k)) { b.meshes.forEach(m => { m.count = 0; m.visible = false; }); b.ids = []; }
+    const tint = new THREE.Color();
+    for (const [k, w] of want) {
+      let b = this.batches.get(k);
+      if (!b || b.cap < w.p.length) {
+        b?.meshes.forEach(m => { m.removeFromParent(); m.dispose(); });
+        const cap = Math.max(2, Math.ceil(w.p.length * 1.5));
+        b = { cap, ids: [], shadow: null, meshes: [...this.geo(w.model, w.look, w.lod)].map(([m, g]) => {
+          const e = this.lib.resolve(w.p[0].model, w.p[0].s.swatch, m), x = new THREE.InstancedMesh(g, this.lib.get(e, { off: !w.look.on }), cap);
+          x.receiveShadow = !e.glow; x.userData.batch = k; x.renderOrder = e.glass !== undefined ? 2 : 0; this.group.add(x); return x;
+        }) };
+        this.batches.set(k, b);
+      }
+      b.ids = w.p.map(p => p.s.id);
+      const grime = w.p.some(p => (p.live?.dirt ?? 0) > 20);
+      for (const m of b.meshes) {
+        m.visible = true; m.count = w.p.length;
+        w.p.forEach((p, i) => { m.setMatrixAt(i, p.matrix); if (grime || m.instanceColor) { const d = Math.min(1, (p.live?.dirt ?? 0) / 100); m.setColorAt(i, tint.setRGB(1 - d * 0.35, 1 - d * 0.42, 1 - d * 0.55)); } });
+        m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+        m.computeBoundingSphere();
+      }
+    }
+    for (const [k, w] of shade) {
+      let b = this.batches.get(k);
+      const g = this.shadowGeo(w.model, w.look); if (!g) continue;
+      if (!b || b.cap < w.p.length) {
+        b?.meshes.forEach(m => { m.removeFromParent(); m.dispose(); });
+        const cap = Math.max(2, Math.ceil(w.p.length * 1.5)), x = new THREE.InstancedMesh(g, SHADOW_ONLY, cap);
+        x.castShadow = true; x.layers.set(1); this.group.add(x); b = { cap, ids: [], shadow: x, meshes: [x] }; this.batches.set(k, b);
+      }
+      const m = b.meshes[0]; m.visible = true; m.count = w.p.length; w.p.forEach((p, i) => m.setMatrixAt(i, p.matrix)); m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere();
+    }
+  }
+  touch() { this.dirty = true; }
+
+  update(dt: number, minute: number) {
+    for (const [id, a] of this.actors) {
+      const s = dt * 3.2;
+      a.open = a.goal > a.open ? Math.min(a.goal, a.open + s) : Math.max(a.goal, a.open - s);
+      if (a.open === 0 && a.goal === 0 && a.slide < 0.001) { this.dropActor(id); continue; }
+      const k = a.open * a.open * (3 - 2 * a.open);
+      for (const p of a.parts) {
+        const e = p.extras, use = !a.key || p.name === a.key ? k : 0;
+        p.node.position.copy(p.base); p.node.rotation.set(0, 0, 0);
+        if (e.slide) p.node.position.add(new THREE.Vector3(...(e.slide as [number, number, number])).multiplyScalar(use));
+        if (e.axis && p.name !== 'part_hour' && p.name !== 'part_minute') p.node.rotation[e.axis as 'x'] = (e.angle ?? 0) * Math.PI / 180 * use;
+      }
+      a.root.updateMatrixWorld(true);
+    }
+    void minute;
+  }
+
+  lamps(): Lamp[] {
+    const out: Lamp[] = [];
+    for (const p of this.placed.values()) {
+      const L = p.def.light; if (!L || !this.lampOn(p)) continue;
+      const v = new THREE.Vector3(...L.pos).applyMatrix4(p.matrix);
+      out.push({ id: p.s.id, x: v.x, y: v.y, z: v.z, level: p.level, color: new THREE.Color(L.color), power: L.lumens / 800 * 2.6, radius: L.radius * 1.25, spot: p.def.place === 'ceiling' });
+    }
+    return out;
+  }
+
+  /** Nearest object under a ray, tested against each object's box. */
+  pick(ray: THREE.Ray): { p: Placed; t: number } | null {
+    let best: { p: Placed; t: number } | null = null;
+    const inv = new THREE.Matrix4(), r = new THREE.Ray(), v = new THREE.Vector3();
+    for (const p of this.placed.values()) {
+      if (!p.vis || p.def.place === 'opening' && !p.def.stairs) continue;
+      inv.copy(p.matrix).invert(); r.copy(ray).applyMatrix4(inv);
+      const hit = r.intersectBox(p.box, v); if (!hit) continue;
+      const t = v.applyMatrix4(p.matrix).distanceTo(ray.origin) + (p.def.place === 'rug' ? 0.3 : 0) - (p.s.parent ? 0.15 : 0);
+      if (!best || t < best.t) best = { p, t };
+    }
+    return best;
+  }
+}

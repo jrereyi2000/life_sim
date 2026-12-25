@@ -1,0 +1,234 @@
+import * as THREE from 'three/webgpu';
+import type { ObjDef, SimEvent, Snapshot, StaticS, SurfaceDef, WorldQ, LotS } from './sim/types';
+import type { SimLoop } from './sim/loop';
+import { MaterialLibrary } from './render/materials';
+import { ModelStore, ObjectLayer, type Placed } from './render/objects';
+import { RoomField, roomAt } from './render/field';
+import { CutTable, LotView, type SurfaceTable, type WallMode } from './render/walls';
+import { Ground } from './render/ground';
+import { View } from './render/view';
+import { CameraRig } from './render/camera';
+import type { Quality } from './render/quality';
+import { joinParts } from './render/glb';
+import { PeopleLayer } from './people/people';
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** The town on screen: turns static data and snapshots into meshes and lights. */
+export class World {
+  readonly field = new RoomField();
+  readonly view: View;
+  readonly lib: MaterialLibrary;
+  readonly store: ModelStore;
+  readonly objects: ObjectLayer;
+  readonly people: PeopleLayer;
+  readonly cam: CameraRig;
+  readonly lots = new Map<number, { view: LotView; key: string }>();
+  readonly defs = new Map<string, ObjDef>();
+  readonly surfaces: SurfaceTable & Map<string, SurfaceDef> = new Map();
+  private ground!: Ground;
+  private cut = new CutTable();
+  private loose = new THREE.Group();
+  private looseKey = '';
+  mode: WallMode = 'cut';
+  showRoof = false;
+  activeLot = 0;
+  private fieldAt = -1e9; private lampKey = ''; private lastAim = 0;
+  instant = false;
+  lookKey = '';
+  reducedMotion = false;
+
+  constructor(readonly canvas: HTMLCanvasElement, readonly q: Quality, readonly loop: SimLoop, bundle: Record<string, any>, assets: string) {
+    for (const k in bundle) if (k.startsWith('objects/')) for (const d of bundle[k] as ObjDef[]) this.defs.set(d.id, d);
+    for (const s of (bundle['surfaces.json'] ?? []) as SurfaceDef[]) this.surfaces.set(s.id, s);
+    this.lib = new MaterialLibrary(assets, q); this.store = new ModelStore(assets);
+    this.view = new View(canvas, q, this.field);
+    this.objects = new ObjectLayer(this.store, this.lib, this.defs); this.objects.lodDist = q.lod;
+    this.people = new PeopleLayer(this.objects);
+    this.cam = new CameraRig(this.view.camera, canvas);
+    this.objects.visible = p => this.objectShown(p);
+    this.people.visible = (x, z, l) => this.levelShown(x, z, l);
+    this.people.item = m => this.itemMesh(m);
+  }
+
+  async init(progress: (s: string) => void) {
+    progress('Mixing paint'); await this.lib.load();
+    progress('Opening the curtains'); await this.view.init();
+    this.ground = new Ground(this.lib, this.q, this.defs);
+    this.view.scene.add(this.ground.group, this.objects.group, this.people.group, this.loose);
+    this.loop.on({ static: (s, w) => this.setStatic(s, w), snapshot: s => this.snapshot(s), events: e => this.events(e) });
+  }
+
+  private setStatic(s: StaticS, w: WorldQ) {
+    this.field.setLots(s.lots, this.defs);
+    const ids = new Set(s.lots.map(l => l.id));
+    for (const [id, l] of this.lots) if (!ids.has(id)) { l.view.dispose(); this.lots.delete(id); }
+    for (const lot of s.lots) {
+      const stairs = s.objects.filter(o => o.lot === lot.id && this.defs.get(o.def)?.stairs);
+      const key = JSON.stringify([lot.walls, lot.floors, lot.palette, lot.roof, lot.x, lot.z, lot.levels, stairs.map(o => [o.x, o.z, o.rot])]);
+      const old = this.lots.get(lot.id); if (old?.key === key) continue;
+      const hide = old?.view.runs; old?.view.dispose();
+      const v = new LotView(lot, this.field.rooms.get(lot.id)!, this.lib, this.defs, this.surfaces, this.cut, stairs);
+      if (hide && hide.length === v.runs.length) v.runs.forEach((r, i) => { r.goal = hide[i].goal; });
+      this.lots.set(lot.id, { view: v, key }); this.view.scene.add(v.group);
+    }
+    const openings = s.lots.flatMap(lot => lot.walls.filter(q => q.open).map(q => {
+      const d = this.defs.get(q.open!.def);
+      return { id: openingId(lot.id, q.l, q.dir, q.x, q.z), def: q.open!.def, level: q.l, lot: lot.id, x: lot.x + q.x + (q.dir ? 0 : 0.5), z: lot.z + q.z + (q.dir ? 0.5 : 0), y: d?.mount ?? 0, swatch: q.open!.swatch ?? '', wall: `${q.l},${q.dir},${q.x},${q.z}`,
+        yaw: this.openingYaw(lot, q.l, q.dir, q.x, q.z) + (q.open!.flip ? Math.PI : 0) };
+    }));
+    this.objects.setAll(s.objects, openings, this.loop.obj);
+    for (const p of this.objects.placed.values()) if (p.def.place === 'wall' && !p.hangs) p.hangs = this.wallBehind(p);
+    this.ground.setTown(s.lots, s.street, s.objects);
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const l of s.lots) { x0 = Math.min(x0, l.x); x1 = Math.max(x1, l.x + l.w); z0 = Math.min(z0, l.z); z1 = Math.max(z1, l.z + l.d); }
+    this.cam.bounds = { x0: x0 - 8, x1: x1 + 8, z0: z0 - 8, z1: z1 + 10 };
+    this.people.sync(w.people); this.home = w;
+    this.fieldAt = -1e9; this.aimWalls(true); this.view.dirtyLamps();
+  }
+  home!: WorldQ;
+
+  /** Openings face the room (or the bigger side) so that handles and sills are where they belong. */
+  private openingYaw(lot: LotS, l: number, dir: number, x: number, z: number): number {
+    const R = this.field.rooms.get(lot.id)!, a = roomAt(R, l, dir ? x - 1 : x, dir ? z : z - 1) > 0, b = roomAt(R, l, x, z) > 0;
+    const out = a && !b ? 1 : !a && b ? -1 : 1;
+    return dir ? out * Math.PI / 2 : out > 0 ? 0 : Math.PI;
+  }
+  private wallBehind(p: Placed): string | null {
+    const lot = this.loop.static.lots.find(l => l.id === p.s.lot); if (!lot) return null;
+    const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), bx = p.s.x - fx * p.def.size[2] / 2 - lot.x, bz = p.s.z - fz * p.def.size[2] / 2 - lot.z;
+    return Math.abs(fx) > Math.abs(fz) ? `${p.level},1,${Math.round(bx)},${Math.floor(bz)}` : `${p.level},0,${Math.floor(bx)},${Math.round(bz)}`;
+  }
+
+  private snapshot(s: Snapshot) {
+    for (const o of s.o) this.objects.liveChanged(o);
+    const key = s.o.some(o => o.items) || !this.looseKey ? 'x' : this.looseKey;
+    if (key === 'x' || JSON.stringify(s.f) !== this.floorKey) this.placeItems(s);
+    this.doors(s);
+  }
+
+  // ---- things on surfaces and on the floor
+  private floorKey = '';
+  private placeItems(s: Snapshot) {
+    this.floorKey = JSON.stringify(s.f); this.looseKey = 'done';
+    const want = new Map<string, THREE.Matrix4[]>();
+    const add = (m: string, x: THREE.Matrix4) => { const a = want.get(m); if (a) a.push(x); else want.set(m, [x]); };
+    for (const [id, o] of this.loop.obj) {
+      const p = this.objects.placed.get(id); if (!p || !o.items?.length || !p.vis) continue;
+      for (const [surf, n, model, iid] of o.items) {
+        const pt = p.def.surfaces?.find(q => q.id === surf)?.points[n]; if (!pt) continue;
+        // plates face the seat side of the table; small things get a little life of their own
+        const yaw = Math.atan2(pt[0], pt[2] || 0.001) + ((iid * 37) % 11 - 5) * 0.03;
+        add(model, p.matrix.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(...pt), new THREE.Quaternion().setFromAxisAngle(UP, Math.hypot(pt[0], pt[2]) < 0.05 ? (iid % 7) : yaw), new THREE.Vector3(1, 1, 1))));
+      }
+    }
+    for (const [iid, model, , level, x, z] of s.f ?? []) if (this.levelShown(x, z, level)) add(model, new THREE.Matrix4().compose(new THREE.Vector3(x, level * 3, z), new THREE.Quaternion().setFromAxisAngle(UP, iid), new THREE.Vector3(1, 1, 1)));
+    for (const c of [...this.loose.children]) { (c as THREE.InstancedMesh).dispose(); c.removeFromParent(); }
+    for (const [model, l] of want) {
+      const m = this.store.peek('items', model);
+      if (!m) { if (m === undefined) void this.store.load('items', model).then(() => { this.looseKey = ''; }); continue; }
+      let g = this.itemGeo.get(model); if (!g) this.itemGeo.set(model, g = joinParts(m.parts.filter(p => !p.name.startsWith('flame')), 0));
+      for (const [mat, geo] of g) { const x = new THREE.InstancedMesh(geo, this.lib.get(this.lib.resolve(model, '', mat)), l.length); l.forEach((t, i) => x.setMatrixAt(i, t)); x.castShadow = x.receiveShadow = true; x.computeBoundingSphere(); this.loose.add(x); }
+    }
+  }
+  private itemGeo = new Map<string, Map<string, THREE.BufferGeometry>>();
+  /** A held item. Its grip (or handle) is moved to the origin; null while the file is loading. */
+  itemMesh(model: string): THREE.Object3D | null {
+    const m = this.store.peek('items', model);
+    if (!m) { if (m === undefined) void this.store.load('items', model); return null; }
+    const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    for (const [mat, geo] of joinParts(m.parts, 0)) { const x = new THREE.Mesh(geo, this.lib.get(this.lib.resolve(model, '', mat))); x.castShadow = x.receiveShadow = true; body.add(x); }
+    if (m.extras.grip) body.position.set(-m.extras.grip[0], -m.extras.grip[1], -m.extras.grip[2]);
+    g.userData.extras = m.extras; g.name = model;
+    return g;
+  }
+
+  // ---- doors open for whoever walks through, appliances for whoever uses them
+  private doorList: { id: number; x: number; z: number; l: number }[] = []; private doorRev = -1;
+  private wasOpen = new Set<number>();
+  private doors(s: Snapshot) {
+    if (this.doorRev !== s.rev || !this.doorList.length) { this.doorRev = s.rev; this.doorList = [...this.objects.placed.values()].filter(p => p.s.id < 0 && p.def.tags.includes('door') && !p.def.tags.includes('arch')).map(p => ({ id: p.s.id, x: p.pos.x, z: p.pos.z, l: p.level })); }
+    const open = new Set<number>();
+    for (const p of s.p) {
+      if (p.out) continue;
+      if (p.v > 0.05) for (const d of this.doorList) if (d.l === p.l && Math.abs(d.x - p.x) < 0.95 && Math.abs(d.z - p.z) < 0.95) open.add(d.id);
+      const a = p.anim; if (a?.obj && (a.id === 'reach_open' || a.id === 'browse')) open.add(a.obj);
+    }
+    for (const o of s.o) { const v = o.st?.open; if (v !== undefined) { if (v) open.add(o.id); } }
+    for (const id of open) this.objects.setOpen(id, 1);
+    for (const id of this.wasOpen) if (!open.has(id)) this.objects.setOpen(id, 0);
+    this.wasOpen = open;
+  }
+
+  private events(_: SimEvent[]) { /* effects are drawn from state; the interface listens to events itself */ }
+
+  // ---- what is shown
+  lotAt(x: number, z: number): LotS | undefined { return this.loop.static.lots.find(l => x >= l.x && z >= l.z && x < l.x + l.w && z < l.z + l.d); }
+  levelShown(x: number, z: number, level: number): boolean { const l = this.lotAt(x, z); return !l || l.id !== this.activeLot || level <= this.cam.level || this.showRoof; }
+  private objectShown(p: Placed): boolean {
+    if (p.s.lot === this.activeLot && !this.showRoof && p.level > this.cam.level) return false;
+    if (!p.hangs) return true;
+    const v = this.lots.get(p.s.lot)?.view; if (!v) return true;
+    const [l, d, x, z] = p.hangs.split(',').map(Number);
+    if (p.def.tags.includes('door') && this.mode === 'cut') return v.hidden(l, d, x, z) < 0.4; // no doors in cut walls
+    return v.hidden(l, d, x, z) < 0.4;
+  }
+  private aimWalls(now = false) {
+    const lot = this.lotAt(this.cam.target.x, this.cam.target.z);
+    let id = lot?.id ?? 0;
+    if (!id) { let best = 14; for (const l of this.loop.static.lots) { const dx = Math.max(l.x - this.cam.target.x, 0, this.cam.target.x - l.x - l.w), dz = Math.max(l.z - this.cam.target.z, 0, this.cam.target.z - l.z - l.d), d = Math.hypot(dx, dz); if (d < best) { best = d; id = l.id; } } }
+    if (this.cam.dist > 60) id = 0;
+    this.activeLot = id;
+    for (const [i, l] of this.lots) {
+      const act = i === id && !this.showRoof;
+      l.view.aim(this.mode, act, this.cam.level, this.view.camera.position, this.cam.target);
+      l.view.storeys.forEach((g, n) => { g.visible = !act || n <= this.cam.level; });
+      l.view.roof.visible = !act;
+    }
+    if (now) this.objects.touch();
+  }
+
+  /** Aim a ray at the floor of the storey on view. */
+  ray(px: number, py: number): THREE.Ray {
+    const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2), this.view.camera); return r.ray;
+  }
+  floorPoint(px: number, py: number, level = this.cam.level): THREE.Vector3 | null { return this.ray(px, py).intersectPlane(new THREE.Plane(UP, -level * 3), new THREE.Vector3()); }
+  pick(px: number, py: number): { kind: 'person' | 'object' | 'floor'; id: number; at: THREE.Vector3; placed?: Placed } | null {
+    const ray = this.ray(px, py), p = this.people.pick(ray), o = this.objects.pick(ray), f = this.floorPoint(px, py);
+    if (p && (!o || p.t < o.t + 0.6)) return { kind: 'person', id: p.id, at: this.people.at(p.id)!.clone() };
+    const tf = f ? f.distanceTo(ray.origin) : 1e9;
+    if (o && o.t < tf + 0.25) return { kind: 'object', id: o.p.s.id, at: o.p.pos.clone(), placed: o.p };
+    return f ? { kind: 'floor', id: 0, at: f } : null;
+  }
+
+  frame(dt: number) {
+    const { cam, view, loop } = this, minute = loop.b.min + (loop.now - loop.b.tick) / 10;
+    cam.update(dt);
+    view.sky.update(((minute % 1440) + 1440) % 1440);
+    this.objects.night = view.sky.night; this.lib.glowGain.value = 0.55 + view.sky.night * 0.9;
+    this.aimWalls();
+    let moved = false; for (const l of this.lots.values()) if (l.view.animate(dt, this.instant || this.reducedMotion)) moved = true;
+    const look = `${this.activeLot}|${cam.level}|${this.showRoof}|${view.sky.night > 0.35}|${view.sky.night > 0.7}`;
+    if (moved || look !== this.lookKey) { this.lookKey = look; this.objects.touch(); if (!moved) { this.looseKey = ''; } }
+    this.objects.refresh(view.camera.position);
+    this.objects.update(dt, minute);
+    if (!this.looseKey) this.placeItems(loop.b);
+    this.people.update(dt, loop.now, loop.people());
+    this.ground.update(view.camera.position, cam.target, cam.dist);
+    // lamps and soft light
+    const lamps = this.objects.lamps(), lk = lamps.map(l => l.id).join();
+    if (lk !== this.lampKey || Math.abs(minute - this.fieldAt) > 12) {
+      const lampsChanged = lk !== this.lampKey; this.lampKey = lk; this.fieldAt = minute;
+      this.field.update(lamps, view.sky.toSun, view.sky.sunE, this.q.lamps ? 0.62 : 1.15);
+      if (lampsChanged) view.setLamps(lamps);
+    }
+    if (++this.lastAim % 12 === 0) view.relight(cam.target, cam.level);
+    if (this.lastAim % 3 === 0 && this.q.lampShadows) for (const p of loop.b.p) if (p.v > 0 || p.tr) { view.dirtyLamps(p); }
+    view.render(dt, cam.target, cam.dist);
+  }
+
+  /** Waits until models and textures that are on order have arrived. */
+  async settled(ms = 20000) { const t = performance.now(); while (performance.now() - t < ms) { this.objects.refresh(this.view.camera.position); const wait = [...this.objects.placed.values()].some(p => this.store.peek('objects', p.model) === undefined); if (!wait && !this.lib.loading) return; await new Promise(r => setTimeout(r, 60)); } }
+}
+
+/** Doors and windows are parts of walls, not objects of the sim: they get negative ids. */
+export const openingId = (lot: number, l: number, dir: number, x: number, z: number) => -(((((lot * 4 + l) * 2 + dir) * 128 + x) * 128) + z + 1);

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, clamp, dot, float, floor, fract, max, mix, normalWorld, positionWorld, step, texture, textureLoad, uniform, vec2, vec3, vec4, ivec2, uint, int } from 'three/tsl';
+import { Fn, clamp, dot, float, floor, fract, max, mix, normalWorld, positionWorld, step, texture, textureLoad, uniform, vec2, vec4, ivec2, int } from './tsl';
 import type { LotS, ObjDef } from '../sim/types';
 
 const RES = 4;            // cells per metre

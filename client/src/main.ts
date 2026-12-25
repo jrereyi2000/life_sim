@@ -1,0 +1,58 @@
+import './ui/style.css';
+import { SimModule } from './sim/wasm';
+import { MockSim } from './sim/mock';
+import { SimLoop } from './sim/loop';
+import type { Sim } from './sim/types';
+import { TIERS, type Tier } from './render/quality';
+import { World } from './world';
+import { figures } from './people/figures';
+import { UI } from './ui/ui';
+import { loadSettings } from './ui/settings';
+import { debugApi } from './debug';
+
+const url = new URLSearchParams(location.search);
+const boot = document.createElement('div');
+boot.id = 'boot'; boot.innerHTML = '<div><h1>Alderwick</h1><p>Waking the town</p></div>';
+document.body.append(boot);
+const say = (s: string) => { boot.querySelector('p')!.textContent = s; };
+
+async function start() {
+  const settings = loadSettings();
+  const tier = (url.get('q') ?? settings.quality) as Tier, q = { ...(TIERS[tier] ?? TIERS.high) };
+  if (!('gpu' in navigator) || url.has('webgl')) { q.webgl = true; q.pcss = false; }
+  const bundle = await (await fetch('data.json')).json();
+  // the start world: data/worlds/<name>.json
+  const worlds = Object.keys(bundle).filter(k => k.startsWith('worlds/')), pick = `worlds/${url.get('world') ?? 'alderwick'}.json`;
+  if (!bundle.world && worlds.length) bundle.world = bundle[pick] ?? bundle[worlds[0]];
+  say('Setting the clock');
+  let mod: SimModule | null = null, sim: Sim | null = null;
+  if (!url.has('mock')) {
+    try { mod = await SimModule.load('alderwick.wasm', bundle); sim = mod?.create(Number(url.get('seed') ?? 7)) ?? null; } catch (e) { console.warn('sim:', e); }
+  }
+  const loop = new SimLoop(sim ?? new MockSim());
+  const world = new World(document.getElementById('view') as HTMLCanvasElement, q, loop, bundle, 'assets/');
+  world.reducedMotion = settings.reducedMotion;
+  await world.init(say);
+  say('Dressing the neighbours');
+  world.people.make = await figures('assets/', world).catch(e => { console.warn('characters:', e); return world.people.make; });
+  loop.start();
+  const ui = new UI(document.getElementById('ui')!, world, loop, mod, bundle, settings);
+  if (url.has('noui')) document.getElementById('ui')!.style.display = 'none';
+  ui.focusHome();
+  addEventListener('resize', () => world.view.resize());
+  const api = debugApi(world, loop, ui, bundle);
+  (window as any).__aw = api;
+  let last = performance.now();
+  const tick = () => {
+    requestAnimationFrame(tick);
+    if (api.manual) return;
+    const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
+    loop.frame(dt); world.frame(dt); ui.frame(dt);
+  };
+  if (url.has('manual')) api.manual = true;
+  say('Nearly there'); await world.settled(8000);
+  boot.classList.add('gone'); setTimeout(() => boot.remove(), 700);
+  api.ready = true;
+  tick();
+}
+start().catch(e => { console.error(e); boot.querySelector('p')!.textContent = `Could not start: ${e.message ?? e}`; });

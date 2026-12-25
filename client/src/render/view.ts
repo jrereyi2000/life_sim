@@ -1,0 +1,128 @@
+import * as THREE from 'three/webgpu';
+import { colorToDirection, directionToColor, float, luminance, max, metalness, mix, mrt, normalView, output, pass, pmremTexture, pow, renderOutput, roughness, sample, saturation, screenUV, smoothstep, uniform, vec2, vec3, vec4, velocity } from './tsl';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { ssr } from 'three/addons/tsl/display/SSRNode.js';
+import type { Quality } from './quality';
+import type { RoomField, Lamp } from './field';
+import { Sky } from './sky';
+import { softShadow, uShadowSpan } from './shadow';
+
+/** Renderer, lights and the picture's finishing. Knows nothing about houses or people. */
+export class View {
+  readonly renderer: THREE.WebGPURenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(38, 1, 0.3, 1000);
+  readonly sky: Sky;
+  private pipe: THREE.RenderPipeline | null = null;
+  private pool: { light: THREE.SpotLight | THREE.PointLight; id: number; want: number }[] = [];
+  private lampList: Lamp[] = [];
+  private uExposure = uniform(1); private uVignette = uniform(0.22);
+  webgpu = false;
+  ready = false;
+  reduced = false;
+
+  constructor(readonly canvas: HTMLCanvasElement, readonly q: Quality, private field: RoomField) {
+    this.renderer = new THREE.WebGPURenderer({ canvas, antialias: q.tier === 'low', forceWebGL: q.webgl, powerPreference: 'high-performance' } as any);
+    this.sky = new Sky(q, field.uSky);
+  }
+
+  async init() {
+    const r = this.renderer;
+    await r.init();
+    this.webgpu = !!(r.backend as any).isWebGPUBackend;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.toneMapping = THREE.AgXToneMapping;
+    r.info.autoReset = false;
+    const s = this.scene;
+    s.fog = new THREE.Fog(0xcfe2ee, 90, 420);
+    s.add(this.sky.dome, this.sky.sun, this.sky.sun.target);
+    if (this.q.pcss && this.webgpu) (this.sky.sun.shadow as any).filterNode = softShadow;
+    // indirect light: everything comes from the room field, tinted sky outdoors
+    (s as any).environmentNode = pmremTexture(Sky.environment(r)).mul(this.field.ambient());
+    const amb = new THREE.AmbientLight(0xffffff, 1); (amb as any).colorNode = this.field.lit().rgb.mul(1.9); s.add(amb);
+    // the few lamps nearest to the view are real lights with shadows; the field carries all others
+    for (let i = 0; i < this.q.lamps; i++) {
+      const spot = i % 4 !== 3, l = spot ? new THREE.SpotLight(0xffffff, 0, 12, 1.24, 0.75, 2) : new THREE.PointLight(0xffffff, 0, 8, 2);
+      l.castShadow = i < this.q.lampShadows; l.shadow.mapSize.setScalar(spot ? this.q.lampMap : this.q.lampMap / 2); l.shadow.bias = -0.003; l.shadow.normalBias = 0.03; l.shadow.radius = 3;
+      l.shadow.camera.near = 0.12; l.shadow.camera.far = 12; l.shadow.camera.layers.enable(1); l.shadow.autoUpdate = false;
+      l.position.set(0, -50, 0); s.add(l); if (spot) s.add((l as THREE.SpotLight).target);
+      this.pool.push({ light: l, id: 0, want: 0 });
+    }
+    this.resize();
+    if (this.q.ao || this.q.bloom || this.q.traa) this.buildPipe();
+    this.ready = true;
+  }
+
+  private buildPipe() {
+    const q = this.q, pipe = new THREE.RenderPipeline(this.renderer), sp: any = pass(this.scene, this.camera, { samples: 0 } as any);
+    const outs: any = { output, normal: directionToColor(normalView), velocity };
+    if (q.ssr) outs.gloss = vec2(metalness, roughness);
+    sp.setMRT(mrt(outs));
+    for (const k of ['normal', ...(q.ssr ? ['gloss'] : [])]) sp.getTexture(k).type = THREE.UnsignedByteType;
+    const beauty = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), nrm = sample((u: any) => colorToDirection(sp.getTextureNode('normal').sample(u)));
+    let col: any = beauty;
+    if (q.ao) {
+      const a: any = ao(depth, nrm, this.camera); a.resolutionScale = q.tier === 'ultra' ? 1 : 0.5; a.useTemporalFiltering = q.traa;
+      a.radius.value = 0.55; a.thickness.value = 1; a.scale.value = 1.25; a.samples.value = q.tier === 'ultra' ? 16 : 10;
+      const k = a.getTextureNode().sample(screenUV).r, sun = smoothstep(0.5, 1.8, luminance(beauty.rgb)); // direct sun fills creases, shade does not
+      col = vec4(beauty.rgb.mul(mix(k, float(1), sun.mul(0.65))), beauty.a);
+    }
+    if (q.ssr) {
+      const g = sp.getTextureNode('gloss'), r: any = ssr(col, depth, nrm, { metalnessNode: g.r, roughnessNode: g.g, reflectNonMetals: true, camera: this.camera } as any);
+      r.maxDistance.value = 3.5; r.thickness.value = 0.06;
+      if (r.quality) r.quality.value = 0.5;
+      col = vec4(col.rgb.add(r.rgb.mul(0.5)), col.a);
+    }
+    if (q.traa) { const t: any = traa(col, depth, sp.getTextureNode('velocity'), this.camera); col = t; }
+    if (q.bloom) col = col.add(bloom(col, 0.2, 0.55, 1.15));
+    const graded = saturation(renderOutput(col.mul(this.uExposure), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb, 1.22);
+    const punch = mix(graded, graded.mul(graded).mul(graded.mul(-2).add(3)), 0.3); // a little contrast
+    const d = screenUV.sub(0.5).length();
+    pipe.outputColorTransform = false;
+    pipe.outputNode = vec4(punch.mul(float(1).sub(smoothstep(0.45, 0.95, d).mul(this.uVignette))).mul(vec3(1.015, 1, 0.975)), 1);
+    this.pipe = pipe;
+  }
+
+  resize() {
+    const w = innerWidth, h = innerHeight;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * (this.q.pixelRatio > 1 && devicePixelRatio >= 2 ? 1 : this.q.pixelRatio));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+  }
+
+  setLamps(l: Lamp[]) { this.lampList = l; this.relight(new THREE.Vector3(this.camera.position.x, 0, this.camera.position.z), -1); }
+
+  /** Give the real lights to the lamps that matter most for this view. */
+  relight(target: THREE.Vector3, level: number) {
+    const left = this.lampList.map(l => ({ l, d: Math.hypot(l.x - target.x, l.z - target.z) - (l.level === level ? 6 : 0) + (this.pool.some(p => p.id === l.id) ? -1.2 : 0) })).sort((a, b) => a.d - b.d);
+    for (const spot of [true, false]) {
+      const slots = this.pool.filter(p => (p.light as any).isSpotLight === spot), pick = left.filter(x => x.l.spot === spot).slice(0, slots.length).map(x => x.l);
+      const free = slots.filter(s => !pick.some(l => l.id === s.id));
+      for (const l of pick) {
+        let s = slots.find(x => x.id === l.id);
+        if (!s) { s = free.pop()!; s.id = l.id; s.light.intensity = 0; s.light.shadow.needsUpdate = true; }
+        s.want = l.power * (spot ? 1.35 : 0.9);
+        s.light.color.copy(l.color); s.light.position.set(l.x, l.y - (spot ? 0.05 : 0), l.z); s.light.distance = l.radius * 1.15;
+        if (spot) (s.light as THREE.SpotLight).target.position.set(l.x, l.y - 1, l.z);
+      }
+      for (const s of free) if (!pick.some(l => l.id === s.id)) { s.want = 0; if (s.light.intensity < 0.01) s.id = 0; }
+    }
+  }
+  /** Something moved near a lamp, or everything did. */
+  dirtyLamps(at?: { x: number; z: number }) { for (const p of this.pool) if (p.id && (!at || Math.hypot(p.light.position.x - at.x, p.light.position.z - at.z) < 5)) p.light.shadow.needsUpdate = true; }
+
+  render(dt: number, target: THREE.Vector3, dist: number) {
+    const s = this.sky;
+    for (const p of this.pool) p.light.intensity += (p.want - p.light.intensity) * Math.min(1, dt * 5);
+    s.dome.position.copy(this.camera.position).setY(0);
+    (this.scene.fog as THREE.Fog).color.copy(s.fog); (this.scene.fog as THREE.Fog).near = 60 + dist * 1.5; (this.scene.fog as THREE.Fog).far = 380 + dist * 2;
+    const r = THREE.MathUtils.clamp(dist * 0.85 + 6, 14, 90);
+    s.fit(target, r); uShadowSpan.value = s.sun.shadow.camera.right * 2;
+    this.uExposure.value = s.exposure; this.renderer.toneMappingExposure = s.exposure * 1.05;
+    this.renderer.info.reset();
+    if (this.pipe) this.pipe.render(); else this.renderer.render(this.scene, this.camera);
+  }
+  get stats() { const i = this.renderer.info; return { draws: i.render.drawCalls, tris: i.render.triangles, geos: i.memory.geometries, tex: i.memory.textures }; }
+}

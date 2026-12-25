@@ -1,0 +1,66 @@
+import * as THREE from 'three/webgpu';
+
+/** Dollhouse camera: orbits a point on the floor. */
+export class CameraRig {
+  readonly target = new THREE.Vector3();
+  private aim = new THREE.Vector3();
+  yaw = 0.6; pitch = 0.72; dist = 18; level = 0;
+  private gYaw = 0.6; private gPitch = 0.72; private gDist = 18;
+  follow: (() => THREE.Vector3 | null) | null = null;
+  readonly keys = new Set<string>();
+  edge = true;
+  instant = false;
+  private mouse = { x: -1, y: -1, in: false };
+  bounds = { x0: -100, z0: -100, x1: 100, z1: 100 };
+  onMove = () => {};
+
+  constructor(private cam: THREE.PerspectiveCamera, private el: HTMLElement) {
+    const pts = new Map<number, { x: number; y: number; b: number }>();
+    let pinch = 0;
+    el.addEventListener('pointerdown', e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); if (e.button) el.setPointerCapture(e.pointerId); el.focus(); });
+    addEventListener('pointerup', e => { pts.delete(e.pointerId); pinch = 0; });
+    addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = 0; });
+    el.addEventListener('pointermove', e => {
+      this.mouse = { x: e.clientX, y: e.clientY, in: true };
+      const p = pts.get(e.pointerId); if (!p) return;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+      if (e.pointerType === 'touch') {
+        if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) { this.zoom(pinch / d); this.gYaw -= dx * 0.004; } pinch = d; } else if (pts.size === 1 && !this.drawing) this.pan(-dx, -dy);
+        return;
+      }
+      if (p.b === 1 || (p.b === 2 && !e.shiftKey)) { this.gYaw -= dx * 0.0052; this.gPitch = THREE.MathUtils.clamp(this.gPitch + dy * 0.004, 0.12, 1.5); this.onMove(); } else if (p.b === 2) this.pan(-dx, -dy);
+    });
+    el.addEventListener('pointerleave', () => { this.mouse.in = false; });
+    el.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(THREE.MathUtils.clamp(e.deltaY, -120, 120) * 0.0013)); }, { passive: false });
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    addEventListener('keydown', e => { if (!(e.target as HTMLElement).closest?.('input,textarea')) this.keys.add(e.code); });
+    addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
+  }
+  /** Set while a build tool is dragging with one finger. */
+  drawing = false;
+  zoom(k: number) { this.gDist = THREE.MathUtils.clamp(this.gDist * k, 3.2, 130); }
+  turn(a: number) { this.gYaw += a; }
+  private pan(dx: number, dy: number) { const k = this.dist * 0.00145, s = Math.sin(this.yaw), c = Math.cos(this.yaw); this.aim.x += (dx * c + dy * s) * k; this.aim.z += (-dx * s + dy * c) * k; this.follow = null; this.onMove(); }
+  goto(x: number, z: number, o: { dist?: number; yaw?: number; pitch?: number; level?: number; now?: boolean } = {}) {
+    this.aim.set(x, 0, z); this.gDist = o.dist ?? this.gDist; this.gYaw = o.yaw ?? this.gYaw; this.gPitch = o.pitch ?? this.gPitch; if (o.level !== undefined) this.level = o.level;
+    if (o.now) { this.target.copy(this.aim).setY(this.level * 3); this.dist = this.gDist; this.yaw = this.gYaw; this.pitch = this.gPitch; this.place(); }
+  }
+  update(dt: number) {
+    const k = this.keys, m = (a: string, b: string) => (k.has(a) || k.has(b) ? 1 : 0), v = 750 * dt * (k.has('ShiftLeft') ? 2 : 1);
+    const x = m('KeyD', 'ArrowRight') - m('KeyA', 'ArrowLeft'), z = m('KeyS', 'ArrowDown') - m('KeyW', 'ArrowUp');
+    if (x || z) this.pan(x * v, z * v);
+    if (k.has('KeyQ')) this.gYaw -= dt * 1.7; if (k.has('KeyE')) this.gYaw += dt * 1.7;
+    if (this.edge && this.mouse.in && document.hasFocus()) { if (this.mouse.x <= 1) this.gYaw -= dt * 1.1; else if (this.mouse.x >= innerWidth - 2) this.gYaw += dt * 1.1; }
+    const f = this.follow?.(); if (f) this.aim.set(f.x, 0, f.z);
+    this.aim.x = THREE.MathUtils.clamp(this.aim.x, this.bounds.x0, this.bounds.x1); this.aim.z = THREE.MathUtils.clamp(this.aim.z, this.bounds.z0, this.bounds.z1);
+    const s = this.instant ? 1 : 1 - Math.exp(-dt * 11), y = this.level * 3;
+    this.target.x += (this.aim.x - this.target.x) * s; this.target.z += (this.aim.z - this.target.z) * s; this.target.y += (y - this.target.y) * (this.instant ? 1 : 1 - Math.exp(-dt * 7));
+    this.yaw += (this.gYaw - this.yaw) * s; this.pitch += (this.gPitch - this.pitch) * s; this.dist += (this.gDist - this.dist) * s;
+    this.place();
+  }
+  private place() {
+    const c = Math.cos(this.pitch), t = this.target, h = 0.7;
+    this.cam.position.set(t.x + Math.sin(this.yaw) * c * this.dist, Math.max(0.35, t.y + h + Math.sin(this.pitch) * this.dist), t.z + Math.cos(this.yaw) * c * this.dist);
+    this.cam.lookAt(t.x, t.y + h, t.z); this.cam.updateMatrixWorld();
+  }
+}
