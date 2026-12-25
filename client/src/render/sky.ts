@@ -76,8 +76,8 @@ export class Sky {
     const mixc = (n: 1 | 2 | 3) => C(a[n]).lerp(C(b[n]), k), mixn = (n: 4 | 5 | 6) => a[n] + (b[n] - a[n]) * k;
     const day = (Math.round(minute * 2) / 120 - 5.6) / (20.6 - 5.6), up = day > 0 && day < 1;
     const t = up ? day : ((h < 12 ? h + 24 : h) - 20.6) / 9;
-    const az = (t - 0.5) * 2.9, el = Math.sin(Math.PI * Math.min(1, Math.max(0, t))) * (up ? 0.98 : 0.8) + 0.1; // sunrise east (+x), noon from the south (+z)
-    this.toSun.set(-Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el) * 0.6 * this.south).normalize();
+    const az = (t - 0.5) * 2.9, el = Math.sin(Math.PI * Math.min(1, Math.max(0, t))) * (up ? 0.7 : 0.8) + 0.08; // sunrise east (+x), noon from the south (+z)
+    this.toSun.set(-Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el) * 0.9 * this.south).normalize();
     const sunC = mixc(3), power = mixn(4);
     const edge = up ? Math.min(1, Math.min(t, 1 - t) * 18) : Math.min(1, Math.min(t, 1 - t) * 18);
     this.sun.position.copy(this.toSun).multiplyScalar(100); this.sun.color.copy(sunC); this.sun.intensity = power * edge;

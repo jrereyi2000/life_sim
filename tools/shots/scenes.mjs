@@ -1,5 +1,5 @@
 // The six reference views of the art direction, taken in one browser session. Usage:
-//   node tools/shots/scenes.mjs outdir [--q=ultra] [--only=living,kitchen] [--port=5199] [--size=960x540] [--set={..}] [--webgl] [--jpg] [--season=summer] [--frames=8] [--js='return ...aw...']
+//   node tools/shots/scenes.mjs outdir [--q=ultra] [--only=living,kitchen] [--port=5199] [--size=960x540] [--set={..}] [--webgl] [--jpg] [--season=summer] [--frames=8] [--hour=16] [--js='return ...aw...']
 // Needs a running server (see PROGRESS.md, ## Client).
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
@@ -12,7 +12,7 @@ const out = process.argv.slice(2).find(a => !a.startsWith('--')) ?? '/tmp/scenes
 fs.mkdirSync(out, { recursive: true });
 /** hour, then camera (x, z, dist, yaw, pitch, level) or a room found by what stands in it */
 export const VIEWS = {
-  kitchen: { hour: 8, near: ['stove_basic', 'counter_plain'], cam: { dist: 7.5, pitch: 0.62 } },
+  kitchen: { hour: 9.5, near: ['stove_basic', 'counter_plain'], cam: { dist: 7.5, pitch: 0.62 } },
   street: { hour: 12, at: [27, 21], roof: true, cam: { dist: 15, pitch: 0.1, yaw: 0.95 } },
   living: { hour: 19.3, near: ['sofa_three', 'tv_large', 'tv_small'], cam: { dist: 7.4, pitch: 0.5 } },
   face: { hour: 19.6, face: true },
@@ -35,7 +35,7 @@ for (const [name, v] of Object.entries(VIEWS)) {
       else if (v.face) { const q = aw.loop.b.p.find(q => !q.out && q.l === 0 && q.lot === 1 && q.post !== 'lie') ?? aw.loop.b.p.find(q => !q.out && q.post !== 'lie'); aw.cam(q.x, q.z, { dist: 1.7, pitch: 0.12, yaw: q.yaw + 0.35, level: q.l }); eye = [q.x, q.l * 3 + 1.52, q.z, q.yaw + 0.4]; info = { person: q.id, x: q.x, z: q.z, post: q.post, lot: q.lot }; }
       else { const o = v.near.map(d => objs.filter(o => o.def === d)).flat().sort((a, b) => a.lot - b.lot)[0], yaw = o.rot * Math.PI / 4; aw.cam(o.x + Math.sin(yaw) * 1.3, o.z + Math.cos(yaw) * 1.3, { yaw: yaw + 0.45, ...v.cam, level: o.level }); info = { lot: o.lot, x: o.x, z: o.z, rot: o.rot, level: o.level }; }
       await aw.settled(); await aw.frames(1); await aw.settled(); await aw.frames(v.frames); await aw.photo(); return { ...info, ...aw.stats() };
-    }, { ...v, frames: Number(A.frames ?? 8) });
+    }, { ...v, hour: Number(A.hour ?? v.hour), frames: Number(A.frames ?? 8) });
     await p.screenshot(A.jpg ? { path: path.join(out, name + '.jpg'), type: 'jpeg', quality: 86 } : { path: path.join(out, name + '.png') });
     console.log(name, Math.round((Date.now() - t0) / 1000) + 's', JSON.stringify(r).slice(0, 420));
   } catch (e) { console.log(name, 'FAILED', e.message.slice(0, 300)); }
