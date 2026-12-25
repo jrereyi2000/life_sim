@@ -62,10 +62,10 @@ Owner: client/src/render/**, client/src/world.ts, assets/{textures,town,objects}
 - [x] Post: GTAO by surface light, SSGI (Ultra, half size), SSR weighted by Fresnel and roughness, white balance to lamp light
 - [x] Room light: bounce takes the colour of floor and walls, sky light comes from the window side (third layer set in field.ts)
 - [x] Exteriors: render/trim.ts (plinth, corner boards, casings, shutters, canopies), gutters, vents, ridge
-- [ ] Hedges and beds, fields and tree lines, clouds, seasons
-- [ ] Materials: anti-tiling, mirrors
-- [ ] Lamp penumbra, flicker of fire and TV
-- [ ] Clutter inside (render/clutter.ts)
+- [x] Hedges and beds (town.ts `garden`), fields and tree lines (ground.ts `crop`, `woods`), clouds, seasons (season.ts, `?season=winter`)
+- [x] Materials: wear and anti-tiling (materials.ts), mirrors (mirror.ts)
+- [x] Lamp penumbra (Ultra, `softLamp` in shadow.ts), flicker of fire and TV
+- [x] Clutter inside (clutter.ts: shapes per house, one mesh per material and storey; never on the sim's surface points)
 - [ ] quality.ts costs, warnings, memory; final pictures in docs/img/scenes
 
 ## Level 4 (sim)
