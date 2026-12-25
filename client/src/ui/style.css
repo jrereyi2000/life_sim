@@ -125,3 +125,4 @@ html,body{margin:0;height:100%;overflow:hidden;background:#cfe2ee}
 .whereabouts:not(:empty)~.asks,#ui:has(.whereabouts:not(:empty)) .asks{top:8em}
 .tip.done{border-top:.3em solid var(--teal)}.tip.done>i{color:var(--teal)}.pointed{outline:.22em solid var(--ochre)!important;outline-offset:.2em;border-radius:9px;animation:point 1.5s ease-in-out infinite}@keyframes point{50%{outline-color:#e6a10033;outline-offset:.45em}}
 .tips{width:23em}.tip .row button{white-space:nowrap;padding:.3em .1em!important;margin-right:.7em!important}.tip .row span{white-space:nowrap}
+#ui.narrow .viewbar button{padding:.3em .22em!important}#ui.narrow .viewbar hr{margin:0 .1em}#ui.narrow .viewbar .lvl{min-width:1.6em}

@@ -93,4 +93,5 @@ Owner: client/** (not client/src/render), tools/blender/characters, assets/chara
 - Look at poses: `tools/shots/stage.mjs` (any age on any furniture, holding things, carried, sequences), `labshot.cjs` (hands: cam `rh` `lh`, front item `F`).
 - How it works: characters/hold.ts (what is in the hands, finger shapes, cups at the lips, `carrySmall`), person.ts `infant` (poses of small ones), people.ts `tools` (what the sim's item becomes in the hands), `small`/`reachings` (lifting, putting down), `short`/`upbed`/`boost` (small bodies on big furniture).
 - [x] 1 held things  [x] 2 small ones carried, lifted, lying  [x] 3 children on furniture  [x] 4 sleeping
-- [ ] 5 review items 7 8 11 12 13 14 17 + MINOR  [ ] 6 rest of the movement table, foot slide  [ ] 7 decisions, warnings  [ ] 8 first ten minutes  [ ] smoke parts
+- [x] 5 review items 7 8 11 12 13 14 17 + MINOR (camera `head`/`face`/`back` in render/camera.ts, key V)  [x] 7 decisions (ui/live.ts `decisions`), build warnings, job warnings, place captions  [x] 8 cards that notice what one does (ui/tips.ts), view starts on the family
+- [ ] 6 rest of the movement table: handshake, hug, give, talk variety, bath, stairs up  [ ] smoke part for the fixes. Old smoke parts all pass except `replay` (hash of the recorded world: sim side).
