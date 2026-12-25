@@ -125,6 +125,9 @@ impl World {
                 if q.carrier != 0 && q.carrier != pid && self.is_care(d, act) {
                     return Err(format!("{} is holding {}", self.p(q.carrier).first, q.first));
                 }
+                if it.id == "put_to_bed" && q.carrier == 0 && q.slot.is_some() && q.posture == Posture::Lie {
+                    return Err(format!("{} is in bed", q.first));
+                }
             }
             Target::None => {}
         }

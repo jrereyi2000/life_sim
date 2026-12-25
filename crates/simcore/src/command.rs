@@ -561,6 +561,9 @@ impl World {
                             p.next = t + 5;
                         }
                         self.mark_id(pid);
+                        if self.p(pid).stage == Stage::Baby {
+                            self.bring_home(d, pid);
+                        }
                     }
                 }
                 self.rev += 1;

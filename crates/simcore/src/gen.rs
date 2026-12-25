@@ -156,6 +156,9 @@ impl World {
                 h.members.push(id);
             }
         }
+        if stage_is_baby(self.p(id)) {
+            self.bring_home(d, id);
+        }
         self.enrol(d, id);
         if self.p(id).lives.is_empty() && !self.p(id).stage.small() {
             self.choose_ambition(d, id);
@@ -250,4 +253,8 @@ impl World {
         }
         hid
     }
+}
+
+fn stage_is_baby(p: &Person) -> bool {
+    p.stage == Stage::Baby
 }

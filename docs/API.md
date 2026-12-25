@@ -46,7 +46,7 @@ All positions are in **town metres** (not lot-relative) except wall/floor/tile n
 ```
 | field | meaning |
 |---|---|
-| `post` | `stand` `sit` `lie`: where the body rests; `tr` = the change now under way (`to`, `t0`, `dur`) |
+| `post` | `stand` `sit` `lie` `held`: where the body rests; `tr` = the change now under way (`to`, `t0`, `dur`) |
 | `v` | ground speed m/s; >0 = walking (>2 = running): choose walk/run by it |
 | `slot` | `[object id, slot name]` when using a slot. The position already is that slot's |
 | `anim` | whole-body clip. Time in clip = (tick-t0)/10 s; `loop` repeats until replaced; otherwise plays over `dur` |
@@ -55,7 +55,7 @@ All positions are in **town metres** (not lot-relative) except wall/floor/tile n
 | `hold` | item models in [right, left] hand |
 | `pair` | a two-person clip: `id` shared by both, `role` a/b, both start at `t0` |
 | `conv` | conversation id (same id = same circle) |
-| `by` | baby carried by that person: draw it in their arms |
+| `held` | `{"by":id}` + `post:"held"`: a baby or toddler in that person's arms, see Small ones (`by` alone is the old form, still sent) |
 | `y` | only while on stairs: height above ground |
 | `out` | true = away (work, school): do not draw |
 | `ms` | mood strength 1..3 |
@@ -216,6 +216,17 @@ An outside mind (a language model or a script) may steer one person. `mind_attac
 ```
 `observe` gives: name, stage, pronoun, traits, needs, `mood:{is,strength,because}`, time, money, job, doing, queue, talking, `here` (who is around), `people` (ties), diary, `options:[{id,what,on,score}]` (the only acts allowed now) and `say` (socials open per person). A plan entry `what` is an interaction id, an activity id (`data/activities.json`) or `talk:116`; weight -1..3 makes it rarer or more likely for `hours`.
 Only listed ids work; anything else is refused with a reason.
+
+# Small ones
+Babies never stand or walk. Three states in the snapshot:
+- `"post":"held","held":{"by":1128}`: in somebody's arms. `x`,`z`,`l`,`y`,`yaw` = those of the carrier. Draw the child at the carrier's arms, not at its own place. Asleep in the arms: `anim` `sleep`. The carrier always has a clip for it: `anim` `comfort_baby` while caring, or `up` `comfort_baby` (standing) / `walk_carry` (walking) over whatever the body does.
+- `"post":"lie","slot":[id,"..."]`: in a crib (toddlers: in a bed). `anim` `sleep` when asleep, else awake and looking about.
+- `"post":"lie"` without `slot`: awake (or nodding off) on a rug or a free piece of floor.
+
+Toddlers walk, but stand still, facing the grown-up, while somebody comes to care for them; then they are held as above and set down on their feet or into a bed.
+Feed, cuddle, change, wash and put to bed all run: walk to the child, `pick_floor` (from the floor) or `pick_up` (from a crib), `comfort_baby` with the child held, walk to the crib or rug, `put_down` or `pick_floor`.
+Events: `lifted` {who, by}: the child is in the arms from this tick; `put_down` {who, by, in}: `in` = crib or bed id, 0 = floor.
+New orders on a person: `put_to_bed`, `hold_small` (pick up). `travel` may list babies when a grown-up on the same lot goes along: they are picked up first, one per grown-up.
 
 # Level 4: the town (everything below works)
 

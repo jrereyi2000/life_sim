@@ -270,6 +270,9 @@ impl World {
         }
         if let Target::Person(q) = target {
             let q = self.p(q);
+            if it.id == "put_to_bed" && !self.sleepy_time(q.id) {
+                return 0.0;
+            }
             for (n, gain) in &au.for_them {
                 let mine = q.parents.contains(&p.id);
                 let k = if mine { 2.4 } else if q.home == p.home { 1.4 } else { 0.0 };

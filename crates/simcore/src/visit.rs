@@ -467,14 +467,32 @@ impl World {
             if q.out {
                 return Err(format!("{} is away", q.first));
             }
-            if q.stage == Stage::Baby {
-                return Err(format!("{} would have to be carried", q.first));
+        }
+        // Babies go in somebody's arms, one each.
+        let babies: Vec<u32> = people.iter().copied().filter(|p| self.p(*p).stage == Stage::Baby).collect();
+        let mut arms = vec![];
+        for b in &babies {
+            let q = self.p(*b);
+            let by = people.iter().copied().find(|p| {
+                let r = self.p(*p);
+                r.stage.grown() && r.lot == q.lot && !arms.iter().any(|a: &(u32, u32)| a.0 == *p) && (q.carrier == *p || q.carrier == 0 && self.in_arms(*p) == 0)
+            });
+            match by {
+                Some(p) => arms.push((p, *b)),
+                None => return Err(format!("{} would have to be carried, and nobody in the group has a free arm", q.first)),
             }
         }
+        let people: Vec<u32> = people.iter().copied().filter(|p| !babies.contains(p)).collect();
+        let people = &people[..];
         let slow = people.iter().map(|p| self.pace(d, *p)).fold(9.0, f32::min);
         for p in people {
             self.send_to(d, *p, lot, Source::Player)?;
             self.pm(*p).pace = slow;
+        }
+        for (p, b) in arms {
+            let Some(act) = d.act_named("pick_up_small").filter(|_| self.p(b).carrier != p) else { continue };
+            let id = self.new_id();
+            self.pm(p).queue.insert(0, Order { id, act, target: Target::Person(b), source: Source::Player, ..Default::default() });
         }
         Ok(())
     }

@@ -17,6 +17,8 @@ mod tests;
 #[cfg(test)]
 mod town_tests;
 #[cfg(test)]
+mod fix_tests;
+#[cfg(test)]
 mod life_tests;
 
 /// All of data/ as one JSON object, exactly as the client builds it.

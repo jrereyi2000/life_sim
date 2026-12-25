@@ -128,7 +128,7 @@ impl World {
     }
 
     /// Time for a crib or a bed?
-    fn sleepy_time(&self, b: u32) -> bool {
+    pub fn sleepy_time(&self, b: u32) -> bool {
         let q = self.p(b);
         let h = self.hour();
         q.asleep || q.needs[1] < 40.0 || !(6.5..19.5).contains(&h)
@@ -254,7 +254,9 @@ impl World {
                 // Tucked in: the rest is up to them.
                 if let Some(act) = d.act_named(if self.sleepy_time(b) { "sleep" } else { "nap" }) {
                     let id = self.new_id();
-                    self.pm(b).queue.insert(0, Order { id, act, target: Target::Object(cot), source: Source::Auto, ..Default::default() });
+                    let q = self.pm(b);
+                    q.queue.retain(|o| o.source != Source::Auto && o.act != act);
+                    q.queue.insert(0, Order { id, act, target: Target::Object(cot), source: Source::Auto, ..Default::default() });
                 }
             }
         } else {
