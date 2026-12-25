@@ -85,6 +85,9 @@ impl World {
     /// Plan a walk. False when there is no way.
     pub fn walk_to(&mut self, d: &Defs, pid: u32, dest: Dest) -> bool {
         let p = self.p(pid);
+        if p.stage == crate::defs::Stage::Baby || p.carrier != 0 {
+            return false;
+        }
         let from = Way::at(p.pos(), p.l, p.lot);
         let mut path = vec![];
         // Step out of a shower or off a treadmill the way one got in.

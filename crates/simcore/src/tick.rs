@@ -29,6 +29,7 @@ impl World {
                 self.minute_extras(d, i);
             }
         }
+        self.carry_tick(d);
         for k in 0..self.pairs.len() {
             if let Some(id) = self.pairs.0.get(k).map(|p| p.id) {
                 self.pair_tick(d, id);
@@ -87,20 +88,12 @@ impl World {
         if p.dead {
             return;
         }
-        let (id, due, c) = (p.id, p.due, p.carrier);
+        let (id, due) = (p.id, p.due);
         let m = self.tick / TICKS_PER_MIN + id;
         if due != 0 {
             self.check_due(d, id);
         }
-        if c != 0 {
-            // Carried babies go where their carrier goes.
-            if let Some(q) = self.people.get(c) {
-                let (lot, l, x, z) = (q.lot, q.l, q.x, q.z);
-                let p = &mut self.people.0[i];
-                (p.lot, p.l, p.x, p.z) = (lot, l, x, z);
-                self.mark(i);
-            }
-        }
+        self.baby_minute(d, id);
         if self.people.0[i].dying != 0 {
             self.dying_minute(d, id);
             if self.people.0[i].dead {

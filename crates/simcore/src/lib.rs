@@ -39,6 +39,7 @@ pub mod rng;
 pub mod roles;
 pub mod share;
 pub mod sim;
+pub mod small;
 pub mod snapshot;
 pub mod state;
 pub mod table;

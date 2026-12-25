@@ -125,7 +125,7 @@ impl World {
             p.l,
             f3(p.yaw),
             p.lot,
-            p.posture.id()
+            if p.carrier != 0 { "held" } else { p.posture.id() }
         );
         if p.y != 0.0 {
             let _ = write!(s, ",\"y\":{}", f3(p.y));
@@ -142,7 +142,7 @@ impl World {
             s.push_str(",\"out\":true");
         }
         if p.carrier != 0 {
-            let _ = write!(s, ",\"by\":{}", p.carrier);
+            let _ = write!(s, ",\"held\":{{\"by\":{0}}},\"by\":{0}", p.carrier);
         }
         if let Some((o, k)) = p.slot {
             if let Some(ob) = self.objects.get(o) {
@@ -155,11 +155,13 @@ impl World {
         }
         if let Some(a) = &p.anim {
             self.snap_anim(d, "anim", a, s);
-        } else if p.asleep && p.posture == Posture::Lie {
+        } else if p.asleep && p.posture == Posture::Lie || p.asleep && p.carrier != 0 {
             let _ = write!(s, ",\"anim\":{{\"id\":\"sleep\",\"t0\":0,\"dur\":60,\"loop\":true}}");
         }
         if let Some(a) = &p.up {
             self.snap_anim(d, "up", a, s);
+        } else if p.stage > crate::defs::Stage::Child && self.in_arms(p.id) != 0 {
+            let _ = write!(s, ",\"up\":{{\"id\":\"{}\",\"t0\":0,\"dur\":30,\"loop\":true}}", if p.walk.is_some() { "walk_carry" } else { "comfort_baby" });
         }
         if let Some(l) = p.look {
             let _ = write!(s, ",\"look\":[{},{},{}]", f3(l[0]), f3(l[1]), f3(l[2]));

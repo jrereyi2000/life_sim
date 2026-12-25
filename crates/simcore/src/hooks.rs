@@ -12,7 +12,7 @@ use serde_json::json;
 pub const CALLS: &[&str] = &[
     "converse", "seat_beside", "meal_start", "meal_cook", "meal_plate", "call_table", "seat_for_food", "take_leftover",
     "chill", "commute", "odd_jobs", "pay_bills", "find_job", "repaired", "claim_bed", "chess", "fish", "harvest",
-    "pick_baby", "lay_baby", "visit", "go_home", "put_out", "wash_up", "clean_done", "birthday", "wait_mate",
+    "lift", "seek_cot", "carry_to", "set_down", "visit", "go_home", "put_out", "wash_up", "clean_done", "birthday", "wait_mate",
     "check_homework", "lamp", "upgrade", "tips", "go_point", "meal_make", "mopped", "greet_host",
     "go_out", "order", "medic", "lunch_box", "let_in", "phone", "gather", "share_cake", "vows", "plead", "plant", "search", "greet_ghost", "zap",
 ];
@@ -105,19 +105,10 @@ impl World {
             "search" => self.search(d, pid),
             "plant" => self.plant(d, pid, obj),
             "harvest" => self.harvest(d, pid, obj),
-            "pick_baby" => {
-                if let Target::Person(b) = target {
-                    if self.p(b).stage == Stage::Baby && self.p(b).carrier != pid {
-                        self.pm(b).carrier = pid;
-                        self.mark_id(b);
-                    }
-                }
-                Flow::Next
-            }
-            "lay_baby" => {
-                self.lay_baby(d, pid);
-                Flow::Next
-            }
+            "lift" => self.lift(d, pid, phase),
+            "seek_cot" => self.seek_cot(d, pid, arg),
+            "carry_to" => self.carry_to(d, pid, phase),
+            "set_down" => self.set_down(d, pid, arg, phase),
             "go_out" => self.go_out(d, pid, phase),
             "order" => self.order_at(d, pid, phase),
             "lunch_box" => {
@@ -465,28 +456,6 @@ impl World {
             self.pm(pid).queue.push(Order { id, act: k, source: Source::Duty, ..Default::default() });
             self.interrupt(d, pid);
         }
-    }
-
-    /// Put a carried baby into the nearest free crib, or on the floor.
-    pub fn lay_baby(&mut self, d: &Defs, pid: u32) {
-        let Some(b) = self.people.iter().find(|q| q.carrier == pid).map(|q| q.id) else { return };
-        let p = self.p(pid);
-        let (lot, l, at, yaw) = (p.lot, p.l, p.pos(), p.yaw);
-        let crib = self.cache(lot).and_then(|c| {
-            c.tagged(d.tag("crib")).iter().copied().find(|c| !self.people.iter().any(|q| q.carrier == *c))
-        });
-        let (c, cl, pos) = match crib.and_then(|c| self.objects.get(c)) {
-            Some(o) => (o.id, o.level, o.pos()),
-            None => {
-                // On the floor, where there is room to kneel down beside them.
-                let ahead = at + forward(yaw) * 0.4;
-                let spot = if self.standable(lot, l, ahead, pid) && !self.wall_between(lot, l, ahead, at) { Some(ahead) } else { self.free_spot_near(pid, 0.35, 1.6, None).map(|x| x.end) };
-                (0, l, spot.unwrap_or(at))
-            }
-        };
-        let q = self.pm(b);
-        (q.carrier, q.lot, q.l, q.x, q.z) = (c, lot, cl, pos.x, pos.z);
-        self.mark_id(b);
     }
 
     /// Work on a painting, novel, song, program or homework. True when it is finished.

@@ -39,6 +39,10 @@ impl World {
                 self.release_slot(pid);
             }
         }
+        if self.p(pid).stage <= crate::defs::Stage::Child && self.waits(d, pid) {
+            self.pm(pid).next = t + 10;
+            return;
+        }
         if self.p(pid).action.is_none() && !self.start_next(d, pid) {
             self.idle(d, pid);
             return;
@@ -101,7 +105,11 @@ impl World {
             self.notice("failed", pid, text);
             self.emote(d, pid, "shrug");
         }
+        let settle = d.act(act).id == "settle_small";
         self.end_action(d, pid, false);
+        if settle {
+            self.lay_baby(d, pid);
+        }
         self.pm(pid).next = t + 3;
     }
 
@@ -152,6 +160,14 @@ impl World {
     /// Take the next order from the queue. True if something began.
     fn start_next(&mut self, d: &Defs, pid: u32) -> bool {
         let t = self.tick;
+        if let Some(o) = self.small_first(d, pid) {
+            let settle = d.act(o.act).id == "settle_small";
+            match self.begin(d, pid, o) {
+                Ok(()) => return true,
+                Err(_) if settle => self.lay_baby(d, pid),
+                Err(_) => {}
+            }
+        }
         while !self.p(pid).queue.is_empty() {
             let o = self.pm(pid).queue.remove(0);
             if o.expires != 0 && o.expires < t {
@@ -735,7 +751,14 @@ impl World {
         if !o.present() {
             return Flow::Fail(format!("{} has left", o.first));
         }
+        if o.stage <= crate::defs::Stage::Child && o.tended != pid && o.lot == self.p(pid).lot && self.is_care(d, self.p(pid).acting().unwrap_or(ActKey::NONE)) && o.pos().dist(self.p(pid).pos()) < 7.0 {
+            self.wait_for(d, q, pid);
+        }
+        let o = self.p(q);
         let p = self.p(pid);
+        if o.carrier == pid {
+            return Flow::Next;
+        }
         let dist = p.pos().dist(o.pos());
         let same = p.lot == o.lot && p.l == o.l;
         let clear = same && !self.wall_between(p.lot, p.l, p.pos(), o.pos());
@@ -765,6 +788,10 @@ impl World {
                         dest = Some(Dest { lot, l, near: q2, end: q2 });
                         break;
                     }
+                }
+                // Somebody in a crib is reached from its open side.
+                if let Some((c, _)) = o.slot.filter(|_| o.stage == crate::defs::Stage::Baby) {
+                    dest = self.dest_for_slot(d, pid, c, 0).or(dest);
                 }
                 let dest = match dest.or_else(|| self.stand_by(pid, lot, l, at, 2.2)) {
                     Some(x) => x,

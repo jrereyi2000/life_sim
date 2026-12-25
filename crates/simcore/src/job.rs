@@ -244,6 +244,10 @@ impl World {
 
     /// Reappear at the gate of one's home.
     pub fn come_back(&mut self, d: &Defs, pid: u32) {
+        if self.p(pid).stage == Stage::Baby {
+            self.bring_home(d, pid);
+            return;
+        }
         let lot = self.home_lot(pid);
         let p = self.pm(pid);
         p.out = false;

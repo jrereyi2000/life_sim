@@ -538,36 +538,6 @@ impl World {
         out
     }
 
-    /// A hungry baby is louder than any dream: whoever is free, or else the best rested, gets up.
-    fn hungry_cry(&mut self, d: &Defs, baby: u32) {
-        let Some(act) = d.act_named("feed_baby") else { return };
-        let b = self.p(baby);
-        let Some(h) = self.homes.get(b.home) else { return };
-        let mut best: Option<(f32, u32)> = None;
-        for m in &h.members {
-            let q = self.p(*m);
-            if !q.stage.grown() || !q.present() || q.lot != b.lot || self.autonomy_of(*m) == 0 || q.dying != 0 || q.pair != 0 {
-                continue;
-            }
-            if q.acting() == Some(act) || q.queue.iter().any(|o| o.act == act) {
-                return;
-            }
-            if q.action.is_some() && q.mode() != Source::Auto {
-                continue;
-            }
-            let score = q.needs[1] + if q.asleep { 0.0 } else { 100.0 };
-            if best.is_none_or(|x| score > x.0) {
-                best = Some((score, *m));
-            }
-        }
-        if let Some((_, m)) = best {
-            if self.p(m).asleep {
-                self.buff(d, m, d.buff("groggy"), 0, "");
-            }
-            self.order_now(d, m, act, Target::Person(baby), Source::Duty);
-        }
-    }
-
     /// Babies and toddlers whose household is all out go to the childminder until somebody is back.
     pub fn minder(&mut self, d: &Defs, pid: u32) {
         let p = self.p(pid);
@@ -601,8 +571,13 @@ impl World {
             let q = self.p(*m);
             q.stage >= Stage::Teen && q.present() && q.lot == h.lot
         });
-        if p.stage == Stage::Baby && !p.out && p.lot == h.lot && p.needs[0] < 8.0 {
-            self.hungry_cry(d, pid);
+        if p.stage == Stage::Baby && !p.out && p.lot == h.lot && p.carrier == 0 {
+            let p = self.p(pid);
+            if p.needs[0] < 25.0 {
+                self.call_carer(d, pid, "feed_baby");
+            } else if p.needs[2] < 14.0 {
+                self.call_carer(d, pid, "change_baby");
+            }
         }
         let (p, h) = (self.p(pid), self.homes.get(self.p(pid).home).unwrap());
         if !p.out && !someone && h.members.iter().any(|m| self.p(*m).stage >= Stage::Teen) {
@@ -612,6 +587,8 @@ impl World {
             let p = self.pm(pid);
             p.out = true;
             p.carrier = 0;
+            p.tended = 0;
+            p.asleep = false;
             p.walk = None;
             p.shift = None;
             p.posture = Posture::Stand;

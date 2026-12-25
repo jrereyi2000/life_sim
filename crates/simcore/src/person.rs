@@ -307,9 +307,12 @@ pub struct Person {
     pub look: Option<[f32; 3]>,
     /// Item ids in the right and left hand; babies are carried through `carrier`.
     pub hands: [u32; 2],
-    /// Babies: person or crib holding them.
+    /// Babies and toddlers: the person holding them.
     #[serde(default)]
     pub carrier: u32,
+    /// Children: waiting for this person, who is looking after them.
+    #[serde(default)]
+    pub tended: u32,
 
     pub needs: [f32; 6],
     pub buffs: Vec<Buff>,

@@ -122,6 +122,9 @@ impl World {
                 if q.out {
                     return Err(format!("{} is not here", q.first));
                 }
+                if q.carrier != 0 && q.carrier != pid && self.is_care(d, act) {
+                    return Err(format!("{} is holding {}", self.p(q.carrier).first, q.first));
+                }
             }
             Target::None => {}
         }

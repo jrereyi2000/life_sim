@@ -46,13 +46,16 @@ impl World {
         let span = d.stages[Stage::Elder as usize].days + self.rng.range(-4.0, 8.0);
         let p = self.pm(pid);
         let was_baby = p.stage == Stage::Baby;
+        let small = p.stage <= Stage::Toddler;
         p.stage = next;
         p.cake = false;
         p.age = 0.0;
         p.lifespan = span;
-        p.carrier = 0;
         if was_baby {
             p.next = 0;
+        }
+        if small && (was_baby || self.p(pid).carrier != 0) && !self.p(pid).out {
+            self.stand_small(d, pid);
         }
         // Growing up shapes character.
         let want = d.stages[next as usize].traits;
@@ -224,7 +227,10 @@ impl World {
         if let Some(h) = h {
             h.members.push(id);
         }
-        self.lay_baby(d, a);
+        // The first arms are the parent's; a crib comes next.
+        if !self.p(a).present() || self.p(a).lot == 0 || self.p(a).pair != 0 {
+            self.lay_baby(d, a);
+        }
         id
     }
 
@@ -428,10 +434,8 @@ impl World {
         }
         if self.p(pid).stage == Stage::Baby {
             let lot = self.homes.get(home).unwrap().lot;
-            if let Some(x) = self.random_spot(lot, Some(true)) {
-                let p = self.pm(pid);
-                (p.lot, p.l, p.x, p.z, p.carrier) = (lot, x.l, x.end.x, x.end.z, 0);
-                self.mark_id(pid);
+            if self.lot(lot).is_some() {
+                self.bring_home(d, pid);
             }
         } else if self.p(pid).lot != self.home_lot(pid) && !self.p(pid).out {
             self.send_home(d, pid);

@@ -10,6 +10,7 @@ export interface AnimState {
   feet?: { l?: THREE.Vector3 | null; r?: THREE.Vector3 | null };
   look?: THREE.Vector3 | null; mood: string; moodStrength: number; talking?: boolean;
   heldR?: THREE.Object3D | null; heldL?: THREE.Object3D | null;
+  /** something they work on or eat from, lying in front of them; frontAt = its place in the world, without it: on the lap */ front?: THREE.Object3D | null; frontAt?: THREE.Vector3 | null; pair?: boolean;
 }
 export type Stage = 'baby' | 'toddler' | 'child' | 'teen' | 'young_adult' | 'adult' | 'elder';
 /** Everything visible about a person. All numbers 0..1 with .5 = average; unknown keys are kept and ignored. Full schema: docs/SKELETON.md */

@@ -5,6 +5,7 @@ import type { AnimState, Appearance } from './types';
 import { build, type Built } from './bake';
 import { complete } from './looks';
 import { Face } from './face';
+import { Carried, holdThings, itemName, twoHands, type Posed } from './hold';
 import { arc, axis, clamp, ik2, nlerp, qdiv, qmul, qrot, ss, wrapPi, type Clip } from './rig';
 
 /** Skeleton whose matrices are written directly, without a tree of Bone objects. */
@@ -14,8 +15,7 @@ class FastSkeleton extends THREE.Skeleton {
   update() { if (!this.next) return; this.boneMatrices!.set(this.next); if (this.boneTexture) this.boneTexture.needsUpdate = true; }
 }
 interface Foot { x: number; z: number; yaw: number; on: boolean; k: number; fx: number; fz: number; fyaw: number }
-const q0 = new Float32Array(4), q1 = new Float32Array(4), v0 = new Float32Array(3), M = new THREE.Matrix4(), Y = new THREE.Vector3(0, 1, 0);
-const BIG = /^(plate|meal|pan|pot|board|grocery|cake|gift|trash|laptop|toy|baby|bowl|teddy)/;
+const q0 = new Float32Array(4), q1 = new Float32Array(4), v0 = new Float32Array(3);
 
 /** everybody drawn now: pair clips look for their partner here */
 const LIVE = new Set<Person3D>();
@@ -26,23 +26,23 @@ export class Person3D {
   /** clip actually playing (mood variants of walk and idle are chosen here) */ playing = '';
   /** expression weights that replace mood and talking (lab page, photo mode) */ expression: Record<string, number> | null = null;
   /** force a level of detail: 0, 1, 2; null = by distance */ forceLod: number | null = null;
-  readonly held = { r: new THREE.Group(), l: new THREE.Group() };
+  readonly held = { r: new Carried(), l: new Carried(), set: new Carried() };
   appearance: Appearance; built!: Built;
   private rig; private skel: FastSkeleton; private meshes: { m: THREE.SkinnedMesh; lod: number }[] = []; private face!: Face;
   private L: Float32Array; private P: Float32Array; private Q: Float32Array; private pel = new Float32Array(3); private snap: Float32Array; private snapP = new Float32Array(3); private cur: Float32Array; private curP = new Float32Array(3); private O: Float32Array; private oP = new Float32Array(3); private T: Float32Array; private SP: Float32Array; private SQ: Float32Array; private ST: Float32Array;
   private clip: Clip | null = null; private age = 9; private fade = .25; private phase = Math.random(); private upW = 0; private up: Clip | null = null; private hipW = 0; private hipD = new Float32Array(3); private handW = { l: 0, r: 0 }; private carry = { l: 0, r: 0 };
   private feet: Record<'l' | 'r', Foot> = { l: { x: 0, z: 0, yaw: 0, on: false, k: 1, fx: 0, fz: 0, fyaw: 0 }, r: { x: 0, z: 0, yaw: 0, on: false, k: 1, fx: 0, fz: 0, fyaw: 0 } };
-  private ly = 0; private lp = 0; private t = Math.random() * 50; private dist = 0; private heldObj: Record<'l' | 'r', THREE.Object3D | null> = { l: null, r: null }; private rest: Float32Array;
+  private ly = 0; private lp = 0; private t = Math.random() * 50; private dist = 0; private grab = 0; private posed!: Posed; private rest: Float32Array;
 
   constructor(readonly factory: CharacterFactory, appearance: Partial<Appearance>, readonly stage: string = 'adult', private outfitName = 'everyday') {
     const r = this.rig = factory.rig, n = r.n; this.appearance = complete(appearance); this.skel = new FastSkeleton(n); this.L = r.lr.slice(); this.cur = r.lr.slice(); this.snap = r.lr.slice(); this.O = r.lr.slice(); this.P = new Float32Array(n * 3); this.Q = new Float32Array(n * 4); this.SP = new Float32Array(n * 3); this.SQ = new Float32Array(n * 4); this.T = r.lt.slice(); this.ST = r.lt.slice();
-    this.rest = r.lr.slice(); factory.bank.get('idle').sample(0, this.rest, v0); this.object.add(this.held.r, this.held.l); this.held.r.matrixAutoUpdate = this.held.l.matrixAutoUpdate = false; this.rebuild(); LIVE.add(this);
+    this.rest = r.lr.slice(); factory.bank.get('idle').sample(0, this.rest, v0); this.object.add(this.held.r.group, this.held.l.group, this.held.set.group); this.rebuild(); LIVE.add(this);
   }
   setAppearance(a: Partial<Appearance>) { this.appearance = complete(a); this.rebuild(); }
   wear(outfitName: string) { if (outfitName !== this.outfitName) { this.outfitName = outfitName; this.rebuild(); } }
   get height() { return this.built.height; }
   private rebuild() {
-    this.drop(); const b = this.built = build(this.factory, this.appearance, this.stage, this.outfitName), mt = this.factory.materials; this.T.set(b.lt);
+    this.drop(); const b = this.built = build(this.factory, this.appearance, this.stage, this.outfitName), mt = this.factory.materials; this.T.set(b.lt); this.posed = { rig: this.rig, L: this.L, P: this.P, Q: this.Q, T: this.T, scale: b.scale, height: b.height };
     const add = (g: THREE.BufferGeometry, mat: THREE.Material, lod: number, shadow = true) => { if (!g.index!.count) return; const m = new THREE.SkinnedMesh(g, mat); m.bindMode = 'detached' as any; m.bind(this.skel, new THREE.Matrix4()); m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .8, 0), 1.7); m.castShadow = shadow; m.receiveShadow = true; m.name = mat.name; this.object.add(m); this.meshes.push({ m, lod }); };
     for (const l of [0, 1]) { add(b.skin[l], mt.skin, l); add(b.cloth[l], mt.cloth, l); add(b.hair[l], mt.hair, l); } add(b.eyes, mt.eyes, 3, false); add(b.far, mt.far, 2); this.face = new Face(b.face); this.showLod(0);
   }
@@ -52,7 +52,7 @@ export class Person3D {
 
   /** which clip to show for what was asked: moods colour standing and walking */
   private choose(s: AnimState): string {
-    let c = s.clip; const st = s.moodStrength, big = (o?: THREE.Object3D | null) => !!o && BIG.test(o.name || o.userData.model || '');
+    let c = s.clip; const st = s.moodStrength, big = (o?: THREE.Object3D | null) => twoHands(itemName(o));
     if (s.posture === 'stand' && s.speed > .05 && !/^(walk|jog|treadmill)/.test(c)) c = 'walk'; else if (s.speed <= .05 && /^(walk|jog)/.test(c)) c = 'idle';
     if (c === 'walk') { if (s.speed > 2.1) c = 'jog'; else if (big(s.heldR) || big(s.heldL)) c = 'walk_carry'; else if (st >= 1) c = /happy|lively|playful/.test(s.mood) ? 'walk_happy' : s.mood === 'sad' ? 'walk_sad' : s.mood === 'angry' ? 'walk_angry' : s.mood === 'confident' ? 'walk_formal' : c; }
     if (c === 'idle' && st >= 2) c = /happy|lively|playful/.test(s.mood) ? 'idle_happy' : s.mood === 'sad' ? 'idle_sad' : /angry|tense/.test(s.mood) ? 'idle_angry' : s.mood === 'embarrassed' ? 'idle_shy' : c;
@@ -86,7 +86,7 @@ export class Person3D {
     for (const x of ['l', 'r'] as const) { const g = hands ? s.hands?.[x] : null; let on = 0; if (g) { toLocal(g, v0); const o = x === 'l' ? 0 : 3, mean = bank.palms(c), dx = v0[0] - mean[o] * k, dy = v0[1] - mean[o + 1] * (m.surface !== undefined ? 1 : k), dz = v0[2] - mean[o + 2] * k; on = 1 - ss(.32, .5, Math.hypot(dx, dy, dz)); if (on > 0) { const h = J['hand_' + x] * 3; const u = this.handW[x] * w; ik2(rig, L, P, Q, J['upperarm_' + x], J['lowerarm_' + x], J['hand_' + x], P[h] + dx, P[h + 1] + dy, P[h + 2] + dz, u); } } this.handW[x] += (on - this.handW[x]) * (1 - Math.exp(-dt * 9)); }
     // ---- feet
     if (!deep && s.posture !== 'lie') this.legs(dt, s, c, tm, sit, footDrop, cy, sy, toLocal);
-    this.twist(); T[J.eye_l * 3] = b.lt[J.eye_l * 3]; rig.fk(L, T, P, Q); this.write(); this.holding(s, name);
+    this.twist(); T[J.eye_l * 3] = b.lt[J.eye_l * 3]; { const any = s.heldR || s.heldL || s.front; this.grab = any ? Math.min(1, this.grab + dt / .22) : 0; if (any || this.held.r.object || this.held.l.object || this.held.set.object) holdThings(this.posed, s, name, dt, this.held, ss(0, 1, this.grab), Math.max(0, (this.appearance.weight ?? .5) - .5) * .12); } this.twist(); rig.fk(L, T, P, Q); this.write();
     // ---- level of detail and face
     const cam = this.factory.camera; if (cam) this.dist = cam.position.distanceTo(s.pos) * ((cam as any).fov ? Math.tan((cam as any).fov * Math.PI / 360) / .4 : 1); const low = this.factory.tier === 'low', lod = this.forceLod ?? (this.dist < (low ? 1.2 : 5) ? 0 : this.dist < (low ? 10 : 18) ? 1 : 2); this.showLod(lod);
     const talk = s.talking ?? (!!s.upperClip && s.upperClip.startsWith('talk')) ; { const P = this.P, J = rig.ix, bend = (s: string) => { const t = J['thigh_' + s] * 3, k = J['calf_' + s] * 3; return 1 - (P[t + 1] - P[k + 1]) / (Math.hypot(P[t] - P[k], P[t + 1] - P[k + 1], P[t + 2] - P[k + 2]) || 1); }; this.face.sit = ss(.25, .8, (bend('l') + bend('r')) / 2); } this.face.update(dt, s.mood, s.moodStrength, name, s.upperClip, talk || name.startsWith('talk'), asleep, this.expression, lod === 0, tm);
@@ -181,20 +181,5 @@ export class Person3D {
     const { rig, P, Q, built: { bind } } = this, B = this.skel.next, q = q0;
     for (let i = 0; i < rig.n; i++) { IQ[0] = -rig.bq[i * 4]; IQ[1] = -rig.bq[i * 4 + 1]; IQ[2] = -rig.bq[i * 4 + 2]; IQ[3] = rig.bq[i * 4 + 3]; qmul(q, 0, Q, i * 4, IQ, 0); qrot(v0, 0, q, 0, bind[i * 3], bind[i * 3 + 1], bind[i * 3 + 2]); const [x, y, z, w] = q, o = i * 16; B[o] = 1 - 2 * (y * y + z * z); B[o + 1] = 2 * (x * y + z * w); B[o + 2] = 2 * (x * z - y * w); B[o + 3] = 0; B[o + 4] = 2 * (x * y - z * w); B[o + 5] = 1 - 2 * (x * x + z * z); B[o + 6] = 2 * (y * z + x * w); B[o + 7] = 0; B[o + 8] = 2 * (x * z + y * w); B[o + 9] = 2 * (y * z - x * w); B[o + 10] = 1 - 2 * (x * x + y * y); B[o + 11] = 0; B[o + 12] = P[i * 3] - v0[0]; B[o + 13] = P[i * 3 + 1] - v0[1]; B[o + 14] = P[i * 3 + 2] - v0[2]; B[o + 15] = 1; }
   }
-  /** Held things hang on the palm joint: +y out of the thumb side, +z along the fingers. Dishes and other set-down things (extras.grip) stay level. */
-  private holding(s: AnimState, name: string) {
-    const { rig, P, Q } = this;
-    for (const x of ['r', 'l'] as const) {
-      const o = (x === 'r' ? s.heldR : s.heldL) ?? null, G = this.held[x]; if (o !== this.heldObj[x]) { const was = this.heldObj[x]; if (was && was.parent === G) G.remove(was); if (o) G.add(o); this.heldObj[x] = o; } if (!o) continue;
-      const i = rig.ix['prop_' + x], e = o.userData.extras ?? o.userData, grip = e.grip as number[] | undefined, nm = o.name || o.userData.model || '', level = !!grip && !/^(mug|glass|coffee|guitar|book|phone|knife|fork|spoon)/.test(nm) || BIG.test(nm);
-      if (nm === 'baby' && name === 'comfort_baby') { const l = rig.ix.prop_l * 3, r = rig.ix.prop_r * 3; M.makeRotationZ(.16); M.setPosition((P[l] + P[r]) / 2 + .05, (P[l + 1] + P[r + 1]) / 2 - .06, (P[l + 2] + P[r + 2]) / 2 - .075); } // cradled, head at the left elbow
-      else if (nm === 'guitar' && name === 'guitar') { // rests on the belly, neck through the left hand
-        const l = rig.ix.prop_l * 3, c = rig.ix.spine_02 * 3, k = this.built.scale[rig.ix.spine_02]; TV.set(P[c] - .07 * k, P[c + 1] - .05 * k, P[c + 2] + .215 * k); GY.set(P[l] - TV.x, P[l + 1] - TV.y, P[l + 2] - TV.z - .02).normalize(); GZ.set(-.12, .16, 1).addScaledVector(GY, -(-.12 * GY.x + .16 * GY.y + GY.z)).normalize(); GX.crossVectors(GY, GZ); M.makeBasis(GX, GY, GZ).setPosition(TV); const w = Math.min(1, .35 + .65 * this.built.height / 1.7); M.scale(M3.set(w, w, w));
-      }
-      else if (level) { const sd = x === 'r' ? 1 : -1, r = grip ? Math.min(.16, Math.hypot(grip[0], grip[2])) : .1; M.makeTranslation(P[i * 3] + sd * r * .8, P[i * 3 + 1] + (name === 'walk_carry' || this.carry[x] > .5 ? .03 : -.02), P[i * 3 + 2] + .03); }
-      else { M.compose(TV.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), TQ.set(Q[i * 4], Q[i * 4 + 1], Q[i * 4 + 2], Q[i * 4 + 3]), ONE); const g = grip ?? (/^(mug|glass|coffee)/.test(nm) ? [-.05, .05, 0] : [0, 0, 0]); M.multiply(M2.makeTranslation(-g[0], -g[1], -g[2])); }
-      G.matrix.copy(M); G.matrixWorldNeedsUpdate = true;
-    }
-  }
 }
-const GX = new THREE.Vector3(), GY = new THREE.Vector3(), GZ = new THREE.Vector3(), M3 = new THREE.Vector3(); const IDQ = new Float32Array([0, 0, 0, 1]), IQ = new Float32Array(4), q2 = new Float32Array(4), TV = new THREE.Vector3(), TQ = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), M2 = new THREE.Matrix4(); void arc; void Y;
+const IDQ = new Float32Array([0, 0, 0, 1]), IQ = new Float32Array(4), q2 = new Float32Array(4); void arc;
