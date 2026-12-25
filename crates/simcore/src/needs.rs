@@ -265,7 +265,7 @@ impl World {
             sum[m.i()] += b.n * d.moods[m.i()].weight;
         }
         let mut best = d.k.fine;
-        let mut top = 0.8f32;
+        let mut top = 1.0f32;
         for i in 0..d.moods.len() {
             if i != d.k.fine.i() && sum[i] > top {
                 top = sum[i];

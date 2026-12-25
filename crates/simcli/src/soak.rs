@@ -7,6 +7,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+const KINDS: [&str; 5] = ["friendly", "funny", "mean", "romantic", "deep"];
+
 #[derive(Default)]
 struct PersonOut {
     name: String,
@@ -83,6 +85,7 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32) -> Out {
     o.funds.0 = s.w.homes.get(home).unwrap().funds;
     let mut today: BTreeMap<(u32, String), u32> = BTreeMap::new();
     let mut tones: BTreeMap<u32, BTreeMap<String, u32>> = BTreeMap::new();
+    let mut feel: BTreeMap<u32, Vec<f32>> = BTreeMap::new();
     let mut low: BTreeMap<u32, ([u32; 6], u32, u32)> = BTreeMap::new();
     for hour in 0..days * 24 {
         for _ in 0..600 {
@@ -101,6 +104,9 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32) -> Out {
             }
             l.1 += 1;
             l.2 += matches!(d.moods[p.mood.i()].id.as_str(), "sad" | "angry" | "tense" | "bored" | "embarrassed") as u32;
+            let f = feel.entry(p.id).or_insert_with(|| vec![0.0; d.moods.len() + 24]);
+            f[p.mood.i()] += 1.0 / (days * 24) as f32;
+            f[d.moods.len() + (s.w.tick / 600 % 24) as usize] += p.asleep as u32 as f32 / days as f32;
             *o.moods.entry(d.moods[p.mood.i()].id.clone()).or_default() += 1;
             let h = (s.w.tick / 600 % 24) as usize;
             if p.stage >= Stage::Teen {
@@ -143,7 +149,6 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32) -> Out {
             }
         }
     }
-    let kinds = ["friendly", "funny", "mean", "romantic", "deep"];
     for p in s.w.people.iter() {
         let away = ["sleep", "work", "school", "nap"];
         let mut u: Vec<f32> = p.time_use.iter().enumerate().map(|(i, m)| if away.contains(&d.activities[i].id.as_str()) { 0.0 } else { *m as f32 }).collect();
@@ -151,9 +156,14 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32) -> Out {
         u.iter_mut().for_each(|x| *x /= sum);
         let t = tones.get(&p.id);
         let all: u32 = t.map(|t| t.values().sum()).unwrap_or(0).max(1);
-        u.extend(kinds.iter().map(|k| t.and_then(|t| t.get(*k)).copied().unwrap_or(0) as f32 / all as f32));
+        u.extend(KINDS.iter().map(|k| t.and_then(|t| t.get(*k)).copied().unwrap_or(0) as f32 / all as f32));
         let l = low.get(&p.id).copied().unwrap_or_default();
         u.push(p.time_use.iter().enumerate().filter(|(i, _)| d.activities[*i].id == "sleep").map(|(_, m)| *m as f32).sum::<f32>() / (l.1.max(1) as f32 * 60.0));
+        let f = feel.get(&p.id).cloned().unwrap_or(vec![0.0; d.moods.len() + 24]);
+        u.extend(&f[..d.moods.len()]);
+        // Evening and morning sleep say when they go to bed.
+        u.push(f[d.moods.len() + 21..].iter().sum());
+        u.push(f[d.moods.len() + 5..d.moods.len() + 9].iter().sum());
         o.people.push(PersonOut {
             name: format!("{} {}", p.first, p.last),
             stage: p.stage.id().into(),
@@ -338,7 +348,15 @@ fn traits(d: &Defs, people: &[&PersonOut], verbose: bool) {
         let acc = (right[1] as f32 / n as f32 + right[0] as f32 / (z.len() - n) as f32) / 2.0;
         let c = centre(true, usize::MAX);
         let best = (0..k).max_by(|x, y| c[*x].abs().total_cmp(&c[*y].abs())).unwrap();
-        let what = d.activities.get(best).map(|a| a.id.clone()).unwrap_or_else(|| format!("talk{}", best - d.activities.len()));
+        let na = d.activities.len();
+        let what = match best {
+            b if b < na => d.activities[b].id.clone(),
+            b if b < na + 5 => format!("says {}", KINDS[b - na]),
+            b if b == na + 5 => "sleep".into(),
+            b if b < na + 6 + d.moods.len() => format!("feels {}", d.moods[b - na - 6].id),
+            b if b == na + 6 + d.moods.len() => "early to bed".into(),
+            _ => "sleeps in".into(),
+        };
         out.push((acc, d.traits[t].id.clone(), n, what, c[best]));
     }
     out.sort_by(|a, b| b.0.total_cmp(&a.0));
