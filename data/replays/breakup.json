@@ -1,0 +1,312 @@
+{
+  "camera": [
+    {
+      "dist": 8,
+      "follow": 1138,
+      "lot": 662,
+      "pitch": 0.6,
+      "tick": 10800,
+      "yaw": 0.8
+    },
+    {
+      "dist": 6,
+      "follow": 1139,
+      "lot": 662,
+      "pitch": 0.45,
+      "tick": 11750,
+      "yaw": 1.4
+    }
+  ],
+  "commands": [
+    {
+      "cmd": {
+        "active": 1137,
+        "cmd": "settings"
+      },
+      "tick": 3600
+    },
+    {
+      "cmd": {
+        "cmd": "set_autonomy",
+        "home": 1137,
+        "level": 0
+      },
+      "tick": 9890
+    },
+    {
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "go_home",
+        "now": true,
+        "person": 1139
+      },
+      "tick": 9900
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "key": "1139",
+        "person": 1138,
+        "value": -24,
+        "what": "friend"
+      },
+      "tick": 11000
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "key": "1139",
+        "person": 1138,
+        "value": 12,
+        "what": "romance"
+      },
+      "tick": 11000
+    },
+    {
+      "cmd": {
+        "cmd": "social",
+        "person": 1138,
+        "social": "argue",
+        "target": 1139
+      },
+      "tick": 11100
+    },
+    {
+      "cmd": {
+        "cmd": "social",
+        "person": 1139,
+        "social": "complain",
+        "target": 1138
+      },
+      "tick": 11300
+    },
+    {
+      "cmd": {
+        "cmd": "social",
+        "person": 1139,
+        "social": "insult",
+        "target": 1138
+      },
+      "tick": 11500
+    },
+    {
+      "cmd": {
+        "cmd": "social",
+        "person": 1138,
+        "social": "break_up",
+        "target": 1139
+      },
+      "tick": 11800
+    },
+    {
+      "cmd": {
+        "cmd": "set_autonomy",
+        "home": 1137,
+        "level": 2
+      },
+      "tick": 12000
+    },
+    {
+      "cmd": {
+        "choice": "1001",
+        "cmd": "queue",
+        "interaction": "go_out",
+        "now": true,
+        "person": 1139
+      },
+      "tick": 12300
+    }
+  ],
+  "desc": "Priya and Lorcan have run out of polite sentences.",
+  "expect": [
+    {
+      "event": {
+        "k": "say",
+        "social": "argue",
+        "who": "$Priya"
+      },
+      "text": "Priya starts it"
+    },
+    {
+      "event": {
+        "k": "say",
+        "social": "insult",
+        "who": "$Lorcan"
+      },
+      "text": "Lorcan answers in kind"
+    },
+    {
+      "event": {
+        "bond": "ex",
+        "k": "bond"
+      },
+      "text": "It is over"
+    }
+  ],
+  "from": "0 18:00",
+  "hash": "1cc07ee22f8c916c",
+  "id": "breakup",
+  "length": 2100,
+  "milestones": [
+    {
+      "event": {
+        "k": "say",
+        "social": "argue",
+        "who": 1138
+      },
+      "text": "Priya starts it",
+      "tick": 11183
+    },
+    {
+      "event": {
+        "k": "say",
+        "social": "insult",
+        "who": 1139
+      },
+      "text": "Lorcan answers in kind",
+      "tick": 11533
+    },
+    {
+      "event": {
+        "bond": "ex",
+        "k": "bond"
+      },
+      "text": "It is over",
+      "tick": 11835
+    }
+  ],
+  "name": "It is over",
+  "script": [
+    {
+      "at": "0 06:00",
+      "cmd": {
+        "active": "$home:Priya",
+        "cmd": "settings"
+      }
+    },
+    {
+      "at": "0 16:29",
+      "cmd": {
+        "cmd": "set_autonomy",
+        "home": "$home:Priya",
+        "level": 0
+      }
+    },
+    {
+      "at": "0 16:30",
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "go_home",
+        "now": true,
+        "person": "$Priya"
+      },
+      "maybe": true
+    },
+    {
+      "at": "0 16:30",
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "go_home",
+        "now": true,
+        "person": "$Lorcan"
+      },
+      "maybe": true
+    },
+    {
+      "at": "0 18:20",
+      "cmd": {
+        "cmd": "debug",
+        "key": "$Lorcan",
+        "person": "$Priya",
+        "value": -24,
+        "what": "friend"
+      }
+    },
+    {
+      "at": "0 18:20",
+      "cmd": {
+        "cmd": "debug",
+        "key": "$Lorcan",
+        "person": "$Priya",
+        "value": 12,
+        "what": "romance"
+      }
+    },
+    {
+      "at": "0 18:30",
+      "cmd": {
+        "cmd": "social",
+        "person": "$Priya",
+        "social": "argue",
+        "target": "$Lorcan"
+      }
+    },
+    {
+      "at": "0 18:50",
+      "cmd": {
+        "cmd": "social",
+        "person": "$Lorcan",
+        "social": "complain",
+        "target": "$Priya"
+      }
+    },
+    {
+      "at": "0 19:10",
+      "cmd": {
+        "cmd": "social",
+        "person": "$Lorcan",
+        "social": "insult",
+        "target": "$Priya"
+      }
+    },
+    {
+      "at": "0 19:40",
+      "cmd": {
+        "cmd": "social",
+        "person": "$Priya",
+        "social": "break_up",
+        "target": "$Lorcan"
+      }
+    },
+    {
+      "at": "0 20:30",
+      "cmd": {
+        "choice": "$lot:park",
+        "cmd": "queue",
+        "interaction": "go_out",
+        "now": true,
+        "person": "$Lorcan"
+      }
+    },
+    {
+      "at": "0 20:00",
+      "cmd": {
+        "cmd": "set_autonomy",
+        "home": "$home:Priya",
+        "level": 2
+      }
+    }
+  ],
+  "seed": 3,
+  "start": 10800,
+  "to": "0 21:30",
+  "views": [
+    {
+      "at": "0 18:00",
+      "dist": 8,
+      "follow": "$Priya",
+      "lot": "$house:Priya",
+      "pitch": 0.6,
+      "yaw": 0.8
+    },
+    {
+      "at": "0 19:35",
+      "dist": 6,
+      "follow": "$Lorcan",
+      "lot": "$house:Priya",
+      "pitch": 0.45,
+      "yaw": 1.4
+    }
+  ],
+  "world": "alderwick"
+}

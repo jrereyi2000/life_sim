@@ -405,7 +405,8 @@ impl World {
             let nap = d.act_named("collapse");
             let cur = p.acting();
             if cur != nap && !cur.is_some_and(|c| d.act(c).activity == d.activity("sleep") && p.posture == Posture::Lie) {
-                if let Some(k) = nap {
+                // Once is enough: what they are doing may take a while to stop.
+                if let Some(k) = nap.filter(|k| !self.p(pid).queue.iter().any(|o| o.act == *k)) {
                     self.interrupt(d, pid);
                     let id = self.new_id();
                     self.pm(pid).queue.insert(0, Order { id, act: k, source: Source::Duty, ..Default::default() });

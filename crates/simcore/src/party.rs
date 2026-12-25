@@ -109,6 +109,15 @@ impl World {
         if !k.places.contains(&l.kind) || (l.kind == "home" && lot != mine) {
             return Err(format!("A {} cannot be held there", k.name.to_lowercase()));
         }
+        // One's own plans come before somebody else's party that has not begun.
+        let other: Vec<u32> = self.parties.iter().filter(|q| q.state == 0 && q.host != host && q.guests.contains(&host)).map(|q| q.id).collect();
+        for id in other {
+            if self.parties.get(id).unwrap().guests.len() == 1 {
+                let _ = self.cancel_party(d, id);
+            } else {
+                self.parties.get_mut(id).unwrap().guests.retain(|g| *g != host);
+            }
+        }
         if self.parties.iter().any(|q| q.state < 2 && (q.host == host || q.guests.contains(&host) || q.home == home && lot == mine && q.lot == lot)) {
             return Err("One party at a time".into());
         }

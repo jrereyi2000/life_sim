@@ -45,6 +45,15 @@ impl World {
         };
         if self.p(pid).conv == 0 {
             if !self.can_talk(d, q) {
+                // An order is worth waiting for: until they come out of the bathroom, say.
+                let since = self.p(pid).action.as_ref().map(|a| a.started).unwrap_or(t);
+                let o = self.p(q);
+                if src == Source::Player && t < since + 500 && o.present() && !o.asleep && o.lot == self.p(pid).lot {
+                    if o.l != self.p(pid).l || o.pos().dist(self.p(pid).pos()) > 2.4 {
+                        self.pm(pid).action.as_mut().unwrap().pc = 0;
+                    }
+                    return Flow2::Wait(t + 15);
+                }
                 return Flow2::No("they are busy");
             }
             let their = self.p(q).conv;

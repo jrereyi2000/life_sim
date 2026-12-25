@@ -245,6 +245,9 @@ fn the_town_lives_a_month() {
         s.step(TICKS_PER_HOUR);
         let bad = s.w.audit(&s.d);
         assert!(bad.is_empty(), "tick {}: {bad:?}", s.w.tick);
+        for p in s.w.people.iter() {
+            assert!(p.dead || p.queue.len() < 10, "{} has a queue of {}", p.first, p.queue.len());
+        }
     }
     let c = &s.w.count;
     let n = s.w.population();
@@ -357,7 +360,10 @@ fn ask_until(s: &mut Sim, a: u32, b: u32, social: &str, tries: u32, done: impl F
         if s.w.p(a).lot != s.w.p(b).lot {
             continue;
         }
-        cmd(s, json!({"cmd":"social","person":a,"target":b,"social":social}));
+        if s.command(&json!({"cmd":"social","person":a,"target":b,"social":social}).to_string()).is_err() {
+            s.step(10 * TICKS_PER_MIN);
+            continue;
+        }
         for _ in 0..40 {
             s.step(TICKS_PER_MIN);
             if done(s) {
@@ -402,6 +408,9 @@ fn love_by_order() {
         if s.w.p(a).lot == park && s.w.p(b).lot == park {
             break;
         }
+    }
+    for p in [a, b] {
+        cmd(&mut s, json!({"cmd":"set_autonomy","person":p,"level":0}));
     }
     ask_until(&mut s, a, b, "flirt", 40, |s| s.w.rel(a, b).unwrap().romance >= 20.0);
     ask_until(&mut s, a, b, "kiss_cheek", 40, |s| s.w.rel(a, b).unwrap().romance >= 45.0);
@@ -456,4 +465,71 @@ fn a_child_by_paper_and_a_pension() {
     s.w.pm(a).age = 1.0;
     cmd(&mut s, json!({"cmd":"retire","person":a}));
     assert!(s.w.p(a).job.is_none() && s.w.p(a).pension > 0);
+}
+
+#[test]
+fn replays_play_the_same() {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    let l = crate::replay::names(&data);
+    assert!(l.len() >= 5);
+    for n in l {
+        crate::replay::play(&data, &n, false, false).unwrap_or_else(|e| panic!("{e}\nIf the rules changed on purpose: simcli replay all --record"));
+    }
+}
+
+/// Going out, eating at a counter, seeing the medic; and the switches of the settings.
+#[test]
+fn places_do_their_job() {
+    let mut s = town(12);
+    let a = who(&s, "Lorcan");
+    play(&mut s, a);
+    s.w.pm(a).job = None;
+    to_hour(&mut s, 11.0);
+    let cafe = lot(&s, "cafe");
+    let home = s.w.p(a).home;
+    cmd(&mut s, json!({"cmd":"travel","people":[a],"lot":cafe}));
+    for _ in 0..180 {
+        s.w.pm(a).needs = [60.0, 90.0, 90.0, 90.0, 90.0, 90.0];
+        s.step(TICKS_PER_MIN);
+        if s.w.p(a).lot == cafe && s.w.p(a).walk.is_none() {
+            break;
+        }
+    }
+    assert_eq!(s.w.p(a).lot, cafe);
+    let till = s.w.objects.iter().find(|o| o.lot == cafe && s.d.obj(o.def).has(s.d.tag("service_counter"))).map(|o| o.id);
+    let till = till.unwrap_or_else(|| panic!("no counter in the cafe"));
+    let item = ask(&mut s, json!({"q":"venue","lot":cafe}))["menu"][0]["id"].clone();
+    let funds = s.w.homes.get(home).unwrap().funds;
+    cmd(&mut s, json!({"cmd":"queue","person":a,"interaction":"order","object":till,"choice":item,"now":true}));
+    let e = until(&mut s, 60, |e| e["k"] == "paid" && e["who"] == a);
+    assert!(e.is_some(), "never paid: {}", s.w.doing(&s.d, a));
+    assert!(s.w.homes.get(home).unwrap().funds < funds);
+    let clinic = lot(&s, "clinic");
+    cmd(&mut s, json!({"cmd":"travel","people":[a],"lot":clinic}));
+    for _ in 0..240 {
+        s.w.pm(a).needs = [70.0, 90.0, 90.0, 90.0, 90.0, 90.0];
+        s.step(TICKS_PER_MIN);
+        if s.w.p(a).lot == clinic && s.w.p(a).walk.is_none() {
+            break;
+        }
+    }
+    assert_eq!(s.w.p(a).lot, clinic, "{} at {}", s.w.doing(&s.d, a), s.w.hour());
+}
+
+#[test]
+fn switches_are_obeyed() {
+    let mut s = town(13);
+    cmd(&mut s, json!({"cmd":"settings","ageing":0.0,"neighbours":false,"fires":false,"death":false}));
+    let ages: Vec<(u32, f32)> = s.w.people.iter().map(|p| (p.id, p.age)).collect();
+    let homes: Vec<(u32, u32)> = s.w.people.iter().map(|p| (p.id, p.home)).collect();
+    s.step(9 * TICKS_PER_DAY);
+    for (id, a) in ages {
+        assert_eq!(s.w.p(id).age, a, "{} aged", s.w.p(id).first);
+    }
+    assert!(s.w.count.deaths.is_empty());
+    assert_eq!(s.w.count.more.get("fires"), None);
+    assert_eq!(s.w.count.more.get("newcomers"), None);
+    for (id, h) in homes {
+        assert_eq!(s.w.p(id).home, h, "{} moved", s.w.p(id).first);
+    }
 }

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 mod plan;
+mod replay;
 mod soak;
 mod town_soak;
 mod test_room;
@@ -74,6 +75,7 @@ const HELP: &str = "simcli <command> [--data DIR] [--world NAME] [--seed N]
   ask    JSON [--days D]        run, then answer a query
   sweep                         run every interaction on every object in a test room
   soak   --households N --days D --threads T   many random families, with a report
+  replay NAME|all [--record]    play a scene of data/replays and compare; --record writes its ticks and hash
   bench  --lots N --days D      a street full of families: how long a tick takes";
 
 fn main() {
@@ -89,6 +91,9 @@ fn run(cmd: &str, a: &Args) -> Result<(), String> {
     if cmd.is_empty() || cmd == "help" {
         println!("{HELP}");
         return Ok(());
+    }
+    if cmd == "replay" {
+        return replay::run(&data_dir(a), a);
     }
     let b = bundle(&data_dir(a), a.get("world").unwrap_or("first_house"))?;
     if cmd == "bundle" {

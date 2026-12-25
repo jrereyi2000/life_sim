@@ -49,7 +49,7 @@ Every file is a list `[{"id": ...}, ...]` (except `tuning`, `names`, `texts`). I
 | `goto_item`, `goto_person {near}`, `wander {to: near, indoors, outdoors, gate}`, `stand` | moving |
 | `anim {id, times, upper}` | play a clip (a list = one at random) |
 | `loop {anim, minutes, until, per_hour, stat, skill, eat, asleep, piece, buff, care, recipe}` | go on doing something |
-| `spawn {item}`, `take {more}`, `put {role, surface}`, `take_back`, `turn {item}`, `discard` | things in the hands |
+| `spawn {item}`, `take {more}`, `put {role, surface}`, `take_back`, `let_go {role}` (others may have its place), `turn {item}`, `discard` | things in the hands |
 | `set {role, key, value, hold}`, `add`, `dirty {add}`, `wear {amount}` | change the object; `hold` is taken back when the action ends in any way |
 | `if {cond, then, else}`, `chance {p, skill, per_level, traits, then, else}` | branches |
 | `buff {id, who}`, `need {who, add}`, `skill {id, minutes}`, `money {amount, why}`, `friend {add}` | consequences; `who`: me, target, room, home |

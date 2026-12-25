@@ -1,0 +1,314 @@
+{
+  "camera": [
+    {
+      "dist": 8,
+      "follow": 1128,
+      "lot": 471,
+      "pitch": 0.75,
+      "tick": 91200,
+      "yaw": 0.6
+    }
+  ],
+  "commands": [
+    {
+      "cmd": {
+        "active": 1127,
+        "cmd": "settings"
+      },
+      "tick": 3600
+    },
+    {
+      "cmd": {
+        "cmd": "set_autonomy",
+        "home": 1127,
+        "level": 0
+      },
+      "tick": 90600
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "key": "food",
+        "person": 1130,
+        "value": 35,
+        "what": "need"
+      },
+      "tick": 91210
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "key": "food",
+        "person": 1131,
+        "value": 35,
+        "what": "need"
+      },
+      "tick": 91210
+    },
+    {
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "cook_meal",
+        "now": true,
+        "object": 477,
+        "person": 1128
+      },
+      "tick": 91220
+    },
+    {
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "make_coffee",
+        "now": true,
+        "object": 529,
+        "person": 1129
+      },
+      "tick": 91230
+    },
+    {
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "grab_snack",
+        "now": true,
+        "object": 473,
+        "person": 1130
+      },
+      "tick": 91340
+    },
+    {
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "make_snack",
+        "now": true,
+        "object": 473,
+        "person": 1131
+      },
+      "tick": 91560
+    },
+    {
+      "cmd": {
+        "cmd": "set_autonomy",
+        "home": 1127,
+        "level": 2
+      },
+      "tick": 91650
+    }
+  ],
+  "desc": "Porridge, coffee, dishes and one fridge door, all at once.",
+  "expect": [
+    {
+      "event": {
+        "act": "cook_meal",
+        "k": "start",
+        "who": "$Joss"
+      },
+      "text": "Joss cooks"
+    },
+    {
+      "event": {
+        "act": "make_coffee",
+        "k": "start",
+        "who": "$Marigold"
+      },
+      "text": "Marigold wants coffee, now"
+    },
+    {
+      "event": {
+        "act": "grab_snack",
+        "k": "start",
+        "who": "$Otto"
+      },
+      "text": "Otto is after a bite"
+    },
+    {
+      "event": {
+        "act": "make_snack",
+        "k": "start",
+        "who": "$Poppy"
+      },
+      "text": "Poppy too"
+    }
+  ],
+  "from": "6 08:00",
+  "hash": "de67a8041eecc0b8",
+  "id": "crowded_kitchen",
+  "length": 1200,
+  "milestones": [
+    {
+      "event": {
+        "act": "cook_meal",
+        "k": "start",
+        "who": 1128
+      },
+      "text": "Joss cooks",
+      "tick": 91221
+    },
+    {
+      "event": {
+        "act": "make_coffee",
+        "k": "start",
+        "who": 1129
+      },
+      "text": "Marigold wants coffee, now",
+      "tick": 91231
+    },
+    {
+      "event": {
+        "act": "grab_snack",
+        "k": "start",
+        "who": 1130
+      },
+      "text": "Otto is after a bite",
+      "tick": 91341
+    },
+    {
+      "event": {
+        "act": "make_snack",
+        "k": "start",
+        "who": 1131
+      },
+      "text": "Poppy too",
+      "tick": 91561
+    }
+  ],
+  "name": "Too many in the kitchen",
+  "script": [
+    {
+      "at": "0 06:00",
+      "cmd": {
+        "active": "$home:Joss",
+        "cmd": "settings"
+      }
+    },
+    {
+      "at": "6 07:00",
+      "cmd": {
+        "cmd": "set_autonomy",
+        "home": "$home:Joss",
+        "level": 0
+      }
+    },
+    {
+      "at": "6 07:01",
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "go_home",
+        "now": true,
+        "person": "$Joss"
+      },
+      "maybe": true
+    },
+    {
+      "at": "6 07:01",
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "go_home",
+        "now": true,
+        "person": "$Marigold"
+      },
+      "maybe": true
+    },
+    {
+      "at": "6 07:01",
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "go_home",
+        "now": true,
+        "person": "$Otto"
+      },
+      "maybe": true
+    },
+    {
+      "at": "6 07:01",
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "go_home",
+        "now": true,
+        "person": "$Poppy"
+      },
+      "maybe": true
+    },
+    {
+      "at": "6 08:01",
+      "cmd": {
+        "cmd": "debug",
+        "key": "food",
+        "person": "$Otto",
+        "value": 35,
+        "what": "need"
+      }
+    },
+    {
+      "at": "6 08:01",
+      "cmd": {
+        "cmd": "debug",
+        "key": "food",
+        "person": "$Poppy",
+        "value": 35,
+        "what": "need"
+      }
+    },
+    {
+      "at": "6 08:02",
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "cook_meal",
+        "now": true,
+        "object": "$near:Joss:stove",
+        "person": "$Joss"
+      }
+    },
+    {
+      "at": "6 08:03",
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "make_coffee",
+        "now": true,
+        "object": "$near:Joss:coffee",
+        "person": "$Marigold"
+      }
+    },
+    {
+      "at": "6 08:14",
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "grab_snack",
+        "now": true,
+        "object": "$near:Joss:fridge",
+        "person": "$Otto"
+      }
+    },
+    {
+      "at": "6 08:36",
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "make_snack",
+        "now": true,
+        "object": "$near:Joss:fridge",
+        "person": "$Poppy"
+      }
+    },
+    {
+      "at": "6 08:45",
+      "cmd": {
+        "cmd": "set_autonomy",
+        "home": "$home:Joss",
+        "level": 2
+      }
+    }
+  ],
+  "seed": 9,
+  "start": 91200,
+  "to": "6 10:00",
+  "views": [
+    {
+      "at": "6 08:00",
+      "dist": 8,
+      "follow": "$Joss",
+      "lot": "$house:Joss",
+      "pitch": 0.75,
+      "yaw": 0.6
+    }
+  ],
+  "world": "alderwick"
+}

@@ -337,6 +337,16 @@ impl World {
                 Flow::Next
             }
             Op::Take(more) => self.op_take(d, pid, phase, *more),
+            Op::LetGo(r) => {
+                let b = role(*r);
+                if b.slot != 255 && self.p(pid).slot != Some((b.obj, b.slot)) {
+                    self.unreserve(pid, b.obj, b.slot);
+                    if let Some(x) = self.pm(pid).action.as_mut().and_then(|a| a.roles.iter_mut().find(|x| **x == b)) {
+                        x.slot = 255;
+                    }
+                }
+                Flow::Next
+            }
             Op::TakeBack => {
                 if phase == 0 {
                     self.play(d, pid, d.anim("pick_up"), 12, false);

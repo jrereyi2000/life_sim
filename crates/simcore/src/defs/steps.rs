@@ -38,6 +38,8 @@ pub enum StepDef {
     Take { #[serde(default)] more: Option<Tag> },
     /// Take back into the hands what this action put on a role's surface.
     TakeBack {},
+    /// Done with a role: somebody else may have its place.
+    LetGo { role: String },
     /// Put the held item on a role's surface.
     Put { #[serde(default = "target")] role: String, #[serde(default)] surface: String },
     /// Change the held (or last placed) item into another.
@@ -129,6 +131,7 @@ pub enum Op {
     Spawn(ItemKey),
     Take(Option<Tag>),
     TakeBack,
+    LetGo(RoleIx),
     Put { role: RoleIx, surface: String },
     Turn(ItemKey),
     Discard,
@@ -245,6 +248,7 @@ fn emit(steps: &[StepDef], roles: &[String], out: &mut Vec<Op>) -> Result<(), St
             StepDef::Spawn { item } => Op::Spawn(*item),
             StepDef::Take { more } => Op::Take(*more),
             StepDef::TakeBack {} => Op::TakeBack,
+            StepDef::LetGo { role } => Op::LetGo(role_ix(role, roles)?),
             StepDef::Put { role, surface } => Op::Put { role: role_ix(role, roles)?, surface: surface.clone() },
             StepDef::Turn { item } => Op::Turn(*item),
             StepDef::Discard {} => Op::Discard,

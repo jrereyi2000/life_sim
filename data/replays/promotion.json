@@ -1,0 +1,282 @@
+{
+  "camera": [
+    {
+      "dist": 9,
+      "follow": 1122,
+      "lot": 345,
+      "pitch": 0.6,
+      "tick": 18300,
+      "yaw": 0.6
+    }
+  ],
+  "commands": [
+    {
+      "cmd": {
+        "active": 1121,
+        "cmd": "settings"
+      },
+      "tick": 3600
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "key": "cooking",
+        "person": 1122,
+        "value": 6,
+        "what": "skill"
+      },
+      "tick": 3600
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "key": "charm",
+        "person": 1122,
+        "value": 6,
+        "what": "skill"
+      },
+      "tick": 3600
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "key": "logic",
+        "person": 1122,
+        "value": 6,
+        "what": "skill"
+      },
+      "tick": 3600
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "key": "writing",
+        "person": 1122,
+        "value": 6,
+        "what": "skill"
+      },
+      "tick": 3600
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "key": "fitness",
+        "person": 1122,
+        "value": 6,
+        "what": "skill"
+      },
+      "tick": 3600
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "key": "repair",
+        "person": 1122,
+        "value": 6,
+        "what": "skill"
+      },
+      "tick": 3600
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "key": "music",
+        "person": 1122,
+        "value": 6,
+        "what": "skill"
+      },
+      "tick": 3600
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "key": "painting",
+        "person": 1122,
+        "value": 6,
+        "what": "skill"
+      },
+      "tick": 3600
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "key": "coding",
+        "person": 1122,
+        "value": 6,
+        "what": "skill"
+      },
+      "tick": 3600
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "person": 1122,
+        "value": 99,
+        "what": "performance"
+      },
+      "tick": 18350
+    }
+  ],
+  "desc": "Caspian is one good day away from a better title.",
+  "expect": [
+    {
+      "event": {
+        "k": "work_start",
+        "who": "$Caspian"
+      },
+      "text": "The shift begins"
+    },
+    {
+      "event": {
+        "k": "promoted",
+        "who": "$Caspian"
+      },
+      "text": "Promoted"
+    }
+  ],
+  "from": "1 06:30",
+  "hash": "f8d6074c05e94693",
+  "id": "promotion",
+  "length": 9900,
+  "milestones": [
+    {
+      "event": {
+        "k": "work_start",
+        "who": 1122
+      },
+      "text": "The shift begins",
+      "tick": 20447
+    },
+    {
+      "event": {
+        "k": "promoted",
+        "who": 1122
+      },
+      "text": "Promoted",
+      "tick": 24007
+    }
+  ],
+  "name": "Up a rung",
+  "script": [
+    {
+      "at": "0 06:00",
+      "cmd": {
+        "active": "$home:Caspian",
+        "cmd": "settings"
+      }
+    },
+    {
+      "at": "0 06:00",
+      "cmd": {
+        "cmd": "debug",
+        "key": "cooking",
+        "person": "$Caspian",
+        "value": 6,
+        "what": "skill"
+      }
+    },
+    {
+      "at": "0 06:00",
+      "cmd": {
+        "cmd": "debug",
+        "key": "charm",
+        "person": "$Caspian",
+        "value": 6,
+        "what": "skill"
+      }
+    },
+    {
+      "at": "0 06:00",
+      "cmd": {
+        "cmd": "debug",
+        "key": "logic",
+        "person": "$Caspian",
+        "value": 6,
+        "what": "skill"
+      }
+    },
+    {
+      "at": "0 06:00",
+      "cmd": {
+        "cmd": "debug",
+        "key": "writing",
+        "person": "$Caspian",
+        "value": 6,
+        "what": "skill"
+      }
+    },
+    {
+      "at": "0 06:00",
+      "cmd": {
+        "cmd": "debug",
+        "key": "fitness",
+        "person": "$Caspian",
+        "value": 6,
+        "what": "skill"
+      }
+    },
+    {
+      "at": "0 06:00",
+      "cmd": {
+        "cmd": "debug",
+        "key": "repair",
+        "person": "$Caspian",
+        "value": 6,
+        "what": "skill"
+      }
+    },
+    {
+      "at": "0 06:00",
+      "cmd": {
+        "cmd": "debug",
+        "key": "music",
+        "person": "$Caspian",
+        "value": 6,
+        "what": "skill"
+      }
+    },
+    {
+      "at": "0 06:00",
+      "cmd": {
+        "cmd": "debug",
+        "key": "painting",
+        "person": "$Caspian",
+        "value": 6,
+        "what": "skill"
+      }
+    },
+    {
+      "at": "0 06:00",
+      "cmd": {
+        "cmd": "debug",
+        "key": "coding",
+        "person": "$Caspian",
+        "value": 6,
+        "what": "skill"
+      }
+    },
+    {
+      "at": "1 06:35",
+      "cmd": {
+        "cmd": "debug",
+        "person": "$Caspian",
+        "value": 99,
+        "what": "performance"
+      }
+    }
+  ],
+  "seed": 6,
+  "start": 18300,
+  "to": "1 23:00",
+  "views": [
+    {
+      "at": "1 06:30",
+      "dist": 9,
+      "follow": "$Caspian",
+      "lot": "$house:Caspian",
+      "pitch": 0.6,
+      "yaw": 0.6
+    }
+  ],
+  "world": "alderwick"
+}

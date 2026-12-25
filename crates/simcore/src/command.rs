@@ -701,7 +701,7 @@ impl World {
 
     /// Set-up shortcuts for tests, tools and cheats.
     fn debug(&mut self, d: &Defs, what: &str, pid: u32, home: u32, key: &str, v: f32) -> Result<Value, String> {
-        if pid != 0 || ["need", "skill", "moodlet", "birthday", "die", "due", "friend", "romance", "break"].contains(&what) {
+        if pid != 0 || ["need", "skill", "moodlet", "performance", "birthday", "die", "due", "friend", "romance", "break"].contains(&what) {
             self.alive(pid)?;
         }
         match what {
@@ -727,6 +727,7 @@ impl World {
                 let k = BuffKey::find(&d.names, key).ok_or("There is no such moodlet")?;
                 self.buff(d, pid, k, 0, "");
             }
+            "performance" => self.pm(pid).job.as_mut().ok_or("They have no job")?.performance = v.clamp(0.0, 100.0),
             "birthday" => self.birthday(d, pid),
             "die" => self.die(d, pid, if key.is_empty() { "old age" } else { key }),
             "due" => {

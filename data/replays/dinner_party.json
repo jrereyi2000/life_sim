@@ -1,0 +1,302 @@
+{
+  "camera": [
+    {
+      "dist": 9,
+      "follow": 1119,
+      "lot": 300,
+      "pitch": 0.7,
+      "tick": 39000,
+      "yaw": 0.7
+    },
+    {
+      "dist": 20,
+      "follow": 0,
+      "lot": 300,
+      "pitch": 0.6,
+      "tick": 39850,
+      "yaw": 0.0
+    },
+    {
+      "dist": 8,
+      "follow": 1120,
+      "lot": 300,
+      "pitch": 0.55,
+      "tick": 40350,
+      "yaw": 0.9
+    }
+  ],
+  "commands": [
+    {
+      "cmd": {
+        "active": 1118,
+        "cmd": "settings"
+      },
+      "tick": 3600
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "key": "1141",
+        "person": 1119,
+        "value": 45,
+        "what": "friend"
+      },
+      "tick": 34150
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "key": "1122",
+        "person": 1119,
+        "value": 45,
+        "what": "friend"
+      },
+      "tick": 34150
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "key": "1124",
+        "person": 1119,
+        "value": 45,
+        "what": "friend"
+      },
+      "tick": 34150
+    },
+    {
+      "cmd": {
+        "cmd": "debug",
+        "key": "cooking",
+        "person": 1119,
+        "value": 5,
+        "what": "skill"
+      },
+      "tick": 34160
+    },
+    {
+      "cmd": {
+        "cmd": "host_party",
+        "guests": [
+          1141,
+          1122,
+          1124
+        ],
+        "hours_from_now": 4.5,
+        "kind": "dinner_party",
+        "lot": 300,
+        "person": 1119
+      },
+      "tick": 37200
+    }
+  ],
+  "desc": "Three guests, one table, and a cook who tastes everything twice.",
+  "expect": [
+    {
+      "event": {
+        "act": "cook_meal",
+        "k": "start",
+        "who": "$Odile"
+      },
+      "text": "Odile starts cooking"
+    },
+    {
+      "event": {
+        "k": "party",
+        "kind": "dinner_party",
+        "lot": "$house:Odile",
+        "state": "begins"
+      },
+      "text": "The dinner begins"
+    },
+    {
+      "event": {
+        "act": "eat_food",
+        "k": "start",
+        "who": "$Beatrix"
+      },
+      "text": "Beatrix sits down to eat"
+    },
+    {
+      "event": {
+        "act": "eat_food",
+        "k": "start",
+        "who": "$Caspian"
+      },
+      "text": "Caspian sits down to eat"
+    },
+    {
+      "event": {
+        "act": "eat_food",
+        "k": "start",
+        "who": "$Augusta"
+      },
+      "text": "Augusta sits down to eat"
+    },
+    {
+      "event": {
+        "goal": "plates",
+        "k": "party",
+        "kind": "dinner_party",
+        "state": "goal"
+      },
+      "text": "Plates for everybody"
+    }
+  ],
+  "from": "2 17:00",
+  "hash": "0c5cf6bcfb23f4f0",
+  "id": "dinner_party",
+  "length": 3100,
+  "milestones": [
+    {
+      "event": {
+        "act": "cook_meal",
+        "k": "start",
+        "who": 1119
+      },
+      "text": "Odile starts cooking",
+      "tick": 39641
+    },
+    {
+      "event": {
+        "k": "party",
+        "kind": "dinner_party",
+        "lot": 300,
+        "state": "begins"
+      },
+      "text": "The dinner begins",
+      "tick": 39900
+    },
+    {
+      "event": {
+        "act": "eat_food",
+        "k": "start",
+        "who": 1141
+      },
+      "text": "Beatrix sits down to eat",
+      "tick": 40201
+    },
+    {
+      "event": {
+        "act": "eat_food",
+        "k": "start",
+        "who": 1124
+      },
+      "text": "Augusta sits down to eat",
+      "tick": 40201
+    },
+    {
+      "event": {
+        "act": "eat_food",
+        "k": "start",
+        "who": 1122
+      },
+      "text": "Caspian sits down to eat",
+      "tick": 40231
+    },
+    {
+      "event": {
+        "goal": "plates",
+        "k": "party",
+        "kind": "dinner_party",
+        "state": "goal"
+      },
+      "text": "Plates for everybody",
+      "tick": 40564
+    }
+  ],
+  "name": "Dinner at the Tullys",
+  "script": [
+    {
+      "at": "0 06:00",
+      "cmd": {
+        "active": "$home:Odile",
+        "cmd": "settings"
+      }
+    },
+    {
+      "at": "2 08:56",
+      "cmd": {
+        "cmd": "debug",
+        "key": "cooking",
+        "person": "$Odile",
+        "value": 5,
+        "what": "skill"
+      }
+    },
+    {
+      "at": "2 08:55",
+      "cmd": {
+        "cmd": "debug",
+        "key": "$Beatrix",
+        "person": "$Odile",
+        "value": 45,
+        "what": "friend"
+      }
+    },
+    {
+      "at": "2 08:55",
+      "cmd": {
+        "cmd": "debug",
+        "key": "$Caspian",
+        "person": "$Odile",
+        "value": 45,
+        "what": "friend"
+      }
+    },
+    {
+      "at": "2 08:55",
+      "cmd": {
+        "cmd": "debug",
+        "key": "$Augusta",
+        "person": "$Odile",
+        "value": 45,
+        "what": "friend"
+      }
+    },
+    {
+      "at": "2 14:00",
+      "cmd": {
+        "cmd": "host_party",
+        "guests": [
+          "$Beatrix",
+          "$Caspian",
+          "$Augusta"
+        ],
+        "hours_from_now": 4.5,
+        "kind": "dinner_party",
+        "lot": "$house:Odile",
+        "person": "$Odile"
+      }
+    }
+  ],
+  "seed": 4,
+  "start": 39000,
+  "to": "2 22:10",
+  "views": [
+    {
+      "at": "2 17:00",
+      "dist": 9,
+      "follow": "$Odile",
+      "lot": "$house:Odile",
+      "pitch": 0.7,
+      "yaw": 0.7
+    },
+    {
+      "at": "2 18:25",
+      "dist": 20,
+      "follow": 0,
+      "lot": "$house:Odile",
+      "pitch": 0.6,
+      "yaw": 0.0
+    },
+    {
+      "at": "2 19:15",
+      "dist": 8,
+      "follow": "$Walter",
+      "lot": "$house:Odile",
+      "pitch": 0.55,
+      "yaw": 0.9
+    }
+  ],
+  "world": "alderwick"
+}
