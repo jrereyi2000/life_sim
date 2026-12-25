@@ -65,6 +65,7 @@ uint32_t aw_version(void);
 uint8_t* aw_alloc(uint32_t n);  void aw_free(uint8_t* p, uint32_t n);
 AwSim*  aw_new(const uint8_t* bundle, uint32_t len, uint64_t seed);  // bundle = all of data/ as one JSON object {"path":content}, plus "world" (start world file)
 AwSim*  aw_load(const uint8_t* bundle, uint32_t len, const uint8_t* save, uint32_t save_len);
+int32_t aw_ok(AwSim*);         // 0 = starting failed, text says why
 void    aw_drop(AwSim*);
 void    aw_step(AwSim*, uint32_t ticks);
 const uint8_t* aw_text(AwSim*, uint32_t* out_len_or_null);   uint32_t aw_text_len(AwSim*);
@@ -77,6 +78,7 @@ uint64_t aw_hash(AwSim*);
 ```
 
 ### Snapshot (called once per drawn sim step; keep it small)
+The exact, current form with all commands, queries and events is in docs/API.md. Differences to the sketch below: people also have `lot`, `conv`, `by`, `y`; optional fields are left out; there is no `speed` or `ghost`; items carry their id; `f` lists loose floor items.
 ```jsonc
 {"tick":1234,"day":0,"min":123.4,"speed":1,
  "p":[{"id":1,"x":0,"z":0,"l":0,"yaw":0,"v":1.4,        // v = current ground speed

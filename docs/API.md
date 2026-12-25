@@ -1,0 +1,217 @@
+# Talking to the sim
+
+The same C functions exist in the wasm build and in `crates/simffi/include/alderwick.h`. Everything is UTF-8 JSON.
+Try any query without a client: `cargo run --release -p simcli -- ask '{"q":"person","id":114}' --days 0.6`
+(`ask snapshot` prints a full snapshot). Ids below are those of `data/worlds/first_house.json`:
+home 113, Maren 114, Dele 115, Wren 116 (child), lot 1.
+
+## Starting
+**Bundle** = one JSON object: every `data/**/*.json` keyed by its path under `data/`, plus `"world"`: either such a path or a world object.
+```json
+{"needs.json": [...], "objects/kitchen.json": [...], "interactions/cooking.json": [...], "world": "worlds/first_house.json"}
+```
+Files may come in any order; all files of one folder are joined. `simcli bundle out.json` writes one.
+`*_index`/unknown files are refused by name, so only put `data/` in.
+
+```js
+const {instance:{exports:s}} = await WebAssembly.instantiateStreaming(fetch('simffi.wasm'), {}); // no imports
+const put = t => { const b = new TextEncoder().encode(t), p = s.aw_alloc(b.length); new Uint8Array(s.memory.buffer, p, b.length).set(b); return [p, b.length]; };
+const text = h => new TextDecoder().decode(new Uint8Array(s.memory.buffer, s.aw_text(h, 0), s.aw_text_len(h)));
+const [p, n] = put(JSON.stringify(bundle)); const h = s.aw_new(p, n, 1n); s.aw_free(p, n);   // seed is a BigInt
+if (!s.aw_ok(h)) throw Error(JSON.parse(text(h)).error);
+```
+Look at `memory.buffer` afresh after every call (memory can grow). `aw_text` is valid until the next call on that handle.
+
+`aw_command`, `aw_query`, `aw_snapshot`, `aw_events`, `aw_save` return **0** = fine, answer in `aw_text`; **-1** = refused, `aw_text` is `{"error":"Maren is away"}` (written for the player, show it); **-2** = no such sim.
+`aw_step(h, ticks)`: 10 ticks = 1 game minute. `aw_save` leaves the save; `aw_load(bundle, save)` continues from it bit for bit. `aw_hash` is a u64 (BigInt) of the whole state.
+**Commands are the only way to change anything.** They are applied at once, also while paused (0 ticks).
+
+All positions are in **town metres** (not lot-relative) except wall/floor/tile numbers, which count tiles from the lot's corner. Object `rot` = eighths of a turn. Time `t`, `t0` = ticks; `dur` = ticks.
+
+## Snapshot
+`aw_snapshot` → the drawn state now. `p` always lists every living person. `o` lists objects **changed since the last snapshot** (the first one lists all with a non-plain state). `f` always lists all loose floor items.
+```json
+{"tick":11688,"day":0,"min":1168.8,"rev":1,
+ "p":[
+  {"id":114,"x":5.612,"z":5.131,"l":0,"yaw":-1.107,"lot":1,"post":"stand","v":1.4,"mood":"happy","ms":3,"outfit":"everyday"},
+  {"id":115,"x":5.9,"z":12.74,"l":0,"yaw":0,"lot":1,"post":"lie","v":0,"slot":[37,"b"],
+   "anim":{"id":"sleep","t0":11076,"dur":60,"loop":true,"obj":37,"slot":"b"},"mood":"sad","ms":1,"outfit":"sleep"},
+  {"id":116,"x":9.1,"z":3.2,"l":0,"yaw":3.14,"lot":1,"post":"stand","v":0,"slot":[21,"use"],
+   "tr":{"to":"sit","t0":11680,"dur":12},
+   "up":{"id":"talk_warm","t0":11670,"dur":30,"loop":false},
+   "look":[8.1,1.5,3.0],"hold":["plate_food",null],
+   "pair":{"id":7,"role":"a","with":114,"t0":11660},"conv":5,"mood":"happy","ms":2,"outfit":"everyday"}],
+ "o":[{"id":18,"st":{"on":1},"items":[["top",0,"pan",201]],"dirt":13,"broken":false,"fire":0}],
+ "f":[[230,"toy_block",1,0,4.2,6.1]]}
+```
+| field | meaning |
+|---|---|
+| `post` | `stand` `sit` `lie`: where the body rests; `tr` = the change now under way (`to`, `t0`, `dur`) |
+| `v` | ground speed m/s; >0 = walking (>2 = running): choose walk/run by it |
+| `slot` | `[object id, slot name]` when using a slot. The position already is that slot's |
+| `anim` | whole-body clip. Time in clip = (tick-t0)/10 s; `loop` repeats until replaced; otherwise plays over `dur` |
+| `up` | upper-body clip over the rest (talking seated, carrying, phone) |
+| `look` | point to turn the head to (x, y, z); left out = nothing |
+| `hold` | item models in [right, left] hand |
+| `pair` | a two-person clip: `id` shared by both, `role` a/b, both start at `t0` |
+| `conv` | conversation id (same id = same circle) |
+| `by` | baby carried by that person: draw it in their arms |
+| `y` | only while on stairs: height above ground |
+| `out` | true = away (work, school): do not draw |
+| `ms` | mood strength 1..3 |
+| `st` | object state numbers, by name: `on` (>0 = on), `open`, `growth` 0..1, `stage`, `water`, `lit` ... |
+| `items` | `[surface, point, item model, item id]`. The item id can be used in `menu`/`queue` |
+| `f` | `[item id, model, lot, level, x, z]` |
+| `rev` | when it differs from the last one, ask `static` again |
+
+Optional fields are left out, never null. Dead people are left out. There is no `speed` or `ghost`: speed belongs to the client.
+
+## Events
+`aw_events` → array of everything since the last call, oldest first; each has `t` and `k`. Call it every frame you step, even if unused (it only drains).
+```json
+[{"t":8960,"k":"start","who":114,"act":"cook_meal","doing":"cooking","target":18,"by":"auto"},
+ {"t":8990,"k":"say","who":114,"to":115,"icon":"talk","text":"Did you see that sky?","tone":"friendly","social":"small_talk"},
+ {"t":9020,"k":"say","who":115,"to":114,"icon":"yes","text":"Ha! Yes.","tone":"friendly","reply":true,"landed":true,"social":"small_talk"},
+ {"t":9100,"k":"notice","kind":"skill","who":114,"home":113,"text":"Maren reached Music level 2. Can play for others."}]
+```
+| k | fields | use |
+|---|---|---|
+| `start` / `end` / `failed` | who, act, doing, target, by (`auto` `player` `mind` `duty`) / done / why | sound, progress |
+| `say` | who, to, icon, text, tone, social, reply?, landed? | speech bubble |
+| `notice` | kind, who, home, text | toast. kinds: love failed refused danger birthday baby death family accident rescue skill bills piece job broke |
+| `moodlet` | who, id, name, why, mood | small float |
+| `mood` | who, mood, ms | |
+| `rel` / `label` / `bond` / `feeling` / `met` | a, b, friend, romance (changes) / label / bond / who, about, id, why / who, with | +/- hearts |
+| `pair` | id, a, b, anim | |
+| `recipe` `served` `burnt` | who, recipe, name, serves / name, quality, plates | |
+| `money` | home, amount, why | coin sound |
+| `hired` `work_start` `work_end` `promoted` `fired` | who + career, title, pay, bonus, performance | |
+| `skill` | who, skill, level, unlock | |
+| `want` / `want_done` | who, id, text, sparks | |
+| `piece` `game` | who, kind, title, quality, pay / winner, loser | |
+| `broke` `fixed` | object, who | |
+| `born` `birthday` `died` `moved` | who + parents / stage / cause / home | |
+
+## Queries
+`aw_query({"q": ...})`. All are read-only.
+
+**static** (`lot` optional): the still world. Ask again when `rev` changes.
+```json
+{"name":"Fern Row","rev":1,
+ "street":{"nodes":[[-20,-1.5],[7.5,-1.5],[40,-1.5]],"edges":[[0,1],[1,2]]},
+ "lots":[{"id":1,"name":"3 Fern Row","kind":"home","x":0,"z":0,"w":23,"d":18,"levels":1,"gate":[7.5,0.4],"land":2400,
+   "roof":{"style":"gable","pitch":30,"overhang":0.45,"color":"#8a4a3a"},
+   "palette":["","floor_oak","floor_tile_checker"],
+   "floors":[[0,0,1,1]],
+   "walls":[{"l":0,"dir":0,"x":3,"z":4,"paint":["wall_siding","wall_sage"]},
+            {"l":0,"dir":0,"x":4,"z":4,"paint":["wall_siding","wall_sage"],"open":{"def":"window_tall","swatch":"white","flip":false}}]}],
+ "objects":[{"id":2,"def":"tv_stand","lot":1,"level":0,"x":3.28,"y":0,"z":6.5,"rot":2,"swatch":"oak","parent":0,"label":""}]}
+```
+Wall: one metre on tile edge (x,z); `dir` 0 runs along x, 1 along z; `paint` = [side of smaller z (dir 0) or x (dir 1), other side]; `open` = door/window in it. Floors: per level `w*d` palette numbers, row by row (`z*w+x`), 0 = none. `y` = height of the base above the level's floor (things on tables, on walls); `parent` = the object it stands on.
+
+**world** → `{clock, day, weekday, season, tick, rev, name, settings:{active,autonomy,death,lifespan,neighbours}, homes:[{id,name,lot,funds,members}], people:[{id,first,last,home,stage,pronoun,partner,parents,dead,appearance}]}`. Build characters from `appearance`; ask again on `born`, `moved`, `birthday`, or after set_looks.
+
+**home** `{"q":"home","id":113}` → `{id,name,lot,funds,debt,value,power,water,autonomy,members,bills:{due,since,stage},ledger:[{t,amount,why}]}` (`autonomy` 255 = town setting).
+
+**person** `{"q":"person","id":114}` → everything the panels show (shortened):
+```json
+{"id":114,"first":"Maren","last":"Tully","pronoun":"she","stage":"adult","stage_name":"Adult","age":4,"days_in_stage":24,"home":113,"lot":1,
+ "doing":"sleeping","out":false,"outfit":"sleep","minded":false,"autonomy":2,"sparks":105,"dead":false,"cause":"","due_in":null,
+ "needs":{"food":76.7,"rest":47.5,"bathroom":71.9,"clean":79.9,"fun":98.5,"company":96},
+ "mood":{"id":"happy","name":"Happy","color":"#f2c14e","strength":3},
+ "moodlets":[{"id":"having_fun","name":"Having fun","why":"It has been a good day for silliness.","mood":"happy","icon":"","strength":1.2,"left":null}],
+ "now":{"id":210,"act":"sleep","name":"Sleep","icon":"bed","by":"auto","on":"Shared Blanket Bed","target":37},
+ "queue":[],
+ "skills":[{"id":"cooking","name":"Cooking","level":3,"progress":0.94,"next":"New recipe: pancakes that flip.","unlocked":["..."]}],
+ "traits":[{"id":"foodie","name":"Food lover","desc":"Plans dinner during lunch."}],
+ "wants":[{"id":"learn_fitness","text":"Get better at fitness","sparks":40,"pinned":false,"got":0}],
+ "ties":[{"id":115,"name":"Dele Okafor","label":"husband","bond":"married","friend":70.9,"romance":70,"feelings":[],"dead":false}],
+ "job":{"career":"kitchen","name":"Kitchens","kind":"adult","title":"Line cook","rank":3,"ranks":10,"pay":22.5,"hours":[10,18],"days":[1,2,3,4,5],"at_work":false,
+        "performance":45,"warnings":0,"days_off":2,"next_title":"Sauce person","needs":[{"skill":"Cooking","level":2,"have":3}],
+        "best_mood":"Inspired","task":{"text":"Cook something at home","done":20,"of":20},"homework":0},
+ "diary":[{"t":8960,"day":0,"clock":"14:56","text":"Music level 2! I can feel it.","weight":1}],
+ "partner":115,"children":[116],"parents":[],"conversation":null,"pieces":[],"appearance":{}}
+```
+`queue` entries look like `now`; `left` = minutes or null; `job` null = none; children have `"career":"school"`. `days` 0 = Monday.
+
+**menu** for a click on an `object`, `item` or person (`target`): show `actions`, for people also `socials`.
+```json
+{"title":"First Flat Stove","actions":[
+  {"id":"cook_meal","name":"Cook","desc":"A real meal, for everybody at home.","icon":"pot","enabled":true,"why":null,
+   "choices":[{"id":"porridge","name":"Porridge","desc":"Beige, warm, reliable.","cost":3,"enabled":true,"why":null}]},
+  {"id":"improve_it","name":"Improve it","desc":"Now with fewer sparks.","icon":"wrench","enabled":false,"why":"Needs Repair level 4"}],
+ "socials":[{"id":"small_talk","name":"Small talk","desc":"The weather and its friends.","tone":"friendly","icon":"talk","enabled":false,"why":"Dele is asleep","hint":"sure"}]}
+```
+Grey out `enabled:false` with `why` as tooltip. `hint` = chance it lands: `sure` `likely` `even` `risky`. With `choices`, open a second list and send `choice`. Actions with no object (`{"q":"menu","person":114,"target":114}`, click on oneself): walks, dances, phone.
+
+**object** `{"q":"object","id":28}` → `{id,def,name,desc,swatch,swatches,sell,wear,dirt,broken,problem,state,items,users,owners,label}`.
+**fit** `{"q":"fit","lot":1,"def":"sofa_three","x":6.5,"z":8.5,"rot":0,"level":0,"object":0}` → `{"ok":false,"why":"Read Half of Them is in the way"}`; when ok also the snapped place. `object` = the one being moved. For the ghost while dragging.
+**jobs** `{"q":"jobs","person":114}` → `[{id,name,desc,title,pay,hours,days,suits}]`, best first.
+**family** `{"q":"family","id":114}` → `{person, people:[{id,name,is,stage,pronoun,partner,parents,children,dead}]}`.
+**notices** → last 60 `[{t,kind,who,home,text}]`. **undo** → `{undo:3,redo:0}` steps available. **counters** → totals for tests.
+**observe** `{"q":"observe","person":114}` → what a mind gets to see (see Minds).
+
+## Commands
+`aw_command({"cmd": ...})`. Unknown or misspelt fields are refused. Answer `{"ok":true}` unless noted.
+
+People
+```json
+{"cmd":"queue","person":114,"interaction":"cook_meal","object":18,"choice":"porridge","now":false}
+{"cmd":"queue","person":114,"interaction":"eat_food","item":230}
+{"cmd":"social","person":114,"target":115,"social":"small_talk"}
+{"cmd":"go","person":114,"x":6.0,"z":2.0,"level":0}
+{"cmd":"cancel","person":114,"order":0}
+{"cmd":"cancel_all","person":114}
+{"cmd":"invite","person":114,"guest":140}
+{"cmd":"accept_job","person":114,"career":"studio"}
+{"cmd":"quit_job","person":114}
+{"cmd":"pay_bills","home":113}
+{"cmd":"pin_want","person":114,"want":"learn_fitness","pinned":true}
+{"cmd":"drop_want","person":114,"want":"learn_fitness"}
+{"cmd":"set_looks","person":114,"appearance":{},"outfit":"everyday","first":"Maren","last":"Tully"}
+```
+`queue`, `social`, `go` answer `{"order":231}`, the id in `now.id`/`queue[].id`. `now:true` drops everything else first. Up to 8 may wait. `cancel` with order 0 = what they do now. `pay_bills` answers `{"paid":214}`. Player orders always beat self-chosen ones.
+
+Settings: `{"cmd":"set_autonomy","home":113,"level":1}` or `"person":114` (0 = only obeys, 1 = needs only, 2 = full); `{"cmd":"settings","autonomy":2,"lifespan":"normal","death":true,"neighbours":true,"active":113}` (any subset; lifespan `short` `normal` `long` `off`).
+
+Households. `person` is the format of world files; everything but `stage` may be left out and is filled in by chance.
+```json
+{"cmd":"random_person","stage":"adult"}
+{"cmd":"create_household","name":"Fox","lot":2,"funds":5000,"people":[{"first":"Ada","last":"Fox","pronoun":"she","stage":"adult","traits":["curious","tidy"],"skills":{"logic":2},"career":"","appearance":{}}]}
+{"cmd":"create_person","home":113,"person":{"stage":"child"}}
+{"cmd":"move_in","home":150,"lot":2}   {"cmd":"move_out","home":150}   {"cmd":"move_person","person":114,"home":150}
+```
+`random_person` answers a filled `person` to edit and send back; `create_household` answers `{"home":150,"people":[151]}`; `create_person` `{"person":152}`. Homes hold up to 8.
+
+Building and buying (money comes off the household on the lot; every one of these can be undone):
+```json
+{"cmd":"place","lot":1,"def":"sofa_three","x":6.5,"z":8.5,"rot":0,"level":0,"swatch":"sage"}
+{"cmd":"move","object":28,"x":6.5,"z":8.5,"rot":2,"level":0}
+{"cmd":"sell","object":28}
+{"cmd":"recolour","object":28,"swatch":"walnut"}
+{"cmd":"wall","lot":1,"from":[3,4],"to":[9,4],"level":0,"paint":["wall_siding","wall_sage"]}
+{"cmd":"room","lot":1,"rect":[3,4,9,8],"level":0,"paint":["wall_siding","wall_sage"],"floor":"floor_oak"}
+{"cmd":"delete_wall","lot":1,"from":[3,4],"to":[9,4],"level":0}
+{"cmd":"opening","lot":1,"at":[4,4],"along":"x","def":"window_tall","swatch":"white","level":0}
+{"cmd":"delete_opening","lot":1,"at":[4,4],"along":"x","level":0}
+{"cmd":"floor","lot":1,"rect":[3,4,9,8],"mat":"floor_oak","level":0}
+{"cmd":"paint_wall","lot":1,"from":[3,4],"to":[9,4],"side":1,"mat":"wall_sage","level":0}
+{"cmd":"paint_room","lot":1,"at":[5,6],"mat":"wall_sage","level":0}
+{"cmd":"roof","lot":1,"roof":{"style":"gable","pitch":30,"overhang":0.45,"color":"#8a4a3a"}}
+{"cmd":"levels","lot":1,"levels":2}   {"cmd":"rename_lot","lot":1,"name":"Fern House"}
+{"cmd":"undo"}   {"cmd":"redo"}
+```
+`place` answers `{"object":260}`. Walls go between tile corners in a straight line; `rect` = [x0,z0,x1,z1], the last ones not included. Material ids are in `data/surfaces.json`.
+
+Cheats and tests: `{"cmd":"debug","what":"need","person":114,"key":"food","value":20}`; what = need, skill, funds (home), moodlet, birthday, die, due, friend, romance (key = other id), break (key = object id).
+
+## Minds
+An outside mind (a language model or a script) may steer one person. `mind_attach` stops their own long-term choices (reflexes and urgent needs stay); ask `observe`, answer with one `mind` command; `mind_release` hands them back, optionally with a plan.
+```json
+{"cmd":"mind_attach","person":114}
+{"cmd":"mind","person":114,"act":{"do":"option","id":"sleep@o37"}}
+{"cmd":"mind","person":114,"act":{"do":"say","to":115,"social":"small_talk","line":"I kept you some soup."}}
+{"cmd":"mind","person":114,"act":{"do":"cancel"}}
+{"cmd":"mind_release","person":114,"plan":[{"what":"music","weight":1.0,"hours":6}]}
+```
+`observe` gives: name, stage, pronoun, traits, needs, `mood:{is,strength,because}`, time, money, job, doing, queue, talking, `here` (who is around), `people` (ties), diary, `options:[{id,what,on,score}]` (the only acts allowed now) and `say` (socials open per person). Only listed ids work; anything else is refused with a reason.
