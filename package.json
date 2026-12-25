@@ -1,0 +1,10 @@
+{
+  "name": "alderwick",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/start.mjs",
+    "build": "node tools/start.mjs --build",
+    "shot": "node tools/shots/shot.mjs"
+  }
+}

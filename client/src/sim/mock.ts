@@ -64,7 +64,7 @@ function house(): { lot: LotS; objects: ObjS[] } {
   put('bed_child', 9, 5.1, 0, 'coral', 1); put('desk_school', 12.6, 4.4, 0, 'white', 1); put('chair_dining_oak', 12.6, 5.1, 4, 'white', 1); put('lamp_ceiling', 11, 6.5, 0, 'white', 1, 2.8); put('rug_round', 11, 7, 0, 'sage', 1); put('bed_single', 9, 10.2, 0, 'sage', 1); put('desk_simple', 12.5, 12.5, 4, 'oak', 1); put('chair_office', 12.5, 11.8, 0, 'sage', 1); put('computer', 12.5, 12.5, 4, 'black', 1, 0.74); put('lamp_ceiling', 11, 11, 0, 'brass', 1, 2.8);
   // garden
   put('table_garden', 21, 11, 0, 'oak'); put('chair_garden', 20.7, 11.8, 4, 'oak'); put('chair_garden', 21.3, 10.2, 0, 'oak'); put('bench_park', 5.4, 15, 1, 'oak'); put('lamp_street', 12.6, 20.6, 0, 'black');
-  return { lot: { id: 1, name: 'Number 4, Mill Row', kind: 'home', x: -13, z: -22, w: W, d: D, levels: 2, gate: [11.5, 22], walls, floors: [g, u], palette, roof: { kind: 'gable', mat: 'roof_tile', pitch: 0.7 } }, objects };
+  return { lot: { id: 1, name: 'Number 4, Mill Row', kind: 'home', x: -13, z: -22, w: W, d: D, levels: 2, gate: [11.5, 22], walls, floors: [g, u], palette, roof: { style: 'gable', mat: 'roof_tile', pitch: 35 } }, objects };
 }
 
 export class MockSim implements Sim {

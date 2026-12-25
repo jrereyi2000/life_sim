@@ -12,7 +12,8 @@ export interface ObjDef {
 export interface SurfaceDef { id: string; name: string; kind: string; price: number; color?: string; decor?: number }
 
 export interface WallS { l: number; dir: number; x: number; z: number; paint: [string, string]; open?: { def: string; swatch?: string; flip?: boolean } | null }
-export interface RoofS { kind?: string; mat?: string; pitch?: number; trim?: string }
+/** pitch in degrees; mat = a roof texture (our own addition, optional) */
+export interface RoofS { style?: string; mat?: string; pitch?: number; overhang?: number; color?: string }
 export interface LotS { id: number; name: string; kind: string; x: number; z: number; w: number; d: number; levels: number; gate: [number, number]; walls: WallS[]; floors: number[][]; palette: string[]; roof?: RoofS; home?: number }
 export interface ObjS { id: number; def: string; lot: number; level: number; x: number; z: number; y: number; rot: number; swatch: string; parent?: number; point?: [number, number]; state?: Record<string, number>; dirt?: number; broken?: boolean; fire?: number; label?: string }
 export interface StreetS { nodes: [number, number][]; edges: [number, number][] }
@@ -53,7 +54,7 @@ export interface OrderQ { id: number; act: string; name: string; icon: string; b
 export interface MenuLine { id: string; name: string; desc: string; icon: string; enabled: boolean; why: string | null; tone?: string; hint?: string; choices?: { id: string; name: string; desc: string; cost: number; enabled: boolean; why: string | null }[] }
 export interface MenuQ { title: string; actions: MenuLine[]; socials: MenuLine[] }
 
-export type SimEvent = { kind: string; [k: string]: unknown };
+export type SimEvent = { t: number; k: string; who?: number; to?: number; text?: string; [k: string]: any };
 export type Command = { cmd: string; [k: string]: unknown };
 export interface Reply<T = unknown> { ok: boolean; value: T; error?: string }
 

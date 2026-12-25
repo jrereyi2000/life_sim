@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(__dirname, '..');
-const wasmPath = () => ['release', 'debug'].map(p => path.join(root, 'target/wasm32-unknown-unknown', p, 'simffi.wasm')).find(p => fs.existsSync(p));
+const wasmPath = () => process.env.AW_WASM ?? ['release', 'debug'].map(p => path.join(root, 'target/wasm32-unknown-unknown', p, 'simffi.wasm')).find(p => fs.existsSync(p));
 
 /** All of data/ as one JSON object {"objects/seating.json": content}. */
 function bundle(): string {
@@ -15,7 +15,7 @@ function bundle(): string {
       else if (f.endsWith('.json')) out[r] = JSON.parse(fs.readFileSync(p, 'utf8'));
     }
   };
-  walk(path.join(root, 'data'), '');
+  walk(process.env.AW_DATA ?? path.join(root, 'data'), '');
   return JSON.stringify(out);
 }
 
@@ -57,5 +57,5 @@ export default defineConfig({
   base: './',
   plugins: [alderwick()],
   build: { target: 'es2022', chunkSizeWarningLimit: 4000, assetsDir: 'code' },
-  server: { port: 5173, host: '127.0.0.1', watch: { ignored: ['**/target/**', '**/shots/**'] } },
+  server: { hmr: !process.env.AW_NOHMR, port: 5173, host: '127.0.0.1', watch: { ignored: ['**/target/**', '**/shots/**'] } },
 });

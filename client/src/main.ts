@@ -24,7 +24,7 @@ async function start() {
   const bundle = await (await fetch('data.json')).json();
   // the start world: data/worlds/<name>.json
   const worlds = Object.keys(bundle).filter(k => k.startsWith('worlds/')), pick = `worlds/${url.get('world') ?? 'alderwick'}.json`;
-  if (!bundle.world && worlds.length) bundle.world = bundle[pick] ?? bundle[worlds[0]];
+  if (worlds.length) bundle.world = worlds.includes(pick) ? pick : worlds[0];
   say('Setting the clock');
   let mod: SimModule | null = null, sim: Sim | null = null;
   if (!url.has('mock')) {

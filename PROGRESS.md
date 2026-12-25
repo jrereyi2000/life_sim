@@ -26,3 +26,10 @@ Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, tools/wasm_hash.mjs.
 - Build: `cargo build --release`; wasm: `cargo build --release -p simffi --target wasm32-unknown-unknown`; look at a week: `target/release/simcli watch --days 7`; compare wasm: `node tools/wasm_hash.mjs 7 --compare`.
 - `--profile careful` = release speed with overflow and debug checks; use it for soaks.
 - Next: simcli soak and sweep (crates/simcli/src/soak.rs, test_room.rs), then crates/simcore/tests, then tune behaviour from the logs (sleep timing, cleaning time, couples), then docs/CONTENT.md.
+
+## Client
+Owner paths: client/** (not client/src/characters), root package.json, tools/start.mjs, tools/shots.
+- Run: `npm start` in the repo root (installs, compiles the wasm if older than crates/, serves on :5173). URL options: `?q=low|high|ultra`, `?mock` (canned house without the sim), `?webgl`, `?world=<name>`, `?set={"ao":false}` (override render/quality.ts).
+- Pictures: `node tools/shots/shot.mjs out.png --q=high --hour=19 --cam=x,z,dist,yaw,pitch,level --ui --js='...aw...'` (window.__aw, client/src/debug.ts). Headless Chromium crashes when WebGPU presents to a canvas, so `manual` mode renders off screen and lays the pixels over the view.
+- Map: sim/ (wasm bridge, fixed step + interpolation, mock) | render/ (materials, glb, objects, walls+cutaway, roof, field = room light on a 25 cm grid, ground, sky, shadow = soft sun shadows, view = renderer + post, camera, plants) | people/ (figures from snapshots, slots, posture transitions) | ui/ | build/ | world.ts ties it together.
+- State: rendering, cutaway, day/night, real sim and real characters work. Next: live-mode UI (ui/ui.ts is a stub), then build/buy mode, then polish.

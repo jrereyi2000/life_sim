@@ -6,7 +6,7 @@ interface Exports {
   aw_new(b: number, bl: number, seed: bigint): number; aw_load(b: number, bl: number, s: number, sl: number): number; aw_drop(h: number): void;
   aw_step(h: number, ticks: number): void; aw_text(h: number, outLen: number): number; aw_text_len(h: number): number;
   aw_command(h: number, p: number, n: number): number; aw_query(h: number, p: number, n: number): number;
-  aw_snapshot(h: number): number; aw_events(h: number): number; aw_save(h: number): number; aw_hash(h: number): bigint;
+  aw_snapshot(h: number): number; aw_events(h: number): number; aw_save(h: number): number; aw_ok(h: number): number; aw_hash(h: number): bigint;
 }
 
 /** The compiled simulation. One module can host several worlds. */
@@ -17,7 +17,7 @@ export class SimModule {
   static async load(wasmUrl: string, bundle: Record<string, unknown>): Promise<SimModule | null> {
     const r = await fetch(wasmUrl);
     if (!r.ok || !(r.headers.get('content-type') ?? '').includes('wasm')) return null;
-    const { instance } = await WebAssembly.instantiate(await r.arrayBuffer(), { env: {} });
+    const { instance } = await WebAssembly.instantiate(await r.arrayBuffer(), {});
     const x = instance.exports as unknown as Exports;
     const bytes = new TextEncoder().encode(JSON.stringify(bundle));
     const p = x.aw_alloc(bytes.length);
@@ -40,11 +40,11 @@ export class SimModule {
     return [p, b.length];
   }
 
-  /** A handle of 0 means failure; aw_text(0) then holds the reason. */
   private check(h: number): number {
-    if (h) return h;
+    if (this.x.aw_ok(h)) return h;
     let why = 'the world could not be started';
-    try { why = readText(this.x, 0) || why; } catch { /* no text for a null handle */ }
+    try { why = JSON.parse(readText(this.x, h)).error || why; } catch { /* keep the general reason */ }
+    this.x.aw_drop(h);
     throw new Error(why);
   }
 }

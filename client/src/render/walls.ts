@@ -46,6 +46,7 @@ export type SurfaceTable = Map<string, { color?: string; kind?: string }>;
 /** What a surface id from the data looks like: a known finish, a texture by name, or paint in the listed colour. */
 export function surfaceEntry(id: string, table: SurfaceTable, textures: Record<string, unknown>): MatEntry {
   if (id in PLAIN) return PLAIN[id];
+  if (id.startsWith('roof:')) { const [, tex, c] = id.split(':'); return { tex, tint: c ? '#' + new THREE.Color(c).multiplyScalar(2.6).getHexString() : '#ffffff' }; }
   if (id in NAMED) return NAMED[id];
   if (id in textures) return { tex: id };
   const t = table.get(id);

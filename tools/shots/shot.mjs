@@ -20,7 +20,7 @@ const p = await b.newPage({ viewport: { width: w, height: h } }), logs = new Map
 const log = t => logs.set(t, (logs.get(t) ?? 0) + 1);
 p.on('console', m => { if (['error', 'warning'].includes(m.type())) log(m.text().slice(0, 700)); }); p.on('pageerror', e => log('PAGE ' + e.message.slice(0, 500) + '\n' + (e.stack ?? '').split('\n').slice(1, 4).join('\n')));
 try {
-  const u = new URLSearchParams({ q: String(A.q ?? 'high'), manual: '1' }); if (!A.ui) u.set('noui', '1'); if (A.mock) u.set('mock', '1'); if (A.webgl) u.set('webgl', '1'); if (A.set) u.set('set', A.set); if (A.seed) u.set('seed', String(A.seed));
+  const u = new URLSearchParams({ q: String(A.q ?? 'high'), manual: '1' }); if (!A.ui) u.set('noui', '1'); if (A.mock) u.set('mock', '1'); if (A.webgl) u.set('webgl', '1'); if (A.world) u.set('world', A.world); if (A.set) u.set('set', A.set); if (A.seed) u.set('seed', String(A.seed));
   await p.goto(base + '?' + u, { timeout: 90000 });
   await p.waitForFunction(() => window.__aw?.ready, null, { timeout: 120000 });
   await p.evaluate(async A => {

@@ -82,6 +82,7 @@ export class World {
     this.ground.setTown(s.lots, s.street, s.objects);
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const l of s.lots) { x0 = Math.min(x0, l.x); x1 = Math.max(x1, l.x + l.w); z0 = Math.min(z0, l.z); z1 = Math.max(z1, l.z + l.d); }
     this.cam.bounds = { x0: x0 - 8, x1: x1 + 8, z0: z0 - 8, z1: z1 + 10 };
+    const sz = s.street.nodes.reduce((a, n) => a + n[1], 0) / Math.max(1, s.street.nodes.length); this.view.sky.south = sz < (z0 + z1) / 2 ? -1 : 1;
     this.people.sync(w.people); this.home = w;
     this.fieldAt = -1e9; this.aimWalls(true); this.view.dirtyLamps();
   }

@@ -25,6 +25,8 @@ export class Sky {
   readonly toSun = new THREE.Vector3(0, 1, 0);
   readonly sunE = new THREE.Color();
   exposure = 1;
+  /** +1 or -1: which way along z the noon sun stands, chosen so that the street fronts get it. */
+  south = 1;
   /** 0 by day, 1 at night: street lamps and windows. */
   night = 0;
   private uZen = uniform(new THREE.Color()); private uHor = uniform(new THREE.Color()); private uSun = uniform(new THREE.Color()); private uDir = uniform(new THREE.Vector3(0, 1, 0)); private uNight = uniform(0);
@@ -71,7 +73,7 @@ export class Sky {
     const day = (h - 5.6) / (20.6 - 5.6), up = day > 0 && day < 1;
     const t = up ? day : ((h < 12 ? h + 24 : h) - 20.6) / 9;
     const az = (t - 0.5) * 2.9, el = Math.sin(Math.PI * Math.min(1, Math.max(0, t))) * (up ? 0.98 : 0.8) + 0.1; // sunrise east (+x), noon from the south (+z)
-    this.toSun.set(-Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el) * 0.6).normalize();
+    this.toSun.set(-Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el) * 0.6 * this.south).normalize();
     const sunC = mixc(3), power = mixn(4);
     const edge = up ? Math.min(1, Math.min(t, 1 - t) * 18) : Math.min(1, Math.min(t, 1 - t) * 18);
     this.sun.color.copy(sunC); this.sun.intensity = power * edge;

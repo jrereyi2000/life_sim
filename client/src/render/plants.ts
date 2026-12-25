@@ -18,7 +18,7 @@ class B {
     for (let k = 0; k < 2; k++) {
       const a = new THREE.Vector3(r() - 0.5, (r() - 0.5) * 0.7, r() - 0.5).normalize(), b = a.clone().cross(new THREE.Vector3(r() - 0.5, r(), r() - 0.5)).normalize();
       const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => this.v(c.clone().addScaledVector(a, u * size / 2).addScaledVector(b, v * size / 2), n, (u + 1) / 2, (1 - v) / 2, shade));
-      this.idx.push(q[0], q[1], q[2], q[0], q[2], q[3]);
+      this.idx.push(q[0], q[1], q[2], q[0], q[2], q[3], q[2], q[1], q[0], q[3], q[2], q[0]); // both ways round, so that the shading normal never flips
     }
   }
   prim(): Prim { return { pos: new Float32Array(this.pos), nrm: new Int8Array(this.nrm), uv: new Float32Array(this.uv), col: new Uint8Array(this.col), idx: this.pos.length / 3 > 65535 ? new Uint32Array(this.idx) : new Uint16Array(this.idx) }; }

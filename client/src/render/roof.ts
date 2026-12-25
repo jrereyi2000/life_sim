@@ -22,9 +22,9 @@ function rects(w: number, d: number, on: (x: number, z: number) => boolean): R[]
   return out;
 }
 
-/** Roof over the rooms of storey `l` that have nothing above them. lot.roof = {kind: gable|hip|flat, mat, pitch}. */
+/** Roof over the rooms of storey `l` that have nothing above them. lot.roof = {style: gable|hip|flat|none, pitch (degrees), overhang, color, mat}. */
 export function buildRoof(lot: LotS, rooms: Rooms, l: number, gablePaint: string): QuadSet {
-  const out = new QuadSet(), kind = lot.roof?.kind ?? 'gable', mat = lot.roof?.mat || 'roof_shingle', pitch = lot.roof?.pitch ?? 0.62;
+  const out = new QuadSet(), kind = lot.roof?.style ?? 'gable', mat = `roof:${lot.roof?.mat || 'roof_shingle'}:${lot.roof?.color ?? ''}`, pitch = Math.tan(Math.min(60, lot.roof?.pitch ?? 32) * Math.PI / 180);
   if (kind === 'none') return out;
   const on = (x: number, z: number) => roomAt(rooms, l, x, z) > 0 && roomAt(rooms, l + 1, x, z) === 0;
   const rs = rects(lot.w, lot.d, on), y = l * 3 + 2.8, tile = out.get(mat), trim = out.get('trim');
@@ -46,7 +46,7 @@ export function buildRoof(lot: LotS, rooms: Rooms, l: number, gablePaint: string
     // a lean-to where a higher storey rises next to a narrow strip
     const alongX = r.x1 - r.x0 >= r.z1 - r.z0, L0 = alongX ? r.x0 : r.z0, L1 = alongX ? r.x1 : r.z1, S0 = alongX ? r.z0 : r.x0, S1 = alongX ? r.z1 : r.x1;
     const P = (a: number, h: number, s: number): V3 => (alongX ? [a, h, s] : [s, h, a]);
-    const T = 0.07, eave = 0.42, half = (S1 - S0) / 2 + T, mid = (S0 + S1) / 2, rise = half * pitch, th = 0.11;
+    const T = 0.07, eave = lot.roof?.overhang ?? 0.42, half = (S1 - S0) / 2 + T, mid = (S0 + S1) / 2, rise = half * pitch, th = 0.11;
     const quad = (q: Quads, a: V3, b: V3, c: V3, d: V3, uv: [number, number][]) => { if (alongX) q.quad(a, b, c, d, uv); else q.quad(b, a, d, c, [uv[1], uv[0], uv[3], uv[2]]); };
     if (kind === 'hip' && half * 2 < L1 - L0 + 0.5) {
       const a0 = L0 - T - eave, a1 = L1 + T + eave, r0a = a0 + half + eave, r1a = a1 - half - eave, yl = y - eave * pitch, yt = y + rise, sl = Math.hypot(half + eave, rise + eave * pitch);

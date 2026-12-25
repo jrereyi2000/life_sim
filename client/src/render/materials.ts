@@ -79,7 +79,7 @@ export class MaterialLibrary {
       } else if (on) { m.emissiveNode = col.mul(e.glow * 0.55).mul(this.glowGain); }
       else if (e.tex.startsWith('screen')) { m.colorNode = vec3(0.008, 0.009, 0.011); m.roughnessNode = float(0.12); }
     }
-    if (L.alpha) { m.alphaTest = 0.42; m.opacityNode = A.a; m.side = THREE.DoubleSide; }
+    if (L.alpha) { m.alphaTest = 0.42; m.opacityNode = A.a; m.side = e.tex.startsWith('leaves') ? THREE.FrontSide : THREE.DoubleSide; }
     if (e.add) { m.blending = THREE.AdditiveBlending; m.transparent = true; m.depthWrite = false; m.alphaTest = 0; }
     if (e.glass !== undefined) {
       m.transparent = true; m.opacity = e.glass; m.depthWrite = false; m.roughnessNode = float(e.rough ?? 0.08).clamp(0.04, 1);
