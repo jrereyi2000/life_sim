@@ -14,6 +14,12 @@ Level 1 (crates/simcore, simffi, simcli) and, in parallel, assets for level 2 (t
 - Source animation packs (CC0, only these two pages): opengameart.org/content/universal-animation-library and -library-2. Unzip outside the repo in ~/dl/ual1 and ~/dl/ual2.
 - Headless Chromium has software WebGPU: launch args `--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --enable-unsafe-swiftshader`. No real GPU: never quote frame rates from here.
 
+## Objects
+Owner: tools/blender/objects, assets/objects, assets/items, assets/town, assets/textures. How: one `cat_*.py` per category, `@model('id')` functions; `kit/` = mesh kernel.
+- Build: `~/venv/bin/python tools/blender/objects/build.py [ids|cat:hobby]`; check: `check.py [ids]`; contact sheet: `sheet.py out.jpg cat:hobby`; colours per swatch: `swatches.py` (run it after edits, writes assets/objects/swatches.json).
+- State: all categories done except outdoor, venue, mailbox, smoke_alarm.
+- Next: cat_outdoor.py, then cat_venue.py, missing items + crops in 3 stages, town dressing (assets/town), then characters polish.
+
 ## Characters
 Owner: tools/blender/characters, assets/characters, assets/anims, client/src/characters, client/charlab.html, docs/SKELETON.md (names, schema, API, how to test).
 - State: body, 131 clips, 61 wardrobe parts (clothes, shoes, 12 hair styles, beards, brows, lashes, glasses, hats), runtime (CharacterFactory, Person3D) and lab page work, in WebGPU and WebGL.

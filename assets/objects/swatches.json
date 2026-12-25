@@ -83,6 +83,10 @@
     "plastic:grille": {"tex":"plastic","tint":"#3a3a3d"},
     "metal:street": {"tex":"metal_cast","tint":"#33403c","metal":0.4},
     "ceramic:lamp": {"tex":"ceramic","tint":"#5f7f86"},
+    "rubber:belt": {"tex":"rubber","tint":"#1f2022"},
+    "leather:pad": {"tex":"leather","tint":"#2d2b2b"},
+    "fabric:felt": {"tex":"velvet","tint":"#a03030"},
+    "fabric:sofa": {"tex":"linen","tint":"#ffffff"},
     "paper:pages": {"tex":"paper","tint":"#fff6e2"},
     "food:*": {"tex":"food","tint":"#ffffff","rough":0.8},
     "food:wet": {"tex":"food","tint":"#ffffff","rough":0.35,"coat":0.5,"normal":0.5},
@@ -653,6 +657,12 @@
     "mailbox": {
       "black": {
         "paint:body": {"tex":"lacquer","tint":"#2c2d30"}
+      }
+    },
+    "weight_bench": {
+      "red": {
+        "leather:pad": {"tex":"leather","tint":"#2d2b2b"},
+        "paint:body": {"tex":"lacquer","tint":"#b33c30"}
       }
     }
   }
