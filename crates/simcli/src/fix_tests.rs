@@ -545,9 +545,10 @@ fn career_after(seed: u64, name: &str, days: u32, played: bool) -> (i32, i32, f3
 #[test]
 fn playing_beats_watching() {
     let (mut alone, mut played) = ((0, 0), (0, 0));
+    let days = std::env::var("DAYS").ok().and_then(|d| d.parse().ok()).unwrap_or(12);
     for (seed, name) in [(1, "Priya"), (3, "Maren"), (5, "Tobias")] {
-        let a = career_after(seed, name, 12, false);
-        let b = career_after(seed, name, 12, true);
+        let a = career_after(seed, name, days, false);
+        let b = career_after(seed, name, days, true);
         println!("seed {seed} {name}: alone {a:?} played {b:?}");
         alone = (alone.0 + a.0, alone.1 + a.1);
         played = (played.0 + b.0, played.1 + b.1);

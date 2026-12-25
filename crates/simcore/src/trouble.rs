@@ -117,7 +117,7 @@ impl World {
             let loyal = [a, b].iter().filter(|x| self.p(**x).has(d.trait_("loyal")) || self.p(**x).has(d.trait_("romantic"))).count() as f32;
             let r = &mut self.rels[i];
             if !kept {
-                r.romance -= (0.9 + (r.romance - 35.0).max(0.0) * 0.035) / (1.0 + 0.5 * loyal);
+                r.romance -= (0.3 + (r.romance - 32.0).max(0.0) * 0.045) / (1.0 + 0.5 * loyal);
             } else if r.romance > 80.0 {
                 r.romance -= (r.romance - 80.0) * 0.1;
             }
