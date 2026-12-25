@@ -1,4 +1,5 @@
 //! Alderwick's rules: a deterministic life simulation. See docs/ARCHITECTURE.md and docs/API.md.
+pub mod audit;
 pub mod body;
 pub mod bond;
 pub mod build;

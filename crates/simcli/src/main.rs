@@ -123,7 +123,7 @@ fn run(cmd: &str, a: &Args) -> Result<(), String> {
             let q = a.0.get(1).ok_or("what?")?;
             println!("{}", if q == "snapshot" { s.snapshot() } else { serde_json::to_string_pretty(&s.query(q)?).unwrap() });
         }
-        "sweep" => test_room::sweep(d, a.has("verbose"))?,
+        "sweep" => test_room::sweep(d, a.has("verbose"), a.get("only").unwrap_or(""))?,
         "soak" => soak::run(d, a),
         _ => return Err(format!("there is no command \"{cmd}\"\n{HELP}")),
     }
