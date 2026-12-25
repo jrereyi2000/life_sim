@@ -38,7 +38,7 @@ export function makeMaterials(t: CharacterTextures, tier: Tier): CharacterMateri
   // ---- cloth. uv in metres; aux: x pattern, y roughness, z weave (0 smooth, .5 linen, 1 knit), w second tint zone strength
   const clothCol = Fn(() => {
     const c = tint(), p = floor(aux.x.mul(16).add(.5)), u = uv(), dark = c.mul(.55).add(.02), pale = mix(c, vec3(.86, .84, .79), .75);
-    const strp = step(.5, fract(u.y.mul(22))), check = max(step(.6, fract(u.x.mul(14))), step(.6, fract(u.y.mul(14)))).mul(.5).add(step(.93, fract(u.x.mul(14).add(.2))).mul(.3)), g = fract(u.mul(16)).sub(.5), dots = smoothstep(.17, .13, length(g)), pin = smoothstep(.06, .03, abs(fract(u.x.mul(40)).sub(.5)));
+    const strp = step(.5, fract(u.y.mul(22))), check = max(step(.6, fract(u.x.mul(14))), step(.6, fract(u.y.mul(14)))).mul(.5).add(step(.93, fract(u.x.mul(14).add(.2))).mul(.3)), g = fract(u.mul(16)).sub(.5), dots = smoothstep(.17, .13, length(g)), pin = smoothstep(-.1, .5, sin(u.x.mul(290)));
     const is = (k: number) => step(abs(p.sub(k)), .25);
     let r: any = c; r = mix(r, pale, strp.mul(is(1))); r = mix(r, dark, check.mul(is(2))); r = mix(r, pale, dots.mul(is(3))); r = mix(r, pale, pin.mul(is(4)).mul(.6)); return r;
   });
@@ -55,7 +55,7 @@ export function makeMaterials(t: CharacterTextures, tier: Tier): CharacterMateri
     hair.colorNode = col; hair.opacityNode = al; hair.alphaTest = .42; hair.side = THREE.DoubleSide; hair.roughnessNode = float(.52); if (hi) { hair.tintNode = col; hair.shiftNode = strand.sub(.5).mul(.22).sub(.06); } }
   // ---- eyes: uv is the direction seen from the eye's front, aux.x = 1 on the front half
   const iris = Fn(() => {
-    const d = uv().sub(.5).mul(2), r = length(d), a = atan(d.y, d.x), R = float(.47), q = r.div(R), fib = sin(a.mul(31)).mul(.5).add(sin(a.mul(57).add(q.mul(4))).mul(.5)).mul(.5).add(.5), c = tint();
+    const d = uv().sub(.5).mul(2), r = length(d), a = atan(d.y, d.x), R = float(.54), q = r.div(R), fib = sin(a.mul(31)).mul(.5).add(sin(a.mul(57).add(q.mul(4))).mul(.5)).mul(.5).add(.5), c = tint();
     const ring = smoothstep(.80, 1.0, q), pup = smoothstep(.36, .42, q), body = c.mul(mix(float(.65), float(1.65), fib.mul(.5).add(smoothstep(.95, .45, q).mul(.5)))).mul(mix(float(1), float(.22), ring)).mul(mix(float(1.35), float(.8), smoothstep(-.4, .5, d.y))).mul(pup).add(.002);
     const white = mix(vec3(.80, .765, .73), vec3(.62, .40, .34), smoothstep(.62, 1.05, r).mul(.55)).mul(float(1).sub(smoothstep(.1, .62, d.y).mul(.42)));
     return mix(body, white, max(smoothstep(.96, 1.06, q), float(1).sub(aux.x)));

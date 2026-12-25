@@ -8,7 +8,7 @@ SK = S.F[(S.part[S.F] == 0).all(1)]; NV = normals(SV, S.F); SKV = np.unique(SK);
 ARM = toT(np.abs(SV) * [1, 1, 1], 'upperarm_l'); ARM = toT(np.stack([np.abs(SV[:, 0]), SV[:, 1], SV[:, 2]], 1), 'upperarm_l')[:, 0]   # shoulder .19, elbow .466, wrist .739
 isarm = lambda P: toT(np.stack([np.abs(P[:, 0]), P[:, 1], P[:, 2]], 1), 'upperarm_l')
 wsum = lambda *ns: sum(W[:, IX[n + e]] if n + e in IX else 0 for n in ns for e in ('_l', '_r', ''))
-AW = wsum('upperarm', 'lowerarm', 'upperarm_twist_01', 'lowerarm_twist_01', 'hand')   # arm share
+AW = wsum('upperarm', 'lowerarm', 'upperarm_twist_01', 'lowerarm_twist_01', 'hand', *[f'{f}_0{i}' for f in ('index', 'middle', 'ring', 'pinky', 'thumb') for i in (1, 2, 3)])   # arm share
 LW = wsum('thigh', 'calf', 'thigh_twist_01', 'foot', 'ball')
 class M:
     """mesh under construction: V, T, bind (n,3), bw (n,3), attribute dict"""
