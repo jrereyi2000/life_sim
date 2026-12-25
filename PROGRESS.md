@@ -48,9 +48,9 @@ Owner paths: client/** (not client/src/characters), root package.json, tools/sta
 - To be safe from half-built sims of others: serve with `AW_NOHMR=1 AW_WASM=/tmp/copy.wasm AW_DATA=/tmp/copy_of_data npx vite --port 5300` in client/.
 - Map: sim/ (wasm bridge, loop, mock) | render/ (materials, glb, objects, walls+cutaway, roof, field = room light, ground, sky, shadow, screens = moving TV pictures, view = renderer + post, camera, studio = thumbnails) | people/ (figures from snapshots; `Shift` = sitting, lying, getting up) | creator/ (mirror room: stage = 3D studio, sliders, creator = pages) | ui/ (ui, panel, homes = households, voice = babble) | build/ | world.ts ties it together (`takeover` = something else draws the screen).
 - Check: `node tools/shots/smoke.mjs [--port=] [--shots=/tmp] [--only=live,build,saves,creator]` plays with a real mouse, parts in parallel.
-- State: 1 fixes done, 2 creator done (family ties are sent as `ties` in create_household; the sim refuses that field so far and the creator then goes on without them).
+- State: town drawing done (render/town.ts = cars, bins, shop fronts, name boards; render/ground.ts = roads, crossings, pond, hills; render/field.ts = room light per lot in one array texture, `work(ms)` a few ms per frame; render/shadow.ts = nested sun shadow squares). Shaders may read only 16 textures: count before adding lamps or shadow rings. Build/buy level 3 done (smoke parts build, build2 run in `first_house`).
 - Seen only on a software renderer so far: frame rates on real graphics cards are unmeasured, and WebGPU presenting to a real canvas is untested.
-- Exact next step: order in the client task: 3 build/buy level 3, 4 benchmark, 5 town drawing, 6 town UI, 7 accessibility, 8 ultra polish.
+- Exact next step: 3 benchmark (`?bench=1`), 4 town UI, 5 replays, 6 accessibility, 7 rendering quality, 8 smoke.
 
 ## Level 4 (sim)
 Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, tools/town/**.

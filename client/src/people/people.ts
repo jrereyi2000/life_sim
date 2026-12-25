@@ -30,7 +30,7 @@ export function pegDoll(p: WorldPerson): Figure {
 /** Sitting down, lying down, getting up. The clips travel by themselves, so the figure stands still at the seat while one plays.
  *  The sim is a little quicker than that; the picture finishes the movement and then catches up. Seconds are seconds of play. */
 interface Shift { key: string; up: boolean; lie: boolean; t0: number; from: THREE.Vector3; yaw0: number; seat: THREE.Vector3; yaw: number; edge: THREE.Vector3; eyaw: number; mirror: boolean; step: number; slide: number; scoot: number; chair: number; extra: number; part: string; age: number; fade: number }
-interface Actor { id: number; fig: Figure; info: WorldPerson; outfit: string; shift: Shift | null; seatWas: { p: Placed; pos: THREE.Vector3; yaw: number; lie: boolean; mirror: boolean } | null; key: string; shown: THREE.Vector3; yaw: number; state: AnimState; held: [string | null, string | null]; chair: number; real: boolean; hidden: boolean; mirror: boolean; waits?: boolean; cover?: THREE.Mesh | null; tucked?: boolean; abed?: number }
+interface Actor { id: number; fig: Figure; info: WorldPerson; outfit: string; shift: Shift | null; seatWas: { p: Placed; pos: THREE.Vector3; yaw: number; lie: boolean; mirror: boolean } | null; key: string; shown: THREE.Vector3; yaw: number; state: AnimState; held: [string | null, string | null]; chair: number; real: boolean; hidden: boolean; mirror: boolean; waits?: boolean; cover?: THREE.Mesh | null; tucked?: boolean; abed?: number; away?: number }
 
 const wrap = (d: number) => { d %= Math.PI * 2; return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d; };
 const ease = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
@@ -41,6 +41,8 @@ export class PeopleLayer {
   make: FigureMaker = pegDoll;
   /** Seconds of play in a second of drawing: 0 while the clock stands still, 3 or 8 when time flies. */
   pace = 1;
+  /** New bodies in one frame. */
+  perFrame = 1;
   /** Hides people on storeys that are not shown. */
   visible: (x: number, z: number, level: number) => boolean = () => true;
   /** Item models for hands: (model) -> object, or null while loading. */
@@ -64,20 +66,21 @@ export class PeopleLayer {
   private info = new Map<number, WorldPerson>();
 
   update(dt: number, now: number, list: LivePerson[]) {
-    dt = Math.min(dt * this.pace, 0.1); const seen = new Set<number>();
+    dt = Math.min(dt * this.pace, 0.1); this.last = list; const seen = new Set<number>(); let made = 0;
     for (const L of list) {
       const s = L.b, info = this.info.get(s.id); if (!info) continue;
       seen.add(s.id);
-      let a = this.actors.get(s.id);
+      let a = this.actors.get(s.id); const vis = !s.out && this.visible(L.x, L.z, s.l);
       if (!a) {
+        if (!vis || made >= this.perFrame) { seen.delete(s.id); continue; } made++; // bodies are only made for people in view, one at a time
         const st: AnimState = { pos: new THREE.Vector3(L.x, L.y, L.z), yaw: L.yaw, speed: 0, clip: 'idle', clipTime: 0, loop: true, upperClip: null, upperTime: 0, posture: 'stand', hips: null, hands: {}, look: null, mood: s.mood, moodStrength: s.ms, heldR: null, heldL: null };
         const fig = this.make(info, s.outfit ?? 'everyday');
         a = { id: s.id, fig, info, outfit: s.outfit ?? '', shift: null, seatWas: null, key: '', shown: st.pos.clone(), yaw: L.yaw, state: st, held: [null, null], chair: 0, real: this.make !== pegDoll, hidden: false, mirror: false };
         this.actors.set(s.id, a); this.group.add(fig.object);
       }
       if ((s.outfit ?? '') !== a.outfit) { a.outfit = s.outfit ?? ''; a.fig.wear?.(a.outfit); }
+      if (!vis) { a.fig.object.visible = false; a.hidden = true; if (a.cover) a.cover.visible = false; a.away = (a.away ?? 0) + dt; if (a.away > 40 && this.actors.size > 24) seen.delete(s.id); continue; } a.away = 0;
       this.pose(a, L, now, dt);
-      const vis = !s.out && this.visible(L.x, L.z, s.l);
       a.fig.object.visible = vis; a.hidden = !vis;
       const bed = a.state.posture === 'lie' && a.state.clip === 'sleep' ? this.slot(s.slot)?.p : null;
       if (bed?.def.tags.includes('bed')) { // tucked in
@@ -208,5 +211,6 @@ export class PeopleLayer {
     }
     return best;
   }
-  at(id: number): THREE.Vector3 | null { return this.actors.get(id)?.shown ?? null; }
+  at(id: number): THREE.Vector3 | null { const a = this.actors.get(id); if (a && !a.hidden) return a.shown; const l = this.last.find(x => x.b.id === id); return l ? new THREE.Vector3(l.x, l.y, l.z) : null; }
+  private last: LivePerson[] = [];
 }

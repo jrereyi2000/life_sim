@@ -51,7 +51,7 @@ export class World {
     this.cam = new CameraRig(this.view.camera, canvas);
     this.cam.blocked = p => this.solid(p);
     this.objects.visible = p => this.objectShown(p);
-    this.people.visible = (x, z, l) => this.levelShown(x, z, l);
+    this.people.visible = (x, z, l) => this.personShown(x, z, l);
     this.people.item = m => this.itemMesh(m);
   }
 
@@ -187,6 +187,11 @@ export class World {
   // ---- what is shown
   lotAt(x: number, z: number): LotS | undefined { return this.loop.static.lots.find(l => x >= l.x && z >= l.z && x < l.x + l.w && z < l.z + l.d); }
   levelShown(x: number, z: number, level: number): boolean { const l = this.lotAt(x, z); return !l || l.id !== this.activeLot || level <= this.cam.level || this.showRoof; }
+  /** People are drawn within a stone's throw, and indoors only where one can see in. */
+  private personShown(x: number, z: number, l: number): boolean {
+    if (Math.hypot(x - this.cam.target.x, z - this.cam.target.z) > Math.max(55, this.cam.dist * 1.1)) return false; const lot = this.lotAt(x, z); if (!lot) return true;
+    if ((lot.id !== this.activeLot || this.showRoof) && this.lotFar(lot.id) > 30 && roomAt(this.field.rooms.get(lot.id)!, l, x - lot.x, z - lot.z)) return false; return this.levelShown(x, z, l);
+  }
   private objectShown(p: Placed): boolean {
     if (p.s.lot === this.activeLot && !this.showRoof && p.level > this.cam.level) return false;
     if (p.inside && (p.s.lot !== this.activeLot || this.showRoof) && this.lotFar(p.s.lot) > 30) return false; // nobody can see into a house from there
@@ -241,7 +246,7 @@ export class World {
     this.objects.refresh(view.camera, cam.target);
     this.objects.update(dt, minute);
     if (!this.looseKey) this.placeItems(loop.b);
-    this.people.pace = loop.pace; this.people.update(dt, loop.now, loop.people());
+    this.people.perFrame = this.instant ? 99 : 1; this.people.pace = loop.pace; this.people.update(dt, loop.now, loop.people());
     this.ground.update(view.camera.position, cam.target, cam.dist);
     // lamps and soft light
     this.effects.sources = this.objects.sources(); this.effects.update(this.reducedMotion ? dt * 0.4 : dt, view.camera);
