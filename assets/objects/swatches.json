@@ -83,6 +83,7 @@
     "plastic:grille": {"tex":"plastic","tint":"#3a3a3d"},
     "metal:street": {"tex":"metal_cast","tint":"#33403c","metal":0.4},
     "ceramic:lamp": {"tex":"ceramic","tint":"#5f7f86"},
+    "paper:runner": {"tex":"paper","tint":"#ffffff"},
     "paint:core": {"tex":"lacquer","tint":"#26361c"},
     "fabric:rope": {"tex":"knit","tint":"#c9b48c"},
     "rubber:belt": {"tex":"rubber","tint":"#1f2022"},
