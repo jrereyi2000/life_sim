@@ -3,7 +3,7 @@ import type { Command, Reply, Sim, SimEvent, SnapObj, SnapPerson, Snapshot, Stat
 /** Ticks per real second for speeds 0..3. */
 export const RATES = [0, 10, 30, 80];
 
-export interface LivePerson { a: SnapPerson; b: SnapPerson; x: number; y: number; z: number; yaw: number }
+export interface LivePerson { a: SnapPerson; b: SnapPerson; x: number; y: number; z: number; yaw: number; /** height of the floor under them */ l3: number }
 
 type Listener = { snapshot?: (s: Snapshot) => void; static?: (s: StaticS, w: WorldQ) => void; events?: (e: SimEvent[]) => void };
 
@@ -87,6 +87,8 @@ export class SimLoop {
     this.hear.forEach(h => h.snapshot?.(this.b));
     return r;
   }
+  /** Seconds of play in a real second. */
+  get pace() { return this.paused ? 0 : RATES[this.speed] / 10; }
   query<T = unknown>(q: Record<string, unknown>): T { return this.sim.query<T>(q); }
 
   people(): LivePerson[] {
@@ -97,7 +99,7 @@ export class SimLoop {
       let d = (b.yaw - a.yaw) % (Math.PI * 2);
       if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2;
       const ya = (a.y ?? 0) + a.l * 3, yb = (b.y ?? 0) + b.l * 3;
-      return { a, b, x: a.x + (b.x - a.x) * k, y: Math.abs(ya - yb) > 1 ? yb : ya + (yb - ya) * k, z: a.z + (b.z - a.z) * k, yaw: a.yaw + d * k };
+      return { a, b, x: a.x + (b.x - a.x) * k, y: Math.abs(ya - yb) > 1 ? yb : ya + (yb - ya) * k, z: a.z + (b.z - a.z) * k, yaw: a.yaw + d * k, l3: b.l * 3 };
     });
   }
 }

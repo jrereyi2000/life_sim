@@ -89,6 +89,8 @@ export class World {
     this.fieldAt = -1e9; this.aimWalls(true); this.view.dirtyLamps();
   }
   home!: WorldQ;
+  /** The character module (factory, sliders, wardrobe lists), once it is loaded. */
+  cast: any = null;
 
   /** Openings face the room (or the bigger side) so that handles and sills are where they belong. */
   private openingYaw(lot: LotS, l: number, dir: number, x: number, z: number): number {
@@ -215,7 +217,7 @@ export class World {
     this.objects.refresh(view.camera.position);
     this.objects.update(dt, minute);
     if (!this.looseKey) this.placeItems(loop.b);
-    this.people.update(dt, loop.now, loop.people());
+    this.people.pace = loop.pace; this.people.update(dt, loop.now, loop.people());
     this.ground.update(view.camera.position, cam.target, cam.dist);
     // lamps and soft light
     this.effects.sources = this.objects.sources(); this.effects.update(this.reducedMotion ? dt * 0.4 : dt, view.camera);

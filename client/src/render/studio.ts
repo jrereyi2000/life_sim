@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { pmremTexture } from './tsl';
 import type { World } from '../world';
 import { joinParts } from './glb';
-import type { AnimState } from '../people/people';
+import type { AnimState, Figure } from '../people/people';
 import type { WorldPerson } from '../sim/types';
 
 /** Small pictures made from the real models: catalogue thumbnails and people's portraits. One at a time, between frames. */
@@ -59,8 +59,8 @@ export class Studio {
 
   portrait(p: WorldPerson, outfit = 'everyday'): Promise<string> {
     return this.queue(`p:${p.id}:${p.stage}:${outfit}:${JSON.stringify(p.appearance)}`, async () => {
-      const f = this.world.people.make(p, outfit), tall = p.stage === 'child' ? 1.25 : p.stage === 'toddler' ? 0.85 : p.stage === 'baby' ? 0.55 : 1.62;
-      const s: AnimState = { pos: new THREE.Vector3(0, 0, 0), yaw: 0.25, speed: 0, clip: 'idle_happy', clipTime: 0.7, loop: true, upperClip: null, upperTime: 0, posture: 'stand', hips: null, hands: {}, look: null, mood: 'happy', moodStrength: 1, heldR: null, heldL: null };
+      const f = this.world.people.make(p, outfit) as Figure & { forceLod?: number | null }, tall = p.stage === 'child' ? 1.25 : p.stage === 'toddler' ? 0.85 : p.stage === 'baby' ? 0.55 : 1.62;
+      f.forceLod = 0; const s: AnimState = { pos: new THREE.Vector3(0, 0, 0), yaw: 0.25, speed: 0, clip: 'idle_happy', clipTime: 0.7, loop: true, upperClip: null, upperTime: 0, posture: 'stand', hips: null, hands: {}, look: null, mood: 'happy', moodStrength: 1, heldR: null, heldL: null };
       for (let i = 0; i < 20; i++) f.update(0.05, s);
       const box = new THREE.Box3(); f.object.updateMatrixWorld(true); box.setFromObject(f.object); const top = Number.isFinite(box.max.y) && box.max.y > 0.3 ? Math.min(box.max.y, 2.1) : tall, eye = top - 0.17;
       this.cam.fov = 24; this.cam.position.set(0.12, eye + 0.03, 1.28); this.cam.lookAt(0, eye - 0.035, 0); this.cam.updateProjectionMatrix();

@@ -27,7 +27,10 @@ export function pegDoll(p: WorldPerson): Figure {
   }, dispose() { g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); } };
 }
 
-interface Actor { id: number; fig: Figure; info: WorldPerson; outfit: string; from: { p: THREE.Vector3; yaw: number; key: string } | null; shown: THREE.Vector3; yaw: number; state: AnimState; held: [string | null, string | null]; scoot: number; chair: number; real: boolean; hidden: boolean; cover?: THREE.Mesh | null; tucked?: boolean; abed?: number }
+/** Sitting down, lying down, getting up. The clips travel by themselves, so the figure stands still at the seat while one plays.
+ *  The sim is a little quicker than that; the picture finishes the movement and then catches up. Seconds are seconds of play. */
+interface Shift { key: string; up: boolean; lie: boolean; t0: number; from: THREE.Vector3; yaw0: number; seat: THREE.Vector3; yaw: number; edge: THREE.Vector3; eyaw: number; mirror: boolean; step: number; slide: number; scoot: number; chair: number; extra: number; part: string; age: number; fade: number }
+interface Actor { id: number; fig: Figure; info: WorldPerson; outfit: string; shift: Shift | null; seatWas: { p: Placed; pos: THREE.Vector3; yaw: number; lie: boolean; mirror: boolean } | null; key: string; shown: THREE.Vector3; yaw: number; state: AnimState; held: [string | null, string | null]; chair: number; real: boolean; hidden: boolean; mirror: boolean; waits?: boolean; cover?: THREE.Mesh | null; tucked?: boolean; abed?: number }
 
 const wrap = (d: number) => { d %= Math.PI * 2; return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d; };
 const ease = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
@@ -36,6 +39,8 @@ export class PeopleLayer {
   readonly group = new THREE.Group();
   readonly actors = new Map<number, Actor>();
   make: FigureMaker = pegDoll;
+  /** Seconds of play in a second of drawing: 0 while the clock stands still, 3 or 8 when time flies. */
+  pace = 1;
   /** Hides people on storeys that are not shown. */
   visible: (x: number, z: number, level: number) => boolean = () => true;
   /** Item models for hands: (model) -> object, or null while loading. */
@@ -59,7 +64,7 @@ export class PeopleLayer {
   private info = new Map<number, WorldPerson>();
 
   update(dt: number, now: number, list: LivePerson[]) {
-    const seen = new Set<number>();
+    dt = Math.min(dt * this.pace, 0.1); const seen = new Set<number>();
     for (const L of list) {
       const s = L.b, info = this.info.get(s.id); if (!info) continue;
       seen.add(s.id);
@@ -67,7 +72,7 @@ export class PeopleLayer {
       if (!a) {
         const st: AnimState = { pos: new THREE.Vector3(L.x, L.y, L.z), yaw: L.yaw, speed: 0, clip: 'idle', clipTime: 0, loop: true, upperClip: null, upperTime: 0, posture: 'stand', hips: null, hands: {}, look: null, mood: s.mood, moodStrength: s.ms, heldR: null, heldL: null };
         const fig = this.make(info, s.outfit ?? 'everyday');
-        a = { id: s.id, fig, info, outfit: s.outfit ?? '', from: null, shown: st.pos.clone(), yaw: L.yaw, state: st, held: [null, null], scoot: 0, chair: 0, real: this.make !== pegDoll, hidden: false };
+        a = { id: s.id, fig, info, outfit: s.outfit ?? '', shift: null, seatWas: null, key: '', shown: st.pos.clone(), yaw: L.yaw, state: st, held: [null, null], chair: 0, real: this.make !== pegDoll, hidden: false, mirror: false };
         this.actors.set(s.id, a); this.group.add(fig.object);
       }
       if ((s.outfit ?? '') !== a.outfit) { a.outfit = s.outfit ?? ''; a.fig.wear?.(a.outfit); }
@@ -100,55 +105,71 @@ export class PeopleLayer {
 
   private uncover(a: Actor) { a.cover?.removeFromParent(); a.cover?.geometry.dispose(); a.cover = null; }
 
-  private pose(a: Actor, L: LivePerson, now: number, dt: number) {
-    const s = L.b, st = a.state, target = new THREE.Vector3(L.x, L.y, L.z);
-    const slot = this.slot(s.slot), tr = s.tr, inTr = tr && now < tr.t0 + tr.dur;
-    let post = s.post, k = 1;
-    if (tr) {
-      const key = `${tr.to}${tr.t0}`;
-      if (a.from?.key !== key) a.from = { p: a.shown.clone(), yaw: a.yaw, key };
-      k = Math.min(1, Math.max(0, (now - tr.t0) / Math.max(1, tr.dur)));
-    } else a.from = null;
-    let chairGoal = 0;
-    const scoot = slot?.p.def.scoot ?? 0;
-    st.hips = null; st.hands = {}; st.look = s.look ? new THREE.Vector3(s.look[0], s.look[1], s.look[2]) : null;
-    if (tr && a.from && inTr) {
-      const f = a.from;
-      if (tr.to !== 'stand' && slot) {
-        // step in front of the seat, turn round, then lower the hips
-        const fwd = new THREE.Vector3(Math.sin(slot.yaw), 0, Math.cos(slot.yaw)), lie = tr.to === 'lie';
-        const seat = slot.pos.clone().setY(L.y);
-        if (lie) { // edge of the bed on the near side, then swing the legs up
-          const side = f.p.clone().sub(seat).setY(0), right = new THREE.Vector3(fwd.z, 0, -fwd.x), sgn = Math.sign(side.dot(right)) || 1, edge = seat.clone().addScaledVector(right, sgn * Math.min(0.42, slot.p.def.size[0] / 2 - 0.12)), eyaw = Math.atan2(right.x * sgn, right.z * sgn);
-          const q1 = ease(k / 0.3), q2 = ease((k - 0.45) / 0.55);
-          target.copy(f.p).lerp(edge, q1).lerp(seat, q2); a.yaw = f.yaw + wrap(eyaw - f.yaw) * q1; a.yaw += wrap(slot.yaw - a.yaw) * q2;
-          st.clip = k < 0.45 ? 'sit_down' : 'lie_down'; st.clipTime = k < 0.45 ? k / 0.45 * 1.6 : (k - 0.45) / 0.55 * 2.2; st.loop = false; post = k < 0.28 ? 'stand' : k < 0.55 ? 'sit' : 'lie';
-          st.hips = post === 'stand' ? null : new THREE.Vector3(target.x, L.y + (slot.pos.y - L.y), target.z);
-        } else {
-          const back = slot.p.def.scoot ? 0.1 : 0.32, front = seat.clone().addScaledVector(fwd, back);
-          const q1 = ease(k / 0.42), q2 = ease((k - 0.4) / 0.5);
-          target.copy(f.p).lerp(front, q1).lerp(seat, q2); a.yaw = f.yaw + wrap(slot.yaw - f.yaw) * ease(k / 0.5);
-          if (scoot) { const out = ease(k / 0.18) * (1 - ease((k - 0.8) / 0.2)); chairGoal = out; target.addScaledVector(fwd, -scoot * out * q1); }
-          st.clip = 'sit_down'; st.clipTime = Math.max(0, (k - 0.36) / 0.64) * 1.6; st.loop = false; post = k < 0.4 ? 'stand' : 'sit';
-          if (k < 0.36) { st.clip = 'walk'; st.clipTime = k * 2; st.loop = true; }
-          st.hips = post === 'sit' ? new THREE.Vector3(target.x, L.y + (slot.pos.y - L.y) + (1 - q2) * 0.42, target.z) : null;
-        }
-      } else {
-        const q = ease((k - 0.35) / 0.65), was = f.p; target.copy(was).lerp(new THREE.Vector3(L.x, L.y, L.z), q); a.yaw = f.yaw + wrap(L.yaw - f.yaw) * q;
-        st.clip = s.post === 'lie' ? 'get_up' : 'stand_up'; st.clipTime = k * 1.3; st.loop = false; post = k < 0.45 ? s.post : 'stand';
-        const sl = this.slot(s.slot) ?? null; if (sl && post !== 'stand') st.hips = sl.pos.clone();
-        if (a.chair) chairGoal = 1 - ease((k - 0.7) / 0.3);
+  /** Where the figure is during a change of posture; false when it is over. */
+  private shiftPose(a: Actor, h: Shift, now: number, dt: number, target: THREE.Vector3, floor: number): boolean {
+    const st = a.state, whole = h.step + 1.4 + (h.lie ? 2.15 : h.slide), g = Math.min((now - h.t0) / 10, !h.up && a.waits ? whole - 0.001 : 1e9), fwd = new THREE.Vector3(Math.sin(h.yaw), 0, Math.cos(h.yaw)), out = new THREE.Vector3(Math.sin(h.eyaw), 0, Math.cos(h.eyaw));
+    // sitting happens on the seat, or on the edge of the bed
+    const sit = h.lie ? h.edge : h.seat, face = h.lie ? out : fwd, syaw = h.lie ? h.eyaw : h.yaw, SIT = 1.4, LIE = 2.15, UP = 1.2, RISE = 2;
+    const stage = (n: string) => { if (h.part !== n) { h.part = n; h.age = 0; h.fade = /^(walk|jog)/.test((a.fig as { playing?: string }).playing ?? '') ? 0.24 : 0.34; } else h.age += dt; };
+    const slideAt = (k: number) => { if (h.chair) { this.objects.nudge(h.chair, k); a.chair = h.chair; } return -h.scoot * k; };
+    const seated = (clip: string, len: number, t: number, down: boolean) => { // one clip on the seat; high stools and low tubs are reached on the way
+      const low = ease(down ? (t - 0.2) / 0.55 : 1 - (t - 0.3) / 0.45), y = 0.45 + (sit.y - floor - 0.45) * low, back = h.extra * (1 - low);
+      st.clip = clip; st.clipTime = t * len; st.loop = false; st.posture = 'sit'; a.yaw = syaw;
+      const s = slideAt(1), blend = down ? 0.26 * (1 - ease(h.age / h.fade)) : 0; // the figure stood in front of the seat until now: hand over without a jump
+      target.copy(sit).addScaledVector(face, back + blend + (h.lie ? 0 : s)); target.y = floor; st.hips = new THREE.Vector3(target.x, floor + y, target.z);
+    };
+    const lying = (clip: string, t: number, len: number) => { st.clip = clip; st.clipTime = t * len; st.loop = false; st.posture = 'lie'; a.yaw = h.yaw; target.copy(h.seat).setY(floor); st.hips = new THREE.Vector3(h.seat.x, h.seat.y, h.seat.z); a.mirror = h.mirror; };
+    st.speed = 0;
+    if (!h.up) {
+      if (g < h.step) { // to the spot in front of the seat, turning round
+        stage('step'); const k = g / h.step, to = sit.clone().addScaledVector(face, 0.26 + h.extra - (h.lie ? 0 : h.scoot)); target.copy(h.from).lerp(to, k * k * (3 - 2 * k)); target.y = floor; slideAt(ease(k * 1.6));
+        a.yaw = h.yaw0 + wrap(syaw - h.yaw0) * ease(k * 1.1); st.clip = 'idle'; st.clipTime = now / 10; st.loop = true; st.posture = 'stand'; const v = h.from.distanceTo(to) / h.step; if (v > 0.55) { st.clip = 'walk'; st.speed = v; } return true;
       }
-      st.speed = 0;
-    } else {
+      if (g < h.step + SIT) { stage('sit'); seated('sit_down', 1.6, (g - h.step) / SIT, true); return true; }
+      if (h.lie) { if (g < h.step + SIT + LIE) { stage('lie'); lying('lie_down', (g - h.step - SIT) / LIE, 2.4); return true; } return false; }
+      if (g < h.step + SIT + h.slide) { stage('in'); const k = 1 - ease((g - h.step - SIT) / h.slide); target.copy(sit).addScaledVector(face, slideAt(k)).setY(floor); st.clip = 'sit_idle'; st.clipTime = now / 10; st.loop = true; st.posture = 'sit'; a.yaw = h.yaw; st.hips = target.clone().setY(sit.y); return true; }
+      return false;
+    }
+    let t = g; if (h.lie) { if (t < RISE) { stage('rise'); lying('get_up', t / RISE, 2.2); return true; } t -= RISE; } else { if (t < h.slide) { stage('out'); const k = ease(t / h.slide); target.copy(sit).addScaledVector(face, slideAt(k)).setY(floor); st.clip = 'sit_idle'; st.clipTime = now / 10; st.loop = true; st.posture = 'sit'; a.yaw = h.yaw; st.hips = target.clone().setY(sit.y); return true; } t -= h.slide; }
+    a.mirror = false;
+    if (t < UP) { stage('stand'); seated('stand_up', 1.3, t / UP, false); return true; }
+    t -= UP; if (t < 0.3) { // upright: the figure's own place moves to where the clip has put the body
+      stage('free'); target.copy(sit).addScaledVector(face, h.extra + 0.26 * ease(h.age / h.fade) - (h.lie ? 0 : h.scoot)).setY(floor); st.clip = 'idle'; st.clipTime = now / 10; st.loop = true; st.posture = 'stand'; a.yaw = syaw; slideAt(1 - ease(t / 0.3)); return true;
+    }
+    return false;
+  }
+
+  private begin(a: Actor, s: SnapPerson, tr: NonNullable<SnapPerson['tr']>, key: string, floor: number): Shift | null {
+    const up = tr.to === 'stand', slot = this.slot(s.slot), was = a.seatWas; const at = up ? was : slot ? { p: slot.p, pos: slot.pos, yaw: slot.yaw, lie: tr.to === 'lie', mirror: false } : null; if (!at) return null;
+    const lie = at.lie, def = at.p.def, seat = at.pos.clone(), left = new THREE.Vector3(Math.cos(at.yaw), 0, -Math.sin(at.yaw)); // the clip lies down from -left
+    const side = a.shown.clone().sub(seat).dot(left), mirror = up ? at.mirror : lie && side > 0.1, sg = mirror ? 1 : -1, edge = seat.clone().addScaledVector(left, sg * 0.34), eyaw = Math.atan2(left.x * sg, left.z * sg);
+    const deep = lie ? 0.1 : def.tags.includes('sofa') || def.size[2] > 0.8 && def.size[0] > 0.7 ? 0.17 : def.tags.includes('toilet') ? 0.09 : 0, scoot = lie ? 0 : def.scoot ?? 0;
+    const to = (lie ? edge : seat).clone().addScaledVector(new THREE.Vector3(Math.sin(lie ? eyaw : at.yaw), 0, Math.cos(lie ? eyaw : at.yaw)), 0.26 + deep - scoot).setY(floor), d = to.distanceTo(a.shown);
+    return { key, up, lie, t0: tr.t0, from: a.shown.clone().setY(floor), yaw0: a.yaw, seat, yaw: at.yaw, edge, eyaw, mirror, step: Math.min(0.9, Math.max(0.3, d / 1.15)), slide: scoot ? 0.4 : 0, scoot, chair: scoot ? at.p.s.id : 0, extra: deep, part: '', age: 0, fade: 0.3 };
+  }
+
+  private pose(a: Actor, L: LivePerson, now: number, dt: number) {
+    const s = L.b, st = a.state, target = new THREE.Vector3(L.x, L.y, L.z), slot = this.slot(s.slot), tr = s.tr;
+    st.hips = null; st.hands = {}; st.look = s.look ? new THREE.Vector3(s.look[0], s.look[1], s.look[2]) : null;
+    const key = tr ? `${tr.to}${tr.t0}` : a.key;
+    if (tr && key !== a.key) { a.key = key; if (now - tr.t0 < 25) { a.shift = this.begin(a, s, tr, key, L.l3); if (a.shift?.lie && !a.shift.up) a.mirror = false; } }
+    const h = a.shift; let inTr = false; a.waits = s.post === 'stand'; // the sim says 'lying' a moment after the picture is done
+    if (h && (h.up ? s.post !== 'stand' && !tr : !tr && s.post === 'stand' && now > h.t0 + (h.lie ? 46 : 22))) a.shift = null; // changed their mind
+    else if (h) { inTr = this.shiftPose(a, h, now, dt, target, L.l3); if (!inTr) a.shift = null; }
+    if (!inTr) {
       const turn = wrap(L.yaw - a.yaw), rate = s.v > 0.05 ? 9 : 7; // the sim turns in an instant, people do not
-      a.yaw += turn * Math.min(1, dt * rate);
-      if (s.post === 'stand') { const gap = target.distanceTo(a.shown); if (gap < 0.9 && gap > 0.001 && s.v < 0.05) target.lerpVectors(a.shown, target, Math.min(1, dt * 8)); }
-      st.speed = s.v;
+      a.yaw += turn * Math.min(1, dt * rate); st.posture = s.post; st.speed = s.v;
       const an = s.anim;
       if (an) { st.clip = an.id; st.clipTime = (now - an.t0) / 10; st.loop = an.loop; } else { st.clip = s.post === 'sit' ? 'sit_idle' : s.post === 'lie' ? 'sleep' : s.v > 0.05 ? 'walk' : 'idle'; st.clipTime = now / 10 + a.id * 1.7; st.loop = true; }
-      if (slot && s.post !== 'stand') { st.hips = slot.pos.clone(); a.yaw = slot.yaw; target.set(slot.pos.x, L.y, slot.pos.z); if (scoot) a.chair = slot.p.s.id; }
+      if (slot && s.post !== 'stand') { st.hips = slot.pos.clone(); a.yaw = slot.yaw; target.set(slot.pos.x, L.y, slot.pos.z); if (a.chair) { this.objects.nudge(a.chair, 0); a.chair = 0; } }
+      else {
+        a.mirror = false; if (a.chair) { this.objects.nudge(a.chair, 0); a.chair = 0; }
+        const gap = Math.hypot(target.x - a.shown.x, target.z - a.shown.z), flat = Math.abs(target.y - a.shown.y) < 0.5; // behind after getting up: small steps, or a brisk walk
+        if (gap > 0.004 && gap < 3 && flat) { const v = (s.v > 0.05 ? s.v * 1.35 + 0.15 : gap > 0.7 ? 1.3 : 0.6 + gap) * dt; if (v < gap) { const y = target.y; target.lerpVectors(a.shown, target, v / gap); target.y = y; if (s.v < 0.05 && gap > 0.7) { st.speed = 1.3; st.clip = 'walk'; st.loop = true; } else if (s.v > 0.05) st.speed = Math.max(s.v, v / Math.max(dt, 1e-3)); } }
+      }
     }
+    if (s.post !== 'stand' && slot) a.seatWas = { p: slot.p, pos: slot.pos.clone(), yaw: slot.yaw, lie: s.post === 'lie', mirror: a.mirror }; else if (!tr && !a.shift) a.seatWas = null;
+    if (s.post === 'lie' && !a.shift && a.mirror && !slot) a.mirror = false;
     // hands reach what the slot says, once the body has arrived
     const use = this.slot(s.anim?.obj ? [s.anim.obj, s.anim.slot ?? ''] : s.slot);
     if (use && !inTr && s.v < 0.05 && s.anim) {
@@ -165,9 +186,8 @@ export class PeopleLayer {
         else if (s.anim.id === 'pat_back_a') st.hands = { r: target.clone().lerp(mate.shown, 0.92).setY(L.y + o * 0.8) };
       }
     }
-    if (scoot && slot) { a.chair = slot.p.s.id; if (inTr) this.objects.nudge(a.chair, chairGoal); else this.objects.nudge(a.chair, 0); } else if (a.chair) { this.objects.nudge(a.chair, chairGoal); if (!chairGoal) a.chair = 0; }
     st.upperClip = s.up?.id ?? null; st.upperTime = s.up ? (now - s.up.t0) / 10 : 0;
-    st.posture = post; st.mood = s.mood; st.moodStrength = s.ms; st.pos.copy(target); st.yaw = a.yaw; a.shown.copy(target);
+    st.mood = s.mood; st.moodStrength = s.ms; st.pos.copy(target); st.yaw = a.yaw; a.shown.copy(target); if (a.real) a.fig.object.scale.x = a.mirror ? -1 : 1;
     const [r, l] = s.hold ?? [null, null];
     if (a.held[0] !== r) { const o = r ? this.item(r) : null; if (!r || o) { a.held[0] = r; st.heldR = o; } }
     if (a.held[1] !== l) { const o = l ? this.item(l) : null; if (!l || o) { a.held[1] = l; st.heldL = o; } }
