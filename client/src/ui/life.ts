@@ -58,7 +58,7 @@ export class LifeBook {
   }
   private finds(): string {
     const l = this.q<FindQ[]>({ q: 'collection', person: this.ui.selected }, []), part = (kind: string, title: string) => { const m = l.filter(f => f.kind === kind); return `<h3 class="h"><span>${title}</span><em>${m.filter(f => f.name).length} of ${m.length}</em></h3><div class="coll">${m.map(f => `<div class="${f.name ? '' : 'none2'}${f.rare && f.name ? ' rare' : ''}" title="${esc(f.desc ?? 'Not found yet')}">${drawing(f)}<b>${esc(f.name ?? '?')}</b><span>${f.name ? `${f.n} so far${kind === 'fish' && f.best ? `, best ${f.best.toFixed(1)} kg` : ''}` : f.level ? `from level ${f.level}` : f.seasons.length ? esc(f.seasons.join(', ')) : ''}</span></div>`).join('')}</div>`; };
-    return part('fish', 'From the pond') + part('crop', 'From the garden') + part('find', 'From the ground');
+    return part('fish', 'From the pond') + part('crop', 'From the garden') + part('find', 'From the ground') + (l.some(f => f.kind === 'secret' && f.name) ? part('secret', 'From a place nobody mentions') : '');
   }
   private press(e: Event) {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button'), d = b?.dataset; if (!d) return; const ui = this.ui, run = (c: { cmd: string; [k: string]: unknown }, done: string, ic: string) => { const r = ui.loop.command(c); ui.toast(r.ok ? done : r.error!, ic, 4000); this.draw(); ui.refresh(); return r.ok; };
