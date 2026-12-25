@@ -259,6 +259,9 @@ impl World {
             self.leave_conv(d, pid);
         }
         let minutes = (t - a.started) as f32 / 10.0;
+        if done || minutes > 5.0 {
+            self.job_task(d, pid, a.order.act, a.order.source, minutes);
+        }
         if done {
             self.count.finished_actions += 1;
             self.after_action(d, pid, &a, minutes);
@@ -307,7 +310,6 @@ impl World {
             let id = format!("act:{}", d.activities[it.activity.i()].id);
             self.party_hit(d, pid, &id, 1.0);
         }
-        self.job_task(d, pid, act, it.activity, minutes);
         self.face_fear(d, pid, act);
         self.want_done(d, pid, act, it.activity);
     }

@@ -70,7 +70,7 @@
     }
   ],
   "from": "1 05:50",
-  "hash": "fbd8eeccf8d03d13",
+  "hash": "a9cdf232b661080d",
   "id": "normal_morning",
   "length": 1900,
   "milestones": [
@@ -81,7 +81,7 @@
         "who": 1131
       },
       "text": "Joss is off to work",
-      "tick": 18133
+      "tick": 18136
     },
     {
       "event": {

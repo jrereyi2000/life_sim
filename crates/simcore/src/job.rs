@@ -254,7 +254,9 @@ impl World {
                 let end = t + left * 10;
                 let today = day(t);
                 let p = self.pm(pid);
+                let right = if p.mood == d.careers[j.career.i()].mood { p.ms.max(1) } else { 0 };
                 let j = p.job.as_mut().unwrap();
+                j.right = right;
                 j.until = end;
                 j.came = t;
                 j.last_day = today;
@@ -364,10 +366,11 @@ impl World {
         let feel = d.moods[p.mood.i()].feel.as_str();
         // Turning up is not enough to get on: the daily task, the right mood and the skills for the next step are.
         let mut perf = 1.0;
-        if p.mood == c.mood {
-            perf += 4.0 + 1.5 * p.ms as f32;
+        let right = j.right.max(if p.mood == c.mood { p.ms.max(1) } else { 0 });
+        if right > 0 {
+            perf += 4.0 + 1.5 * right as f32;
         } else if feel == "good" {
-            perf += 1.0;
+            perf += 0.5;
         } else if feel == "bad" {
             perf -= 2.5 + p.ms as f32;
         }
@@ -386,7 +389,7 @@ impl World {
         perf += luck;
         // Skills asked for by the next step make the work go well.
         for (s, l) in &r.needs {
-            perf += if p.skill(*s) >= *l { 1.2 } else { 0.0 };
+            perf += if p.skill(*s) >= *l { 0.6 } else { 0.0 };
         }
         let pay = (r.pay * hours * if j.strikes >= 2 { 0.8 } else { 1.0 } + 0.5) as i32;
         let p = self.pm(pid);
@@ -481,11 +484,13 @@ impl World {
     }
 
     /// Time spent on the daily task counts, and so does the kind of practice the next rank asks for.
-    pub fn job_task(&mut self, d: &Defs, pid: u32, act: ActKey, activity: ActivityKey, minutes: f32) {
+    /// Told to, they mean it; by themselves they only half do it.
+    pub fn job_task(&mut self, d: &Defs, pid: u32, act: ActKey, by: Source, minutes: f32) {
         let Some(j) = &self.p(pid).job else { return };
         let task = &d.careers[j.career.i()].task;
-        if task.interactions.contains(&act) || task.activities.contains(&activity) {
-            self.pm(pid).job.as_mut().unwrap().task += minutes;
+        if task.interactions.contains(&act) || task.activities.contains(&d.act(act).activity) {
+            let part = if matches!(by, Source::Player | Source::Mind) { 1.0 } else { 0.25 };
+            self.pm(pid).job.as_mut().unwrap().task += minutes * part;
         }
     }
 

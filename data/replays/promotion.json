@@ -111,10 +111,20 @@
       "cmd": {
         "cmd": "debug",
         "person": 1125,
-        "value": 99,
+        "value": 94,
         "what": "performance"
       },
       "tick": 18350
+    },
+    {
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "paint_picture",
+        "now": true,
+        "object": 353,
+        "person": 1125
+      },
+      "tick": 18360
     }
   ],
   "desc": "Caspian is one good day away from a better title.",
@@ -135,7 +145,7 @@
     }
   ],
   "from": "1 06:30",
-  "hash": "e39d1c674e14776f",
+  "hash": "2057796f4ee41684",
   "id": "promotion",
   "length": 9900,
   "milestones": [
@@ -145,7 +155,7 @@
         "who": 1125
       },
       "text": "The shift begins",
-      "tick": 20329
+      "tick": 20434
     },
     {
       "event": {
@@ -153,7 +163,7 @@
         "who": 1125
       },
       "text": "Promoted",
-      "tick": 24009
+      "tick": 24004
     }
   ],
   "name": "Up a rung",
@@ -260,12 +270,22 @@
       "cmd": {
         "cmd": "debug",
         "person": "$Caspian",
-        "value": 99,
+        "value": 94,
         "what": "performance"
+      }
+    },
+    {
+      "at": "1 06:36",
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "paint_picture",
+        "now": true,
+        "object": "$near:Caspian:easel",
+        "person": "$Caspian"
       }
     }
   ],
-  "seed": 6,
+  "seed": 1,
   "start": 18300,
   "to": "1 23:00",
   "views": [

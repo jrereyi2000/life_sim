@@ -196,11 +196,14 @@ pub struct Job {
     pub strikes: u8,
     #[serde(default)]
     pub good: u8,
+    /// How strong the career's own mood was on arriving (0 = another mood): that is what one can prepare for.
+    #[serde(default)]
+    pub right: u8,
 }
 impl Job {
     /// The first day on the lowest step.
     pub fn new(career: CareerKey, hired: u32) -> Job {
-        Job { career, rank: 0, performance: 45.0, hired, last_day: 0, warnings: 0, task: 0.0, until: 0, came: 0, leave: 2, homework: 0.0, shift: 0, strikes: 0, good: 0 }
+        Job { career, rank: 0, performance: 45.0, hired, last_day: 0, warnings: 0, task: 0.0, until: 0, came: 0, leave: 2, homework: 0.0, shift: 0, strikes: 0, good: 0, right: 0 }
     }
 }
 

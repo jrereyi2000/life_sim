@@ -133,7 +133,7 @@ Wall: one metre on tile edge (x,z); `dir` 0 runs along x, 1 along z; `paint` = [
  "diary":[{"t":8960,"day":0,"clock":"14:56","text":"Music level 2! I can feel it.","weight":1}],
  "partner":115,"children":[116],"parents":[],"conversation":null,"pieces":[],"appearance":{}}
 ```
-`queue` entries look like `now`; `left` = minutes or null; `job` null = none; children have `"career":"school"`. `days` 0 = Monday. `job.warnings` 0..3 = trouble: missing a shift first uses up `days_off`, then brings a warning, a fifth less pay, a demotion and the sack; five good shifts in a row take one step back. Calling off `go_to_work` (`cancel`) counts as missing it.
+`queue` entries look like `now`; `left` = minutes or null; `job` null = none; children have `"career":"school"`. `days` 0 = Monday. `job.best_mood` counts on arriving at work (or at the end, whichever is better), so it can be prepared for. `job.task` fills at full speed when the player orders the activity and at a quarter when they do it by themselves. `job.warnings` 0..3 = trouble: missing a shift first uses up `days_off`, then brings a warning, a fifth less pay, a demotion and the sack; five good shifts in a row take one step back. Calling off `go_to_work` (`cancel`) counts as missing it.
 
 **menu** for a click on an `object`, `item` or person (`target`): show `actions`, for people also `socials`.
 ```json

@@ -109,7 +109,7 @@ pub fn play(data: &Path, name: &str, record: bool, show: bool) -> Result<Vec<Str
         }
         s.step(1);
         for e in s.w.events.drain(..) {
-            if show && s.w.tick > start && matches!(e["k"].as_str(), Some("start" | "party" | "doorbell" | "let_in" | "say" | "bond" | "failed")) {
+            if show && s.w.tick > start && matches!(e["k"].as_str(), Some("start" | "work_end" | "party" | "doorbell" | "let_in" | "say" | "bond" | "failed")) {
                 eprintln!("{} {} {e}", hhmm(s.w.tick), s.w.people.0.iter().find(|p| e["who"] == p.id).map(|p| p.first.as_str()).unwrap_or(""));
             }
             for (i, m) in marks.iter().enumerate() {

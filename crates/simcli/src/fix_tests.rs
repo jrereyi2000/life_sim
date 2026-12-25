@@ -495,25 +495,65 @@ fn career_after(seed: u64, name: &str, days: u32, played: bool) -> (i32, i32, f3
     let a = who(&s, name);
     play(&mut s, a);
     let home = s.w.p(a).home;
+    s.w.listen = std::env::var("SHOW").is_ok();
     let workers: Vec<u32> = s.w.homes.get(home).unwrap().members.iter().copied().filter(|m| s.w.p(*m).stage.grown() && s.w.p(*m).job.is_some()).collect();
-    let rank = |s: &simcore::Sim| workers.iter().map(|m| s.w.p(*m).job.as_ref().map_or(0, |j| j.rank as i32)).sum::<i32>();
-    let (funds, start) = (s.w.homes.get(home).unwrap().funds, rank(&s));
+    // Whoever retires keeps the rank they had.
+    let mut ranks: std::collections::BTreeMap<u32, i32> = Default::default();
+    let mut look = |s: &simcore::Sim| {
+        for m in &workers {
+            if let Some(j) = &s.w.p(*m).job {
+                ranks.insert(*m, j.rank as i32);
+            }
+        }
+        ranks.values().sum::<i32>()
+    };
+    let (funds, start) = (s.w.homes.get(home).unwrap().funds, look(&s));
     let mut good = 0.0;
     for h in 0..days * 24 {
         s.step(600);
+        look(&s);
         for m in &workers {
             good += (s.w.people.get(*m).is_some_and(|p| s.d.moods[p.mood.i()].feel != "bad")) as u32 as f32;
+        }
+        if std::env::var("SHOW").is_ok() {
+            for e in s.w.events.iter().filter(|e| e["k"] == "work_end" && e["t"].as_u64() > Some((s.w.tick - 600) as u64)) {
+                let m = e["who"].as_u64().unwrap() as u32;
+                if let (true, Some(j)) = (workers.contains(&m), s.w.p(m).job.clone()) {
+                    let needs: Vec<_> = s.w.rank(&s.d, &j).needs.iter().map(|(k, l)| format!("{} {:.1}/{l}", s.d.skills[k.i()].id, s.w.p(m).skill(*k))).collect();
+                    println!("   {} day {} {} rank {} performance {:.0} mood {} (wants {}) {needs:?} funds {}", played, h / 24, s.w.p(m).first, j.rank, j.performance, s.d.moods[s.w.p(m).mood.i()].id, s.d.moods[s.d.careers[j.career.i()].mood.i()].id, s.w.homes.get(home).unwrap().funds);
+                }
+            }
         }
         if !played {
             continue;
         }
         for m in workers.clone() {
-            let p = s.w.p(m);
+            let p = s.w.p(m).clone();
             let Some(j) = p.job.clone().filter(|_| p.present() && !p.asleep && !p.dead) else { continue };
             let c = s.d.careers[j.career.i()].clone();
-            let free = p.queue.is_empty() && p.mode() == Source::Auto && p.needs.iter().all(|n| *n > 35.0) && (7..22).contains(&(h % 24));
+            let free = p.queue.is_empty() && p.mode() == Source::Auto && p.needs.iter().all(|n| *n > 25.0) && (7..23).contains(&(h % 24));
             if !free || j.until != 0 {
                 continue;
+            }
+            // Into the right mood before the shift.
+            let mood = s.d.moods[c.mood.i()].id.as_str();
+            let lead = (j_hours(&s, &j) + 24.0 - s.w.hour()) % 24.0;
+            if lead < 3.0 && p.mood != c.mood {
+                let ways: &[&str] = match mood {
+                    "focused" => &["make_list", "do_yoga"],
+                    "inspired" => &["play_piano", "play_guitar", "admire_art", "think_a_while"],
+                    "confident" => &["practise_speech", "admire_self"],
+                    "lively" => &["dance", "go_jogging", "take_shower"],
+                    "playful" => &["small_prank"],
+                    _ => &["go_for_walk", "sit_outside"],
+                };
+                let offers = s.w.cache(p.lot).map(|x| x.offers.clone()).unwrap_or_default();
+                let there = |id: &str| offers.iter().find(|(a, _)| s.d.act(*a).id == id).map(|(_, o)| *o);
+                let way = ways.iter().find_map(|w| there(w).map(|o| json!({"cmd":"queue","person":m,"interaction":w,"object":o})));
+                let way = way.unwrap_or_else(|| json!({"cmd":"queue","person":m,"interaction":ways[0]}));
+                if s.command(&way.to_string()).is_ok() {
+                    continue;
+                }
             }
             // The daily task first, then the skill the next step asks for; both from the menus of things in the house.
             let lacking: Vec<_> = s.w.rank(&s.d, &j).needs.iter().filter(|(k, l)| p.skill(**k) < **l).map(|(k, _)| *k).collect();
@@ -532,13 +572,20 @@ fn career_after(seed: u64, name: &str, days: u32, played: bool) -> (i32, i32, f3
                     best = Some((task, it.id.clone(), obj));
                 }
             }
+            if std::env::var("SHOW").is_ok() {
+                println!("      {} {:02} todo {todo} {:.0}/{:.0}: {:?}", p.first, h % 24, j.task, c.task.minutes, best.as_ref().map(|b| (b.0, &b.1)));
+            }
             if let Some((_, id, obj)) = best {
                 let _ = s.command(&json!({"cmd":"queue","person":m,"interaction":id,"object":obj}).to_string());
             }
         }
     }
     let f = s.w.homes.get(home).map_or(0, |h| h.funds);
-    (f - funds, rank(&s) - start, good / (days * 24) as f32 / workers.len().max(1) as f32)
+    (f - funds, look(&s) - start, good / (days * 24) as f32 / workers.len().max(1) as f32)
+}
+
+fn j_hours(s: &simcore::Sim, j: &Job) -> f32 {
+    s.w.hours_of(&s.d, j).0[0]
 }
 
 /// Playing beats watching: a house that is looked after gets on faster than one that is left alone.
