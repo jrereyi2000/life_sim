@@ -18,7 +18,7 @@ impl World {
 
     /// Ten o'clock: a van in front of an empty house.
     pub fn newcomers(&mut self, d: &Defs) {
-        if !self.settings.neighbours || self.lots.len() < 4 {
+        if !self.settings.neighbours || self.lots.len() < 4 || day(self.tick) < 2 {
             return;
         }
         let n = self.population();

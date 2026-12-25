@@ -261,18 +261,42 @@ impl World {
         for _ in 0..(turn + 4 - f.turn % 4) % 4 {
             f.quarter();
         }
-        if f.size[0] > w || f.size[1] > dd {
-            return Err(format!("That house needs {} by {} metres; this plot has {w} by {dd}", f.size[0], f.size[1]));
+        // In the middle of the plot, at the street; what does not fit round the walls stays behind.
+        let (mut lo, mut hi) = ([i32::MAX; 2], [i32::MIN; 2]);
+        for p in f.walls.iter().flat_map(|x| [x.from, x.to]) {
+            for k in 0..2 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
         }
-        // In the middle of the plot, at the street.
-        let (fx, fz) = ((w - f.size[0]) as i32, (dd - f.size[1]) as i32);
-        let (dx, dz) = match turn {
-            0 => (fx / 2, 0),
-            1 => (0, fz / 2),
-            2 => (fx / 2, fz),
-            _ => (fx, fz / 2),
+        if lo[0] > hi[0] {
+            (lo, hi) = ([0; 2], [f.size[0] as i32, f.size[1] as i32]);
+        }
+        let plot = [w as i32, dd as i32];
+        let need = [hi[0] - lo[0], hi[1] - lo[1]];
+        if need[0] > plot[0] || need[1] > plot[1] {
+            return Err(format!("That house needs {} by {} metres; this plot has {w} by {dd}", need[0], need[1]));
+        }
+        let free = [plot[0] - f.size[0] as i32, plot[1] - f.size[1] as i32];
+        let want = match turn {
+            0 => [free[0] / 2, 0],
+            1 => [0, free[1] / 2],
+            2 => [free[0] / 2, free[1]],
+            _ => [free[0], free[1] / 2],
         };
-        f.shift(dx, dz);
+        let by: Vec<i32> = (0..2).map(|k| want[k].clamp(-lo[k], plot[k] - hi[k])).collect();
+        f.shift(by[0], by[1]);
+        for x in &mut f.floors {
+            let r = x.rect;
+            let (x0, z0) = (r[0].max(0), r[1].max(0));
+            x.rect = [x0, z0, (r[0] + r[2]).min(plot[0]) - x0, (r[1] + r[3]).min(plot[1]) - z0];
+        }
+        f.floors.retain(|x| x.rect[2] > 0 && x.rect[3] > 0);
+        f.objects.retain(|x| {
+            let h = d.obj(x.def).half();
+            let r = h.x.min(h.z);
+            x.at[0] > r && x.at[1] > r && x.at[0] < plot[0] as f32 - r && x.at[1] < plot[1] as f32 - r
+        });
         let was = self.property_value(d, lot);
         self.edit(d, lot, "a new house", |s| {
             s.objects.0.retain(|o| o.lot != lot);
@@ -283,7 +307,12 @@ impl World {
             l.palette = vec![SurfKey::NONE];
             l.roof = f.roof.clone();
             s.rebuild_lot(d, lot);
-            s.build_plan(d, lot, &f)?;
+            if let Err(e) = s.build_plan(d, lot, &f) {
+                // Garden things at the edge may miss out; the house may not.
+                if f.objects.len() == s.objects.iter().filter(|o| o.lot == lot).count() || s.lot(lot).is_none_or(|l| l.walls.len() < f.walls.len()) {
+                    return Err(e);
+                }
+            }
             Ok((s.property_value(d, lot) - was, vec![]))
         })?;
         Ok(())

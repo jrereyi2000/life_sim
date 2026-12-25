@@ -284,7 +284,7 @@ impl World {
                 x = self.outing_pull(d, p.id) * like;
             }
         }
-        if it.activity == d.activity("visit") && self.expected(self.home_lot(p.id)) {
+        if it.activity == d.activity("visit") && (p.party != 0 || self.expected(self.home_lot(p.id)) || self.party_at(self.home_lot(p.id)).is_some()) {
             // Somebody is on their way here.
             return 0.0;
         }

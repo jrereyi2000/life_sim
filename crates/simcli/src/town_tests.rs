@@ -254,3 +254,80 @@ fn the_town_lives_a_month() {
     b.step(6_000);
     assert_eq!(s.hash(), b.hash());
 }
+
+#[test]
+fn files_can_be_shared() {
+    let mut s = town(9);
+    to_hour(&mut s, 10.0);
+    // A household goes out as a file and comes back as other people with the same lives.
+    let fox = who(&s, "Joss");
+    let home = s.w.p(fox).home;
+    let file = ask(&mut s, json!({"q":"export_household","home":home}));
+    let empty = s.w.vacant_lots()[0];
+    let r = cmd(&mut s, json!({"cmd":"import_household","file":file,"lot":empty}));
+    let new = r["home"].as_u64().unwrap() as u32;
+    let again = ask(&mut s, json!({"q":"export_household","home":new}));
+    assert_eq!(file["people"].as_array().unwrap().len(), again["people"].as_array().unwrap().len());
+    let n = |v: &Value| v["people"].as_array().unwrap().iter().map(|p| (p["first"].clone(), p["traits"].clone(), p["skills"].clone(), p["career"].clone(), p["appearance"].clone())).collect::<Vec<_>>();
+    assert_eq!(n(&file), n(&again));
+    let key = |v: &Value| { let mut l: Vec<String> = v["ties"].as_array().unwrap().iter().map(|t| t.to_string()).collect(); l.sort(); l };
+    assert_eq!(key(&file), key(&again));
+    // Lots: into a plot that lies differently, by an owner who pays; and back again.
+    cmd(&mut s, json!({"cmd":"debug","what":"funds","home":new,"value":300000}));
+    let from = s.w.home_lot(who(&s, "Caspian"));
+    let lot_file = ask(&mut s, json!({"q":"export_lot","lot":from}));
+    let before = ask(&mut s, json!({"q":"export_lot","lot":empty}));
+    cmd(&mut s, json!({"cmd":"import_lot","file":lot_file,"lot":empty}));
+    let c = ask(&mut s, json!({"q":"export_lot","lot":empty}));
+    let (got, sent) = (c["objects"].as_array().unwrap().len(), lot_file["objects"].as_array().unwrap().len());
+    assert!(got + 8 >= sent && got <= sent, "{got} of {sent} things arrived");
+    assert_eq!(c["walls"].as_array().unwrap().len(), lot_file["walls"].as_array().unwrap().len());
+    assert!(s.w.audit(&s.d).is_empty());
+    s.step(3_000);
+    assert!(s.w.audit(&s.d).is_empty());
+    cmd(&mut s, json!({"cmd":"undo"}));
+    assert_eq!(ask(&mut s, json!({"q":"export_lot","lot":empty}))["walls"], before["walls"]);
+    // Nonsense stays outside.
+    for bad in [json!({"cmd":"import_household","file":{"people":[]}}), json!({"cmd":"import_household","file":{"people":[{"first":"X","stage":"dragon"}]}}), json!({"cmd":"import_lot","file":{},"lot":empty})] {
+        assert!(s.command(&bad.to_string()).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn a_family_made_in_the_creator() {
+    let mut s = town(1);
+    let empty = s.w.vacant_lots()[0];
+    let r = cmd(&mut s, json!({"cmd":"create_household","name":"Moth","lot":empty,"funds":9000,"people":[{"first":"Ada","stage":"adult"},{"first":"Bo","stage":"adult"},{"first":"Cy","stage":"child"}],
+        "ties":[{"between":[0,1],"friend":70,"romance":70,"bond":"married"},{"between":[0,2],"friend":65,"parent":true},{"between":[1,2],"friend":65,"parent":true}]}));
+    let id = |i: usize| r["people"][i].as_u64().unwrap() as u32;
+    assert_eq!(s.w.p(id(0)).partner, id(1));
+    assert_eq!(s.w.p(id(2)).parents, vec![id(0), id(1)]);
+    // A child cannot be anybody's sweetheart, and nothing is left behind by the attempt.
+    let n = (s.w.people.len(), s.w.homes.len());
+    cmd(&mut s, json!({"cmd":"move_out","home":r["home"]}));
+    assert!(s.command(&json!({"cmd":"create_household","name":"No","lot":empty,"people":[{"first":"A","stage":"adult"},{"first":"B","stage":"teen"}],"ties":[{"between":[0,1],"romance":30,"bond":"dating"}]}).to_string()).is_err());
+    assert_eq!(n, (s.w.people.len(), s.w.homes.len()));
+}
+
+#[test]
+fn a_cast_moves_in() {
+    let mut s = town(3);
+    to_hour(&mut s, 9.0);
+    assert!(ask(&mut s, json!({"q":"casts"})).as_array().unwrap().iter().any(|c| c["people"].as_u64().unwrap() >= 6));
+    assert!(ask(&mut s, json!({"q":"blueprints"})).as_array().unwrap().len() >= 15);
+    // One home is free, two have to go home again; then room is made and the rest come.
+    let r = cmd(&mut s, json!({"cmd":"import_cast","cast":"harbour_folk"}));
+    assert_eq!(r["homes"].as_array().unwrap().len(), 1);
+    assert_eq!(r["left_out"].as_array().unwrap().len(), 2);
+    let mut s = town(3);
+    to_hour(&mut s, 9.0);
+    let lots: Vec<u32> = ["Priya", "Caspian"].map(|n| { let h = s.w.p(who(&s, n)).home; let l = s.w.homes.get(h).unwrap().lot; cmd(&mut s, json!({"cmd":"move_out","home":h})); l }).to_vec();
+    let r = cmd(&mut s, json!({"cmd":"import_cast","cast":"harbour_folk","homes":{"Brine": lots[0]}}));
+    assert_eq!(r["homes"].as_array().unwrap().len(), 3, "{r}");
+    let (g, o, h, w) = (who(&s, "Gulliver"), who(&s, "Oona"), who(&s, "Hester"), who(&s, "Walter"));
+    assert_eq!(s.w.rel(g, o).unwrap().bond, Bond::Ex);
+    assert_eq!(s.w.home_lot(o), lots[0]);
+    assert!(s.w.friend(h, w) > 20.0 && s.w.p(o).diary.len() >= 2);
+    s.step(2 * TICKS_PER_DAY);
+    assert!(s.w.audit(&s.d).is_empty());
+}
