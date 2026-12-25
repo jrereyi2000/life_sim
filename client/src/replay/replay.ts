@@ -24,7 +24,7 @@ export class Replay {
   }
   begin() { const L = this.ui.loop; L.script = this.scene.commands.map(c => ({ tick: c.tick, cmd: c.cmd as Command })); while (L.b.tick < this.scene.start) L.advance(Math.min(600, this.scene.start - L.b.tick)); L.refreshStatic(); L.now = L.b.tick; L.paused = false; this.look(true); }
   look(now = false) {
-    const L = this.ui.loop, cam = this.ui.world.cam; let i = 0; while (i + 1 < this.scene.camera.length && this.scene.camera[i + 1].tick <= L.b.tick) i++; const c = this.scene.camera[i], him = L.b.p.find(p => p.id === c.follow), at = him && !him.out && (!c.lot || him.lot === c.lot), key = i * 2 + Number(!!at); if (key === this.cut || this.free) return; this.cut = key;
+    const L = this.ui.loop, cam = this.ui.world.cam; let i = 0; while (i + 1 < this.scene.camera.length && this.scene.camera[i + 1].tick <= L.b.tick) i++; const c = this.scene.camera[i], him = L.b.p.find(p => p.id === c.follow), h = L.static.lots.find(l => l.id === c.lot), at = him && !him.out && (!h || (him.x > h.x && him.z > h.z && him.x < h.x + h.w && him.z < h.z + h.d)), key = i * 2 + Number(!!at); if (key === this.cut || this.free) return; this.cut = key;
     // whoever walks out of the scene is let go: the house stays in the picture
     const lot = L.static.lots.find(l => l.id === c.lot), who = at ? this.ui.world.people.at(c.follow) : null, wide = c.follow && !at;
     cam.follow = at ? () => this.ui.world.people.at(c.follow) : null; const x = who?.x ?? (lot ? lot.x + lot.w / 2 : 0), z = who?.z ?? (lot ? lot.z + lot.d / 2 : 0); cam.goto(x, z, { dist: wide ? Math.max(c.dist, (lot?.w ?? 14) * 1.35) : c.dist, yaw: c.yaw, pitch: c.pitch, level: c.level ?? 0, now }); if (at) this.ui.select?.(c.follow, false);
