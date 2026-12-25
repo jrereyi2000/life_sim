@@ -5,7 +5,7 @@ import type { AnimState, Appearance } from './types';
 import { build, type Built } from './bake';
 import { complete } from './looks';
 import { Face } from './face';
-import { Carried, carrySmall, fingers, holdThings, itemName, twoHands, type Posed } from './hold';
+import { Carried, Embrace, carrySmall, fingers, holdThings, itemName, twoHands, type Posed } from './hold';
 import { arc, axis, clamp, ik2, nlerp, qdiv, qmul, qrot, ss, wrapPi, type Clip } from './rig';
 
 /** Skeleton whose matrices are written directly, without a tree of Bone objects. */
@@ -27,7 +27,7 @@ export class Person3D {
   /** expression weights that replace mood and talking (lab page, photo mode) */ expression: Record<string, number> | null = null;
   /** force a level of detail: 0, 1, 2; null = by distance */ forceLod: number | null = null;
   readonly held = { r: new Carried(), l: new Carried(), set: new Carried() };
-  /** where the hips of somebody carried belong, in the world; own hips in the world */ readonly cradle = { pos: new THREE.Vector3(), turn: new THREE.Quaternion() }; readonly hipsAt = { pos: new THREE.Vector3(), turn: new THREE.Quaternion() };
+  /** where the hips of somebody carried belong, in the world; own hips in the world */ readonly cradle = { pos: new THREE.Vector3(), turn: new THREE.Quaternion() }; private embrace = new Embrace(); readonly hipsAt = { pos: new THREE.Vector3(), turn: new THREE.Quaternion() };
   appearance: Appearance; built!: Built;
   private rig; private skel: FastSkeleton; private meshes: { m: THREE.SkinnedMesh; lod: number }[] = []; private face!: Face;
   private L: Float32Array; private P: Float32Array; private Q: Float32Array; private pel = new Float32Array(3); private snap: Float32Array; private snapP = new Float32Array(3); private cur: Float32Array; private curP = new Float32Array(3); private O: Float32Array; private oP = new Float32Array(3); private T: Float32Array; private SP: Float32Array; private SQ: Float32Array; private ST: Float32Array;
@@ -76,6 +76,7 @@ export class Person3D {
     this.cur.set(L); this.curP.set(this.pel);
     this.arms(dt, s, name); if (this.stage === 'elder' && m.group !== 'lie') { this.lean('spine_02', .07); this.lean('spine_03', .10); this.lean('neck_01', -.10); }
     if (name === 'sit_read' && s.heldR) { this.lean('spine_01', -.16); this.lean('spine_02', -.12); this.lean('spine_03', -.08); this.lean('neck_01', .10); this.lean('Head', .16); } // no table to lean over
+    if (s.carries && s.carryAt && s.carryAt.y - s.pos.y > .35) { const f = s.carryW ?? 1; this.lean('spine_01', .24 * f); this.lean('spine_02', .16 * f); } // over the rail of the crib
     // ---- hips to the seat
     this.hipW += ((s.hips && s.posture !== 'stand' ? 1 : 0) - this.hipW) * (1 - Math.exp(-dt * 14)); if (this.age > 8) this.hipW = s.hips && s.posture !== 'stand' ? 1 : 0;
     if (s.hips && s.posture !== 'stand') { toLocal(s.hips, v0); const under = .092 * b.scale[J.pelvis]; this.hipD[0] = v0[0] - (m.hips ? 0 : this.pel[0]); this.hipD[1] = m.hips ? v0[1] - hy : v0[1] + under - this.pel[1]; this.hipD[2] = v0[2] - (m.hips ? 0 : this.pel[2]); if (name === 'lie_down' || name === 'get_up' || sit) { /* the clip itself travels to the seat */ } }
@@ -89,7 +90,7 @@ export class Person3D {
     for (const x of ['l', 'r'] as const) { const g = hands ? s.hands?.[x] : null; let on = 0; if (g) { toLocal(g, v0); const o = x === 'l' ? 0 : 3, mean = bank.palms(c), dx = v0[0] - mean[o] * k, dy = v0[1] - mean[o + 1] * (m.surface !== undefined ? 1 : k), dz = v0[2] - mean[o + 2] * k; on = 1 - ss(.32, .5, Math.hypot(dx, dy, dz)); if (on > 0) { const h = J['hand_' + x] * 3; const u = this.handW[x] * w; ik2(rig, L, P, Q, J['upperarm_' + x], J['lowerarm_' + x], J['hand_' + x], P[h] + dx, P[h + 1] + dy, P[h + 2] + dz, u); } } this.handW[x] += (on - this.handW[x]) * (1 - Math.exp(-dt * 9)); }
     // ---- feet
     if (!deep && s.posture !== 'lie') this.legs(dt, s, c, tm, sit, footDrop, cy, sy, toLocal);
-    const belly = Math.max(0, (this.appearance.weight ?? .5) - .5) * .12; if (s.carries) { carrySmall(this.posed, s.carries, name, (s.carryW ?? 1) * w, belly, this.cradle.pos, this.cradle.turn); this.object.updateMatrix(); this.cradle.pos.applyMatrix4(this.object.matrix); this.cradle.turn.premultiply(this.object.quaternion); }
+    const belly = Math.max(0, (this.appearance.weight ?? .5) - .5) * .12; if (s.carries) { let from: THREE.Vector3 | null = null; if (s.carryAt) { toLocal(s.carryAt, v0); from = TV.set(v0[0], v0[1], v0[2]); } carrySmall(this.posed, s.carries, dt, this.embrace, s.carryW ?? 1, belly, this.cradle.pos, this.cradle.turn, from); this.object.updateMatrix(); this.cradle.pos.applyMatrix4(this.object.matrix); this.cradle.turn.premultiply(this.object.quaternion); }
     this.twist(); T[J.eye_l * 3] = b.lt[J.eye_l * 3]; { const any = s.heldR || s.heldL || s.front; this.grab = any ? Math.min(1, this.grab + dt / .22) : 0; if (any || this.held.r.object || this.held.l.object || this.held.set.object) holdThings(this.posed, s, name, dt, this.held, ss(0, 1, this.grab), belly); } this.twist(); rig.fk(L, T, P, Q); this.write(); this.hipsAt.pos.set(P[3], P[4], P[5]).applyQuaternion(this.object.quaternion).add(this.object.position); this.hipsAt.turn.copy(this.object.quaternion);
     // ---- level of detail and face
     const cam = this.factory.camera; if (cam) this.dist = cam.position.distanceTo(s.pos) * ((cam as any).fov ? Math.tan((cam as any).fov * Math.PI / 360) / .4 : 1); const low = this.factory.tier === 'low', lod = this.forceLod ?? (this.dist < (low ? 1.2 : 5) ? 0 : this.dist < (low ? 10 : 18) ? 1 : 2); this.showLod(lod);
@@ -202,4 +203,4 @@ export class Person3D {
     for (let i = 0; i < rig.n; i++) { IQ[0] = -rig.bq[i * 4]; IQ[1] = -rig.bq[i * 4 + 1]; IQ[2] = -rig.bq[i * 4 + 2]; IQ[3] = rig.bq[i * 4 + 3]; qmul(q, 0, Q, i * 4, IQ, 0); qrot(v0, 0, q, 0, bind[i * 3], bind[i * 3 + 1], bind[i * 3 + 2]); const [x, y, z, w] = q, o = i * 16; B[o] = 1 - 2 * (y * y + z * z); B[o + 1] = 2 * (x * y + z * w); B[o + 2] = 2 * (x * z - y * w); B[o + 3] = 0; B[o + 4] = 2 * (x * y - z * w); B[o + 5] = 1 - 2 * (x * x + z * z); B[o + 6] = 2 * (y * z + x * w); B[o + 7] = 0; B[o + 8] = 2 * (x * z + y * w); B[o + 9] = 2 * (y * z - x * w); B[o + 10] = 1 - 2 * (x * x + y * y); B[o + 11] = 0; B[o + 12] = P[i * 3] - v0[0]; B[o + 13] = P[i * 3 + 1] - v0[1]; B[o + 14] = P[i * 3 + 2] - v0[2]; B[o + 15] = 1; }
   }
 }
-const IDQ = new Float32Array([0, 0, 0, 1]), IQ = new Float32Array(4), q2 = new Float32Array(4); void arc;
+const TV = new THREE.Vector3(), IDQ = new Float32Array([0, 0, 0, 1]), IQ = new Float32Array(4), q2 = new Float32Array(4); void arc;

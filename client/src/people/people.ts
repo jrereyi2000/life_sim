@@ -8,7 +8,7 @@ export interface AnimState {
   pos: THREE.Vector3; yaw: number; speed: number; clip: string; clipTime: number; loop: boolean; upperClip: string | null; upperTime: number;
   posture: 'stand' | 'sit' | 'lie'; hips: THREE.Vector3 | null; hands: { l?: THREE.Vector3 | null; r?: THREE.Vector3 | null }; look: THREE.Vector3 | null; mood: string; moodStrength: number; heldR: THREE.Object3D | null; heldL: THREE.Object3D | null;
   /** what they eat from or work on, lying in front of them; frontAt = where (none: on the lap) */ front?: THREE.Object3D | null; frontAt?: THREE.Vector3 | null;
-  small?: 'lie' | 'cradle' | 'hip' | null; frame?: Frame | null; carries?: 'baby' | 'toddler' | null; carryW?: number;
+  small?: 'lie' | 'cradle' | 'hip' | null; frame?: Frame | null; carries?: 'baby' | 'toddler' | null; carryW?: number; carryAt?: THREE.Vector3 | null;
 }
 /** where somebody's hips are and how they are turned */
 export interface Frame { pos: THREE.Vector3; turn: THREE.Quaternion }
@@ -124,22 +124,22 @@ export class PeopleLayer {
   }
 
   /** Small ones in somebody's arms, or on the way there or down: child -> carrier. k = 0 where the child lies, 1 in the arms. */
-  private readonly hug = new Map<number, { by: number; k: number; put: boolean; crib: boolean }>();
+  private readonly hug = new Map<number, { by: number; k: number; put: boolean; crib: boolean; /** how far the hands are on the child, while lifting or putting down */ w?: number }>();
   private reachings(list: LivePerson[], now: number) {
     const tiny = (id: number) => /^(baby|toddler)$/.test(this.info.get(id)?.stage ?? ''), step = (x: number, a: number, b: number) => ease((x - a) / (b - a));
-    for (const { b: c } of list) if (c.held) { const m = list.find(q => q.b.id === c.held!.by)?.b, an = m?.anim, put = !!an && /^(put_down|pick_floor)$/.test(an.id), k = put ? 1 - step((now - an!.t0) / an!.dur, 0.42, 0.66) : 1; this.hug.set(c.id, { by: c.held.by, k, put, crib: an?.id === 'put_down' }); }
+    for (const { b: c } of list) if (c.held) { const m = list.find(q => q.b.id === c.held!.by)?.b, an = m?.anim, put = !!an && /^(put_down|pick_floor)$/.test(an.id), u = put ? (now - an!.t0) / an!.dur : 0; this.hug.set(c.id, { by: c.held.by, k: 1 - (an?.id === 'put_down' ? step(u, 0.08, 0.66) : step(u, 0.06, 0.52)), put, crib: an?.id === 'put_down', w: put ? 1 - step(u, 0.62, 0.92) : undefined }); }
     for (const { b: m } of list) { // about to be lifted: the hands have them from the middle of the clip on
-      const an = m.anim; if (!an || !/^(pick_up|pick_floor)$/.test(an.id) || (now - an.t0) / an.dur < 0.46 || [...this.hug.values()].some(h => h.by === m.id)) continue; let best = 0.95, who = 0;
+      const an = m.anim; if (!an || !/^(pick_up|pick_floor)$/.test(an.id) || (now - an.t0) / an.dur < 0.12 || [...this.hug.values()].some(h => h.by === m.id)) continue; let best = 0.95, who = 0;
       for (const { b: c } of list) { if (c.id === m.id || !tiny(c.id) || c.held || c.l !== m.l || c.lot !== m.lot || c.v > 0.05) continue; const dx = c.x - m.x, dz = c.z - m.z, d = Math.hypot(dx, dz); if (d < best && Math.abs(wrap(Math.atan2(dx, dz) - m.yaw)) < 0.4) { best = d; who = c.id; } }
-      if (who) this.hug.set(who, { by: m.id, k: step((now - an.t0) / an.dur, 0.46, 0.62), put: false, crib: false });
+      if (who) this.hug.set(who, { by: m.id, k: step((now - an.t0) / an.dur, 0.48, 0.98), put: false, crib: false, w: step((now - an.t0) / an.dur, 0.12, 0.44) });
     }
   }
   /** Tells the figure whom it carries, or how it is carried; gives the small ones a pose of their own. */
   private small(a: Actor, s: SnapPerson, info: WorldPerson, dt: number) {
     const st = a.state, baby = info.stage === 'baby', tiny = baby || info.stage === 'toddler', up = new THREE.Vector3(0, 1, 0); st.carries = null; st.small = null; st.frame = null;
-    for (const [c, h] of this.hug) if (h.by === a.id) { st.carries = this.info.get(c)?.stage === 'baby' ? 'baby' : 'toddler'; if (st.clip === 'comfort_baby' && st.carries === 'toddler') st.clip = 'idle'; a.load = Math.min(1, (a.load ?? 0) + dt / 0.35); st.heldR = st.heldL = null; a.held[0] = a.held[1] = null; }
-    if (!st.carries) a.load = 0; st.carryW = ease(a.load ?? 0); if (!tiny || !a.real) return;
-    const h = this.hug.get(a.id), c = h && this.actors.get(h.by), lying = baby || !!s.held && !!h && h.crib; if (!h && !baby) { a.lap = undefined; return; }
+    for (const [c, h] of this.hug) if (h.by === a.id) { st.carries = this.info.get(c)?.stage === 'baby' ? 'baby' : 'toddler'; if (st.clip === 'comfort_baby' && st.carries === 'toddler') st.clip = 'idle'; a.load = h.w ?? Math.min(1, (a.load ?? 0) + dt / 0.35); const kid = this.actors.get(c); st.carryAt = h.w === undefined || !kid ? null : kid.lap?.now.pos ?? (kid.state.hips ?? kid.shown).clone().setY(kid.shown.y + (st.carries === 'baby' ? 0.05 : 0.36)); st.heldR = st.heldL = null; a.held[0] = a.held[1] = null; }
+    if (!st.carries) a.load = 0; st.carryW = a.load ?? 0; if (!tiny || !a.real) return;
+    const h = this.hug.get(a.id), c = h && this.actors.get(h.by), lying = baby || !!s.held && !!h && h.crib; if (!baby && (!h || !h.put && h.k === 0)) { a.lap = undefined; return; }
     // where they rest without the arms
     const down: Frame = { pos: st.hips?.clone() ?? a.shown.clone(), turn: new THREE.Quaternion() }; let yaw = a.yaw + (s.slot?.[1] === 'baby' ? Math.PI : 0); // the pillow of the crib is at the other end
     if (h?.put && c) { const crib = h.crib ? [...this.objects.placed.values()].find(p => p.pos.distanceTo(c.shown) < 1.6 && p.def.slots?.some(q => q.kind === 'lie')) : null, slot = crib?.def.slots?.find(q => q.kind === 'lie'); if (slot) { down.pos.set(...slot.pos).applyMatrix4(crib!.matrix); yaw = crib!.yaw + slot.yaw * Math.PI / 180 + (slot.id === 'baby' ? Math.PI : 0); } else { down.pos.set(c.shown.x + Math.sin(c.yaw) * 0.48, c.shown.y, c.shown.z + Math.cos(c.yaw) * 0.48); yaw = c.yaw + Math.PI / 2; } }

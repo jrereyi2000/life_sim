@@ -12,7 +12,7 @@ export interface AnimState {
   heldR?: THREE.Object3D | null; heldL?: THREE.Object3D | null;
   /** something they work on or eat from, lying in front of them; frontAt = its place in the world, without it: on the lap */ front?: THREE.Object3D | null; frontAt?: THREE.Vector3 | null; pair?: boolean;
   /** somebody small: their own pose instead of a clip (lie = on the back, cradle = across the chest, hip = astride), with the hips at `frame` */ small?: 'lie' | 'cradle' | 'hip' | null; frame?: { pos: THREE.Vector3; turn: THREE.Quaternion } | null;
-  /** the small one in the arms; after `update`, `cradle` says where their hips belong */ carries?: 'baby' | 'toddler' | null; /** arms reach for or let go of the small one: 0..1 */ carryW?: number;
+  /** the small one in the arms; after `update`, `cradle` says where their hips belong */ carries?: 'baby' | 'toddler' | null; /** arms reach for or let go of the small one: 0..1 */ carryW?: number; /** where the small one is while it is lifted or put down (world); none = at the chest */ carryAt?: THREE.Vector3 | null;
 }
 export type Stage = 'baby' | 'toddler' | 'child' | 'teen' | 'young_adult' | 'adult' | 'elder';
 /** Everything visible about a person. All numbers 0..1 with .5 = average; unknown keys are kept and ignored. Full schema: docs/SKELETON.md */

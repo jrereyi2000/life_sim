@@ -61,6 +61,7 @@ export function buildRoof(lot: LotS, rooms: Rooms, l: number, gablePaint: string
       for (const s of [1, -1]) {
         const e = mid + s * (half + eave), A = P(a0, yl, e), B = P(a1, yl, e), C = P(r1a, yt, mid), D = P(r0a, yt, mid);
         if (s > 0) quad(tile, A, B, C, D, [[a0, sl], [a1, sl], [r1a, 0], [r0a, 0]]); else quad(tile, B, A, D, C, [[a1, sl], [a0, sl], [r0a, 0], [r1a, 0]]);
+        gutter(out, P, a0, a1, e, s, yl - 0.02);
         const f0 = P(a0, yl - th, e), f1 = P(a1, yl - th, e);
         if (s > 0) quad(trim, f0, f1, B, A, [[0, 0], [1, 0], [1, -th], [0, -th]]); else quad(trim, f1, f0, A, B, [[0, 0], [1, 0], [1, -th], [0, -th]]);
       }
@@ -84,18 +85,38 @@ export function buildRoof(lot: LotS, rooms: Rooms, l: number, gablePaint: string
       const A = P(a0, yl, e), B = P(a1, yl, e), C = P(a1, yt, mid), D = P(a0, yt, mid);
       const face = (q: Quads, a: V3, b: V3, c: V3, d: V3, uv: [number, number][]) => { if (s > 0) quad(q, a, b, c, d, uv); else quad(q, b, a, d, c, [uv[1], uv[0], uv[3], uv[2]]); };
       face(tile, add(A), add(B), add(C), add(D), [[a0, sl], [a1, sl], [a1, 0], [a0, 0]]);
+      gutter(out, P, a0 + 0.04, a1 - 0.04, e, s, yl + 0.02); const g0 = P(a0 + 0.3, 0, e), foot = P(a0 + 0.42, 0, mid + s * (half + 0.06));
+      if (free(L0, -1)) { const x = Math.min(g0[0], foot[0]), z = Math.min(g0[2], foot[2]); void x; void z; pipe(out, foot, P(a0 + 0.42, yl, e + s * 0.03), l * 3); }
       face(trim, D, C, B, A, [[a0, 0], [a1, 0], [a1, sl], [a0, sl]]);
       face(trim, A, B, add(B), add(A), [[a0, 0], [a1, 0], [a1, -th], [a0, -th]]);
       if (s > 0) { quad(trim, B, C, add(C), add(B), [[0, 0], [sl, 0], [sl, -th], [0, -th]]); quad(trim, D, A, add(A), add(D), [[0, 0], [sl, 0], [sl, -th], [0, -th]]); }
       else { quad(trim, C, B, add(B), add(C), [[0, 0], [sl, 0], [sl, -th], [0, -th]]); quad(trim, A, D, add(D), add(A), [[0, 0], [sl, 0], [sl, -th], [0, -th]]); }
     }
+    { const r1 = P(a0, yt + th - 0.02, mid - 0.09), r2 = P(a1, yt + th + 0.035, mid + 0.09); tile.box(Math.min(r1[0], r2[0]), r1[1], Math.min(r1[2], r2[2]), Math.max(r1[0], r2[0]), r2[1], Math.max(r1[2], r2[2]), 0.85); } // ridge
     // gable walls
     const wall = out.get(gablePaint);
     for (const s of [1, -1]) {
       const a = s > 0 ? L1 + T : L0 - T, A = P(a, y - 0.02, mid + half), B = P(a, y - 0.02, mid - half), C = P(a, yt, mid);
       const uv: [number, number][] = [[-half, 0], [half, 0], [0, -rise], [0, -rise]];
       if (s > 0) quad(wall, A, B, C, C, uv); else quad(wall, B, A, C, C, uv);
+      if (rise > 1.5 && free(s > 0 ? L1 : L0, s)) { // a louvred vent high up
+        const w = 0.24, yv = y + rise * 0.5, put = (k: string, hw: number, h0: number, h1: number, d: number) => { const p = P(a, yv + h0, mid - hw), q = P(a + s * d, yv + h1, mid + hw); out.get(k).box(Math.min(p[0], q[0]), p[1], Math.min(p[2], q[2]), Math.max(p[0], q[0]), q[1], Math.max(p[2], q[2])); };
+        put('trim', w + 0.07, -0.42, 0.42, 0.03); put('louvre', w, -0.35, 0.35, 0.045);
+      }
     }
   });
   return out;
+}
+
+type At = (a: number, h: number, s: number) => V3;
+/** A half-round gutter along an eave: five flat faces. */
+function gutter(out: QuadSet, P: At, a0: number, a1: number, e: number, s: number, y: number) {
+  const q = out.get('gutter'), n = 5, R = 0.065, cy = y + 0.01, c = e + s * R, flip = P(1, 0, 0)[0] > 0 === s > 0;
+  for (let i = 0; i < n; i++) { const t0 = Math.PI * i / n, t1 = Math.PI * (i + 1) / n, k = (t: number, a: number) => P(a, cy - Math.sin(t) * R, c + s * Math.cos(t) * R), A = k(t1, a0), B = k(t1, a1), C = k(t0, a1), D = k(t0, a0); if (flip) q.quad(A, B, C, D, [[0, 0], [1, 0], [1, 0.1], [0, 0.1]]); else q.quad(B, A, D, C, [[0, 0], [1, 0], [1, 0.1], [0, 0.1]]); }
+  const lo = P(a0, cy - 0.004, c - R), hi = P(a1, cy, c + R); out.get('metal').box(Math.min(lo[0], hi[0]), lo[1], Math.min(lo[2], hi[2]), Math.max(lo[0], hi[0]), hi[1], Math.max(lo[2], hi[2]), 0.4);
+}
+/** Rain pipe from the gutter back to the wall and down. */
+function pipe(out: QuadSet, foot: V3, top: V3, _floor: number) {
+  const q = out.get('gutter'), r = 0.035, y = top[1] - 0.42; q.box(foot[0] - r, 0, foot[2] - r, foot[0] + r, y, foot[2] + r);
+  const dx = top[0] - foot[0], dz = top[2] - foot[2], sx = Math.abs(dx) > Math.abs(dz) ? 0 : r, sz = sx ? 0 : r, a: V3 = [foot[0] - sx, y, foot[2] - sz], b: V3 = [foot[0] + sx, y, foot[2] + sz], c: V3 = [top[0] + sx, top[1], top[2] + sz], d: V3 = [top[0] - sx, top[1], top[2] - sz], uv: [number, number][] = [[0, 0], [0.07, 0], [0.07, 0.5], [0, 0.5]]; q.quad(a, b, c, d, uv); q.quad(b, a, d, c, uv);
 }

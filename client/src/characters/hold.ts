@@ -123,18 +123,19 @@ export function holdThings(b: Posed, s: AnimState, clip: string, dt: number, C: 
 }
 void qdiv;
 
-/** Arms around a small one. Writes where the child's hips belong (own space of the carrier): `at` and `turn`. w = how far the arms are closed. */
-export function carrySmall(b: Posed, kind: 'baby' | 'toddler', clip: string, w: number, belly: number, at: THREE.Vector3, turn: THREE.Quaternion) {
-  const { rig, P } = b, k = b.height / 1.75, i = rig.ix.spine_03 * 3, x = P[i], y = P[i + 1], z = P[i + 2] + belly;
-  if (/^(pick|put)/.test(clip)) { // between both hands
-    palm(b, 'l'); B.copy(A); palm(b, 'r'); at.copy(A).add(B).multiplyScalar(.5); at.y += .04; at.z += .02;
-    if (kind === 'baby') { Y.set(.94, .22, .1).normalize(); Z.set(-.2, .9, -.3); } else { Y.set(0, 1, .05).normalize(); Z.set(0, 0, -1); }
-  } else if (kind === 'baby') {
-    at.set(x - .12 * k, y - .15 * k, z + .215 * k); Y.set(.90, .36, .06).normalize(); Z.set(-.25, .80, -.58);
-    reach(b, 'l', [x - .045 * k, y - .235 * k, z + .22 * k], [-.92, .02, .28], [.05, .9, -.42], w); fingers(b, 'l', 'flat', w); reach(b, 'r', [x - .155 * k, y - .12 * k, z + .285 * k], [.80, .22, .02], [.45, .25, -.85], w); fingers(b, 'r', 'flat', w);
-  } else {
-    at.set(x + .08 * k, y - .20 * k, z + .215 * k); Y.set(-.05, 1, -.10).normalize(); Z.set(-.30, .0, -1);
-    reach(b, 'l', [x + .03 * k, y - .305 * k, z + .235 * k], [-.86, .06, .45], [.05, 1, -.25], w); fingers(b, 'l', 'flat', w); reach(b, 'r', [x + .05 * k, y - .01 * k, z + .325 * k], [.90, .22, -.05], [.12, .0, -1], w); fingers(b, 'r', 'flat', w);
-  }
-  Z.addScaledVector(Y, -Z.dot(Y)).normalize(); X.crossVectors(Y, Z); turn.setFromRotationMatrix(M.makeBasis(X, Y, Z));
+/** palms on a small one: place, fingers, palm normal for the left and the right hand; moves softly from one way to the next */
+export class Embrace { private v = new Float32Array(18); private on = false; private g = new Float32Array(18);
+  reset() { this.on = false; }
+  go(b: Posed, dt: number, l: [V, V, V], r: [V, V, V], w: number) {
+    const { v, g } = this; g.set([...l[0], ...l[1], ...l[2], ...r[0], ...r[1], ...r[2]]); const k = this.on ? 1 - Math.exp(-dt * 9) : 1; this.on = true; for (let i = 0; i < 18; i++) v[i] += (g[i] - v[i]) * k;
+    const t = (i: number): V => [v[i], v[i + 1], v[i + 2]]; reach(b, 'l', t(0), t(3), t(6), w); fingers(b, 'l', 'flat', w); reach(b, 'r', t(9), t(12), t(15), w); fingers(b, 'r', 'flat', w);
+  } }
+/** Arms around a small one. Writes where the child's hips belong at the chest (own space of the carrier): `at` and `turn`. w = how far the arms are closed; from = where the child is while it is being lifted or put down. */
+export function carrySmall(b: Posed, kind: 'baby' | 'toddler', dt: number, e: Embrace, w: number, belly: number, at: THREE.Vector3, turn: THREE.Quaternion, from: THREE.Vector3 | null) {
+  const { rig, P } = b, k = b.height / 1.75, i = rig.ix.spine_03 * 3, x = P[i], y = P[i + 1], z = P[i + 2] + belly, baby = kind === 'baby';
+  if (baby) { at.set(x - .12 * k, y - .15 * k, z + .215 * k); Y.set(.90, .36, .06).normalize(); Z.set(-.25, .80, -.58); } else { at.set(x + .08 * k, y - .20 * k, z + .215 * k); Y.set(-.05, 1, -.10).normalize(); Z.set(-.30, .0, -1); }
+  Z.addScaledVector(Y, -Z.dot(Y)).normalize(); X.crossVectors(Y, Z); turn.setFromRotationMatrix(M.makeBasis(X, Y, Z)); if (w <= 0) { e.reset(); return; }
+  if (from) { const f = from, u = baby ? .02 : .16, h = baby ? .11 : .10; e.go(b, dt, [[f.x + h, f.y + u - .02, f.z - .03], [-.35, -.45, .8], [-.85, .5, 0]], [[f.x - h, f.y + u - .02, f.z - .03], [.35, -.45, .8], [.85, .5, 0]], w); }
+  else if (baby) e.go(b, dt, [[x - .045 * k, y - .235 * k, z + .22 * k], [-.92, .02, .28], [.05, .9, -.42]], [[x - .155 * k, y - .12 * k, z + .285 * k], [.80, .22, .02], [.45, .25, -.85]], w);
+  else e.go(b, dt, [[x + .03 * k, y - .305 * k, z + .235 * k], [-.86, .06, .45], [.05, 1, -.25]], [[x + .05 * k, y - .01 * k, z + .325 * k], [.90, .22, -.05], [.12, .0, -1]], w);
 }

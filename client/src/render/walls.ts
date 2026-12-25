@@ -5,6 +5,7 @@ import type { MatEntry, MaterialLibrary } from './materials';
 import { QuadSet, Quads } from './geo';
 import { roomAt, type Rooms } from './field';
 import { buildRoof } from './roof';
+import { SHUTTERS, exterior, outerEntry } from './trim';
 
 export const T = 0.07;         // half a wall
 export const WALL_H = 2.8, STOREY = 3, CUT_H = 0.26;
@@ -37,6 +38,7 @@ export class CutTable {
 
 const PLAIN: Record<string, MatEntry> = {
   '': { tex: 'plaster', tint: '#efe8da' }, trim: { tex: 'wood_white', tint: '#fbf7ee' }, cap: { tex: 'plaster', tint: '#cdbfa6' }, bare: { tex: 'concrete', tint: '#cfc8bc' }, slab: { tex: 'wood_pale', tint: '#d9c7a8' },
+  stone: { tex: 'concrete', tint: '#e2d8c6', rough: 1 }, stonesill: { tex: 'concrete', tint: '#f3ecdd' }, plinth: { tex: 'stone_wall', tint: '#cfc6b8' }, metal: { tex: 'metal_cast', tint: '#4d5157', metal: 0.4 }, gutter: { tex: 'lacquer', tint: '#e9e6dc' }, box: { tex: 'wood_white', tint: '#8a9a7c' }, soil: { tex: 'soil' }, mat: { tex: 'carpet_loop', tint: '#7a5f42' }, louvre: { tex: 'siding_lap', tint: '#d9d5ca', scale: 3 },
 };
 export const NAMED: Record<string, MatEntry> = {
   floor_pine: { tex: 'floor_pale' }, floor_tile_white: { tex: 'tile_square', tint: '#ffffff' }, floor_tile_checker: { tex: 'tile_checker' }, floor_tile_slate: { tex: 'slate' }, floor_carpet_cream: { tex: 'carpet_plush', tint: '#f3e9d6' }, floor_carpet_blue: { tex: 'carpet_plush', tint: '#7d9cc0' },
@@ -46,6 +48,8 @@ export type SurfaceTable = Map<string, { color?: string; kind?: string }>;
 /** What a surface id from the data looks like: a known finish, a texture by name, or paint in the listed colour. */
 export function surfaceEntry(id: string, table: SurfaceTable, textures: Record<string, unknown>): MatEntry {
   if (id in PLAIN) return PLAIN[id];
+  if (id.startsWith('out:')) { const [, lot, ...rest] = id.split(':'), inner = rest.join(':'); return outerEntry(inner, Number(lot), surfaceEntry(inner, table, textures)); }
+  if (id.startsWith('shutter:')) return { tex: 'siding_lap', tint: SHUTTERS[Number(id.slice(8))], scale: 3.2 };
   if (id.startsWith('roof:')) { const [, tex, c] = id.split(':'); return { tex, tint: c ? '#' + new THREE.Color(c).multiplyScalar(2.6).getHexString() : '#ffffff' }; }
   if (id in NAMED) return NAMED[id];
   if (id in textures) return { tex: id };
@@ -75,14 +79,14 @@ export class LotView {
       const g = new THREE.Group(); this.storeys.push(g); this.group.add(g);
       const walls = new QuadSet(), floors = new QuadSet();
       for (const w of lot.walls) if (w.l === l) this.segment(w, walls, proxy);
-      this.nodes(l, walls);
+      this.nodes(l, walls); exterior({ lot, rooms, row: this.row, runOf: this.runOf, defs }, l, walls);
       this.floors(l, floors, proxy, objects);
       this.emit(g, walls, true); this.emit(g, floors, false);
     }
     if (!proxy.empty) this.shadowMesh(proxy.build());
     const outer = this.commonOuterPaint();
     for (let l = 0; l < n; l++) {
-      const rs = buildRoof(lot, rooms, l, outer);
+      const rs = buildRoof(lot, rooms, l, `out:${lot.id}:${outer}`);
       this.emit(this.roof, rs, false);
       for (const q of rs.m.values()) this.shadowMesh(q.build());
     }
@@ -97,7 +101,7 @@ export class LotView {
       if (q.empty) continue;
       const mat = this.lib.get(surfaceEntry(k, this.table, this.lib.library), wall ? { key: 'wall', deform: this.cut.deform } : {});
       const m = new THREE.Mesh(q.build(wall), mat);
-      m.receiveShadow = true; m.userData.surface = k;
+      m.receiveShadow = true; m.userData.surface = k.replace(/^out:\d+:/, '');
       if (wall) m.frustumCulled = true;
       this.tris += q.i.length / 3;
       into.add(m);
@@ -147,7 +151,7 @@ export class LotView {
     for (const side of [0, 1] as const) {
       const off = side ? T : -T, inside = room[side], a = trim(m0, side), b = 1 - trim(m1, side);
       ends.push([a, b]);
-      const q = out.get(w.paint[side] || (inside ? '' : 'siding_lap')), lo = !inside && w.l > 0 ? -0.2 : 0;
+      const q = out.get(inside ? w.paint[side] || '' : `out:${this.lot.id}:${w.paint[side] || 'siding_lap'}`), lo = !inside && w.l > 0 ? -0.2 : 0;
       const ca = m0[side + 1], cb = m1[side + 1];
       const us = [a, ...(ca ? [Math.max(a, T), 0.32] : []), ...(cb ? [0.68, Math.min(b, 1 - T)] : []), b, ...(hole ? [hole.u0, hole.u1] : [])].filter(u => u >= a && u <= b).sort((x, y) => x - y);
       const vs = [lo, 0.3, 2.45, WALL_H, ...(hole ? [hole.v0, hole.v1] : [])].filter(v => v >= lo && v <= WALL_H).sort((x, y) => x - y);
@@ -183,7 +187,7 @@ export class LotView {
         const door = hole && hole.v0 < 0;
         if (door) { strip(sa, hole.u0, 0, 0.1, o1); strip(hole.u1, sb, 0, 0.1, o1); } else strip(sa, sb, 0, 0.1, o1);
         strip(sa, sb, WALL_H - 0.06, WALL_H, o2);
-      } else if (w.l === 0) { const door = hole && hole.v0 < 0; if (door) { strip(sa, hole.u0, 0, 0.16, o1); strip(hole.u1, sb, 0, 0.16, o1); } else strip(sa, sb, 0, 0.16, o1); }
+      }
     }
     // top
     const cap = out.get('cap'); cap.extra = [run, 0, y0, this.row];
@@ -197,7 +201,7 @@ export class LotView {
     else capQ([A[0], B[0]], [A[1], B[1]], 0, y0 + WALL_H, true);
     // loose ends and the sides of an opening
     const side = (u: number, face: 1 | -1, v0: number, v1: number, k: number) => {
-      const t = out.get(k === 2 ? w.paint[room[0] ? 1 : 0] || '' : 'trim'); t.extra = [run, 0, y0, this.row];
+      const t = out.get(k === 2 ? (room[0] && room[1] ? w.paint[1] || '' : `out:${this.lot.id}:${w.paint[room[0] ? 1 : 0] || 'siding_lap'}`) : 'trim'); t.extra = [run, 0, y0, this.row];
       const v = [P(u, -T, y0 + v0), P(u, T, y0 + v0), P(u, T, y0 + v1), P(u, -T, y0 + v1)];
       if ((w.dir === 0) === (face > 0)) v.reverse();
       t.quad(v[0], v[1], v[2], v[3], [[0, -v0], [0.14, -v0], [0.14, -v1], [0, -v1]]);
