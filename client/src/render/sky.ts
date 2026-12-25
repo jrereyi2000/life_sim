@@ -5,17 +5,17 @@ import type { Quality } from './quality';
 const C = (h: string) => new THREE.Color(h);
 /** hour, zenith, horizon, sun colour, sun strength, ambient strength, exposure, fog */
 const KEYS: [number, string, string, string, number, number, number][] = [
-  [0, '#0a1330', '#1b2748', '#8fa6d8', 0.5, 0.16, 1.45],
-  [4.8, '#101b40', '#33385c', '#8fa6d8', 0.4, 0.18, 1.4],
+  [0, '#0a1330', '#1b2748', '#8fa6d8', 0.5, 0.17, 1.22],
+  [4.8, '#101b40', '#33385c', '#8fa6d8', 0.4, 0.18, 1.2],
   [6, '#3d5a94', '#e8a583', '#ff9d62', 0.9, 0.5, 1.2],
   [7.5, '#5b8fce', '#f2d9bd', '#ffcf9a', 2.9, 0.85, 1.02],
   [10, '#4a86cf', '#cfe2ee', '#fff0d8', 4.0, 1.0, 0.95],
   [14, '#4683cf', '#cfe4f0', '#fff3e0', 4.2, 1.02, 0.94],
   [17.5, '#5688c4', '#f0dcc0', '#ffd9a0', 3.4, 0.9, 1.0],
   [19.4, '#465a94', '#f3a878', '#ff8f50', 1.7, 0.6, 1.14],
-  [20.6, '#27335f', '#a7788a', '#c98a9a', 0.35, 0.34, 1.3],
-  [21.8, '#0e1838', '#28325a', '#8fa6d8', 0.42, 0.18, 1.45],
-  [24, '#0a1330', '#1b2748', '#8fa6d8', 0.5, 0.16, 1.45],
+  [20.6, '#27335f', '#a7788a', '#c98a9a', 0.35, 0.34, 1.18],
+  [21.8, '#0e1838', '#28325a', '#8fa6d8', 0.42, 0.18, 1.22],
+  [24, '#0a1330', '#1b2748', '#8fa6d8', 0.5, 0.17, 1.22],
 ];
 
 /** Sun, moon, sky dome and the environment map that gloss reflects. Driven only by the game clock. */
@@ -70,8 +70,8 @@ export class Sky {
     const mixc = (n: 1 | 2 | 3) => C(a[n]).lerp(C(b[n]), k), mixn = (n: 4 | 5 | 6) => a[n] + (b[n] - a[n]) * k;
     const day = (h - 5.6) / (20.6 - 5.6), up = day > 0 && day < 1;
     const t = up ? day : ((h < 12 ? h + 24 : h) - 20.6) / 9;
-    const az = (t - 0.5) * 2.5, el = Math.sin(Math.PI * Math.min(1, Math.max(0, t))) * (up ? 0.98 : 0.8) + 0.1; // sunrise east (+x), noon from the south (+z)
-    this.toSun.set(-Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el) * 0.85).normalize();
+    const az = (t - 0.5) * 2.9, el = Math.sin(Math.PI * Math.min(1, Math.max(0, t))) * (up ? 0.98 : 0.8) + 0.1; // sunrise east (+x), noon from the south (+z)
+    this.toSun.set(-Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el) * 0.6).normalize();
     const sunC = mixc(3), power = mixn(4);
     const edge = up ? Math.min(1, Math.min(t, 1 - t) * 18) : Math.min(1, Math.min(t, 1 - t) * 18);
     this.sun.color.copy(sunC); this.sun.intensity = power * edge;

@@ -208,7 +208,7 @@ export class ObjectLayer {
     for (const p of this.placed.values()) {
       const L = p.def.light; if (!L || !this.lampOn(p)) continue;
       const v = new THREE.Vector3(...L.pos).applyMatrix4(p.matrix);
-      out.push({ id: p.s.id, x: v.x, y: v.y, z: v.z, level: p.level, color: new THREE.Color(L.color), power: L.lumens / 800 * 2.6, radius: L.radius * 1.25, spot: p.def.place === 'ceiling' });
+      out.push({ id: p.s.id, x: v.x, y: v.y, z: v.z, level: p.level, color: new THREE.Color(L.color), power: L.lumens / 800 * 1.7, radius: L.radius * 1.25, spot: p.def.place === 'ceiling' });
     }
     return out;
   }

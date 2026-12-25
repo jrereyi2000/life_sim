@@ -178,7 +178,7 @@ export class RoomField {
       if (q) {
         const m = q.n / (RES * RES);
         br = q.r / q.n * 0.5 + q.add[0] / (m + 5) * 0.55; bg = q.g / q.n * 0.44 + q.add[1] / (m + 5) * 0.5; bb = q.b / q.n * 0.38 + q.add[2] / (m + 5) * 0.42;
-        s = 0.16 + Math.min(0.85, S[i] * 1.1 + q.s / q.n * 1.1);
+        s = 0.34 + Math.min(0.8, S[i] * 1.0 + q.s / q.n * 1.0);
       }
       r *= lampShare; g *= lampShare; b *= lampShare;
       const focus = r + g + b > 0 ? (r + g + b) / (r + g + b + br + bg + bb) : 0;

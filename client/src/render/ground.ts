@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, clamp, cameraPosition, float, floor, fract, hash, instanceIndex, int, ivec2, mix, mod, mx_noise_float, positionGeometry, positionWorld, sin, cos, smoothstep, step, texture, textureLoad, time, uniform, uv, vec2, vec3, vec4 } from './tsl';
+import { attribute, clamp, cameraViewMatrix, normalize, float, floor, fract, hash, instanceIndex, int, ivec2, mix, mod, mx_noise_float, positionGeometry, positionWorld, sin, cos, smoothstep, step, texture, textureLoad, time, uniform, uv, vec2, vec3, vec4 } from './tsl';
 import type { LotS, ObjS, ObjDef, StreetS } from '../sim/types';
 import type { MaterialLibrary } from './materials';
 import type { Quality } from './quality';
@@ -40,7 +40,7 @@ export class Ground {
     for (let c = 0; c < 2; c++) { const a = c * Math.PI / 2, x = Math.cos(a) * 0.17, z = Math.sin(a) * 0.17, k = p.length / 3; p.push(-x, 0, -z, x, 0, z, x, 0.16, z, -x, 0.16, -z); t.push(0, 1, 1, 1, 1, 0, 0, 0); for (let i = 0; i < 4; i++) nn.push(0, 1, 0); ix.push(k, k + 1, k + 2, k, k + 2, k + 3); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setIndex(ix); g.instanceCount = n;
     const side = Math.floor(Math.sqrt(n)), step_ = this.q.tier === 'ultra' ? 0.24 : 0.3, span = side * step_;
-    const m = this.lib.get({ tex: 'grass_blades', tint: '#e9f0c8', normal: 0.3 }, { vertex: false, key: 'grass', deform: x => {
+    const m = this.lib.get({ tex: 'grass_blades', tint: '#ffffff', normal: 0.3 }, { vertex: false, key: 'grass', deform: x => {
       const i = float(instanceIndex), gx = mod(i, side), gz = floor(i.div(side));
       const cell = vec2(gx, gz).mul(step_), wrapped = cell.sub(this.uEye).sub(floor(cell.sub(this.uEye).div(span).add(0.5)).mul(span)).add(this.uEye); // stays put while the window slides
       const key = floor(wrapped.div(step_).add(0.5)), r1 = hash(key.x.mul(131).add(key.y.mul(717)).add(5000)), r2 = hash(key.x.mul(517).add(key.y.mul(219)).add(9000));
@@ -51,7 +51,7 @@ export class Ground {
       const a = r2.mul(6.28), P = positionGeometry, sway = sin(time.mul(1.5).add(at.x.mul(0.8)).add(at.y.mul(0.5))).mul(P.y).mul(0.16);
       x.positionNode = vec3(P.x.mul(cos(a)).sub(P.z.mul(sin(a))).mul(k).add(at.x).add(sway), P.y.mul(k).sub(0.02), P.x.mul(sin(a)).add(P.z.mul(cos(a))).mul(k).add(at.y));
       const v = uv().y; x.colorNode = x.colorNode!.mul(mix(float(1.12), float(0.62), v)).mul(r2.mul(0.25).add(0.85));
-      x.normalNode = null; x.roughness = 0.9;
+      x.normalNode = normalize(cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz); x.roughness = 1; x.roughnessNode = float(1);
     } });
     this.grass = new THREE.Mesh(g, m); this.grass.frustumCulled = false; this.grass.receiveShadow = true;
     this.group.add(this.grass);

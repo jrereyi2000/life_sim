@@ -139,19 +139,20 @@ export class LotView {
     const y0 = w.l * STOREY, run = this.runOf.get(`${w.l},${w.dir},${w.x},${w.z}`)!, def = w.open ? this.defs.get(w.open.def) : undefined;
     const hole = def ? { u0: 0.5 - def.size[0] / 2 + 0.01, u1: 0.5 + def.size[0] / 2 - 0.01, v0: def.tags.includes('door') ? -1 : (def.mount ?? 0) + 0.01, v1: (def.mount ?? 0) + def.size[1] - 0.01 } : null;
     const room = this.sides(w), m0 = this.meet(w, 0), m1 = this.meet(w, 1);
-    // trim of a face at an end: shorter at inner corners, longer at outer ones
-    const trim = (m: [boolean, boolean, boolean], side: 0 | 1) => (m[side + 1] ? T : !m[0] && m[2 - side] ? -T : 0);
+    // Where a face ends: straight on, against a wall that runs through, or round a corner. Every end is closed, because the other wall may be lowered.
+    const trim = (m: [boolean, boolean, boolean], _side: 0 | 1) => (m[0] ? 0 : m[1] && m[2] ? T : m[1] || m[2] ? -T + 0.002 : 0);
     const P = (u: number, off: number, y: number): V3 => (w.dir ? [w.x + off, y, w.z + u] : [w.x + u, y, w.z + off]);
     const ends: [number, number][] = [];
     for (const side of [0, 1] as const) {
       const off = side ? T : -T, inside = room[side], a = trim(m0, side), b = 1 - trim(m1, side);
       ends.push([a, b]);
       const q = out.get(w.paint[side] || (inside ? '' : 'siding_lap')), lo = !inside && w.l > 0 ? -0.2 : 0;
-      const us = [a, ...(a > 0 ? [a + 0.28] : []), ...(b < 1 ? [b - 0.28] : []), b, ...(hole ? [hole.u0, hole.u1] : [])].filter(u => u >= a && u <= b).sort((x, y) => x - y);
+      const ca = m0[side + 1], cb = m1[side + 1];
+      const us = [a, ...(ca ? [Math.max(a, T), 0.32] : []), ...(cb ? [0.68, Math.min(b, 1 - T)] : []), b, ...(hole ? [hole.u0, hole.u1] : [])].filter(u => u >= a && u <= b).sort((x, y) => x - y);
       const vs = [lo, 0.3, 2.45, WALL_H, ...(hole ? [hole.v0, hole.v1] : [])].filter(v => v >= lo && v <= WALL_H).sort((x, y) => x - y);
       const shade = (u: number, v: number) => {
         let s = v <= 0.001 ? 0.8 : v >= WALL_H - 0.001 && inside ? 0.86 : 1;
-        if (inside && ((a > 0 && u < a + 0.01) || (b < 1 && u > b - 0.01))) s *= 0.84;
+        if ((ca && u < T + 0.001) || (cb && u > 1 - T - 0.001)) s *= 0.82;
         return s;
       };
       const along = w.dir ? w.z : w.x, flip = (w.dir === 0) === (side === 1);
@@ -176,11 +177,12 @@ export class LotView {
         if (f) t.quad(P(s[0], o, y0 + e), P(s[1], o, y0 + e), P(s[1], off, y0 + e), P(s[0], off, y0 + e), [[0, 0], [L, 0], [L, -0.02], [0, -0.02]]);
         else t.quad(P(s[1], o, y0 + e), P(s[0], o, y0 + e), P(s[0], off, y0 + e), P(s[1], off, y0 + e), [[0, 0], [L, 0], [L, -0.02], [0, -0.02]]);
       };
+      const sa = ca ? T : a < 0 ? a - 0.016 : a, sb = cb ? 1 - T : b > 1 ? b + 0.016 : b;
       if (inside) {
         const door = hole && hole.v0 < 0;
-        if (door) { strip(a, hole.u0, 0, 0.1, o1); strip(hole.u1, b, 0, 0.1, o1); } else strip(a, b, 0, 0.1, o1);
-        strip(a, b, WALL_H - 0.06, WALL_H, o2);
-      } else if (w.l === 0) { const door = hole && hole.v0 < 0; if (door) { strip(a, hole.u0, 0, 0.16, o1); strip(hole.u1, b, 0, 0.16, o1); } else strip(a, b, 0, 0.16, o1); }
+        if (door) { strip(sa, hole.u0, 0, 0.1, o1); strip(hole.u1, sb, 0, 0.1, o1); } else strip(sa, sb, 0, 0.1, o1);
+        strip(sa, sb, WALL_H - 0.06, WALL_H, o2);
+      } else if (w.l === 0) { const door = hole && hole.v0 < 0; if (door) { strip(sa, hole.u0, 0, 0.16, o1); strip(hole.u1, sb, 0, 0.16, o1); } else strip(sa, sb, 0, 0.16, o1); }
     }
     // top
     const cap = out.get('cap'); cap.extra = [run, 0, y0, this.row];
@@ -199,8 +201,8 @@ export class LotView {
       if ((w.dir === 0) === (face > 0)) v.reverse();
       t.quad(v[0], v[1], v[2], v[3], [[0, -v0], [0.14, -v0], [0.14, -v1], [0, -v1]]);
     };
-    if (!m0[0] && !m0[1] && !m0[2]) side(0, -1, 0, WALL_H, 2);
-    if (!m1[0] && !m1[1] && !m1[2]) side(1, 1, 0, WALL_H, 2);
+    if (!m0[0]) side(trim(m0, 0), -1, 0, WALL_H, 2);
+    if (!m1[0]) side(1 - trim(m1, 0), 1, 0, WALL_H, 2);
     if (hole) {
       const v0 = Math.max(0, hole.v0); side(hole.u0, 1, v0, hole.v1, 1); side(hole.u1, -1, v0, hole.v1, 1);
     }
