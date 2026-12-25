@@ -42,7 +42,7 @@ Status: `todo` not started, `part` works in part, `done` works and is tested. Pr
 | 34 | Tutorial, options, accessibility | Welcome | Short guided start; remap keys, UI scale, reduced motion, colour-blind safe meters, text log | P1 | 3+ | todo |
 | 35 | Town venues and travel | Go out | Cafe, shop, gym, library, clinic, school, office, park | P2 | 4 | done (sim) |
 | 36 | Parties and dates | Time-boxed challenge | Host, guest list, scored goals, three tiers, reward | P2 | 4 | done (sim) |
-| 37 | Lasting feelings, attraction, jealousy | Why, not just how much | Named feelings with causes ("betrayed: saw the kiss"), attraction by taste, jealousy | P2 | 4 | part (sim: named feelings with causes, attraction, jealousy; more in Level 5) |
+| 37 | Lasting feelings, attraction, jealousy | Why, not just how much | Named feelings with causes ("betrayed: saw the kiss"), attraction by taste, jealousy | P2 | 4 | done (sim) |
 | 38 | Painting, writing, music, code income | Creative living | Works with quality and mood; sell or keep; royalties | P2 | 5 | done (sim) |
 | 39 | Gardening, fishing, collecting | Calm loops | Plants grow, harvest, cook or sell; fishing spot; finds | P2 | 5 | done (sim) |
 | 40 | Neighbour life goes on | Town feels alive | Jobs, love, babies, moves, deaths for unplayed homes; toggles; town news | P2 | 4/5 | done (sim) |
@@ -51,4 +51,4 @@ Status: `todo` not started, `part` works in part, `done` works and is tested. Pr
 | 43 | Ghosts | Loss is not the end | Visit at night near graves, coloured by mood | P2 | 5 | done (sim) |
 | 44 | Diaries and minds | Our own twist | Everyone keeps a diary; optional outside mind drives a person through the same actions | P1 | 1 | part |
 | 45 | Cast import, sharing files | Bring your own people | Cast files with people, histories, ties, models; household and lot export | P2 | 4 | done (sim) |
-| 46 | Fears, lot traits, clubs, burglars, secret places | Extras | Later | P3 | 5 | todo |
+| 46 | Fears, lot traits, clubs, burglars, secret places | Extras | Later | P3 | 5 | part (fears and lot traits done; no clubs, burglars or secret places) |

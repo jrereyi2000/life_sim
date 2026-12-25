@@ -256,6 +256,7 @@ impl World {
         };
         self.recount_mood(d, pid);
         if fresh {
+            self.maybe_fear(d, pid, key);
             let why = self.buff_text(d, pid, key, who, what);
             self.event(json!({"t": t, "k": "moodlet", "who": pid, "id": def.id, "name": def.name, "why": why, "mood": d.moods[def.mood.i()].id}));
             if def.diary > 0 {
@@ -358,6 +359,7 @@ impl World {
                 self.unbuff(d, pid, k);
             }
         }
+        self.place_mood(d, pid);
         for tr in self.p(pid).traits.clone() {
             for (fact, b) in &d.traits[tr.i()].during {
                 let on = facts.iter().any(|f| f.0 == fact && f.1);
@@ -488,6 +490,13 @@ impl World {
         if serves(a.order.act) || p.queue.first().is_some_and(|o| serves(o.act)) {
             return;
         }
+        // One emergency at a time: whoever runs between the kitchen and the bathroom reaches neither.
+        let other = NEEDS.iter().any(|n| {
+            *n != need && *n as usize <= 2 && p.needs[n.i()] < 32.0 && d.act(a.order.act).auto.as_ref().is_some_and(|x| x.offers.get(n).copied().unwrap_or(0.0) >= 20.0)
+        });
+        if other && a_source == Source::Auto && !(need == Need::Food && p.starving > 12.0) {
+            return;
+        }
         if self.autonomy_of(pid) == 0 {
             return;
         }
@@ -521,6 +530,9 @@ impl World {
             k *= d.traits[t.i()].skills.get(&s).copied().unwrap_or(1.0);
         }
         for x in self.perks(d, pid) {
+            k *= x.skills.get(id).or(x.skills.get("all")).copied().unwrap_or(1.0);
+        }
+        for x in self.lot_traits(d, p.lot) {
             k *= x.skills.get(id).or(x.skills.get("all")).copied().unwrap_or(1.0);
         }
         if p.stage == Stage::Child {

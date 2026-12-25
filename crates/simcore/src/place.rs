@@ -77,6 +77,9 @@ pub struct Lot {
     /// Where the town buries its dead, in lot metres [x, z, w, d].
     #[serde(default)]
     pub graves: [f32; 4],
+    /// Its character: up to three.
+    #[serde(default)]
+    pub traits: Vec<LotTraitKey>,
     /// Further ways in besides `gate`.
     #[serde(default)]
     pub gates: Vec<[f32; 2]>,

@@ -306,7 +306,7 @@ impl World {
         }
         // Somebody has to stand in the kitchen.
         let kitchen = k.cook && self.lot(p.lot).is_some_and(|l| l.kind == "home");
-        if kitchen && p.state <= 1 && t + 550 > p.start && t + 900 < p.end && m % 4 == 0 && p.cooked < 3 && self.party_food(d, p.lot).is_empty() && (p.ate.is_empty() || self.unfed(d, &p) > 0) {
+        if kitchen && p.state <= 1 && t + 550 > p.start && t + 900 < p.end && m % 4 == 0 && p.cooked < 5 && self.party_food(d, p.lot).is_empty() && (p.ate.is_empty() || self.unfed(d, &p) > 0) {
             self.party_cook(d, id);
         }
         if p.state == 0 {

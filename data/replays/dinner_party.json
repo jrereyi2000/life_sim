@@ -143,7 +143,7 @@
     }
   ],
   "from": "2 17:00",
-  "hash": "7dd14f0a6196e50e",
+  "hash": "ea9448d5195f0f64",
   "id": "dinner_party",
   "length": 3100,
   "milestones": [
@@ -154,7 +154,7 @@
         "who": 1119
       },
       "text": "Odile starts cooking",
-      "tick": 39721
+      "tick": 39361
     },
     {
       "event": {
@@ -170,19 +170,10 @@
       "event": {
         "act": "eat_food",
         "k": "start",
-        "who": 1141
-      },
-      "text": "Beatrix sits down to eat",
-      "tick": 40261
-    },
-    {
-      "event": {
-        "act": "eat_food",
-        "k": "start",
         "who": 1122
       },
       "text": "Caspian sits down to eat",
-      "tick": 40261
+      "tick": 40081
     },
     {
       "event": {
@@ -191,7 +182,16 @@
         "who": 1124
       },
       "text": "Augusta sits down to eat",
-      "tick": 40327
+      "tick": 40081
+    },
+    {
+      "event": {
+        "act": "eat_food",
+        "k": "start",
+        "who": 1141
+      },
+      "text": "Beatrix sits down to eat",
+      "tick": 40203
     },
     {
       "event": {
@@ -201,7 +201,7 @@
         "state": "goal"
       },
       "text": "Plates for everybody",
-      "tick": 40701
+      "tick": 40582
     }
   ],
   "name": "Dinner at the Tullys",
@@ -269,7 +269,7 @@
       }
     }
   ],
-  "seed": 10,
+  "seed": 1,
   "start": 39000,
   "to": "2 22:10",
   "views": [

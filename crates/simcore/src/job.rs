@@ -384,6 +384,7 @@ impl World {
                 self.write_diary(pid, 4, format!("Promoted to {}. I told the mirror first.", next.title));
                 self.buff(d, pid, d.buff("promoted"), 0, &next.title);
                 self.want_promo(d, pid);
+                self.proud_kin(d, pid, &next.title);
             }
             return;
         }

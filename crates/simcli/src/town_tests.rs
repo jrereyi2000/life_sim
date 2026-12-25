@@ -90,6 +90,17 @@ fn guests_ring_and_are_let_in() {
         }
         s.step(TICKS_PER_MIN);
     }
+    if s.w.p(guest).guest.is_some() || s.w.p(guest).lot == home {
+        // Round already, or on the way there without being asked.
+        s.w.send_home(&s.d.clone(), guest);
+        for _ in 0..60 {
+            s.step(300);
+            if s.w.p(guest).lot != home && s.w.p(guest).guest.is_none() {
+                break;
+            }
+        }
+        assert!(s.w.p(guest).lot != home && s.w.p(guest).guest.is_none(), "would not leave");
+    }
     cmd(&mut s, json!({"cmd":"invite","person":host,"guest":guest}));
     let bell = until(&mut s, 200, |e| {
         if e["who"] == guest && e["k"] == "failed" {

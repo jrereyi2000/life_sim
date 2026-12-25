@@ -27,7 +27,7 @@ impl World {
         if name.is_empty() {
             return 5.0;
         }
-        self.objects.get(obj).map(|o| stat_of(&d.obj(o.def).stats, name)).unwrap_or(5.0)
+        self.objects.get(obj).map(|o| stat_of(&d.obj(o.def).stats, name) + self.upgrades(d, o).map(|u| u.stat).sum::<f32>()).unwrap_or(5.0)
     }
 
     /// Does this object work for ordinary use? Otherwise why not.

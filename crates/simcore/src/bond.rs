@@ -137,6 +137,7 @@ impl World {
         let why = self.fill(d, of, about, &def.why);
         let cause = if cause.is_empty() { why.clone() } else { format!("{why} ({})", cause.to_lowercase()) };
         let r = self.rel_mut(of, about);
+        r.feelings.retain(|f| f.of != of || !def.ends.contains(&f.def));
         match r.feelings.iter_mut().find(|f| f.of == of && f.def == key) {
             Some(f) => f.until = until,
             None => {
@@ -331,6 +332,38 @@ impl World {
                 r.romance = pull(r.romance, 0.5 * k);
             }
         }
-        let _ = d;
+        self.day_feelings(d);
+    }
+
+    /// Feelings that come by themselves: missing somebody, and a crush.
+    fn day_feelings(&mut self, d: &Defs) {
+        let t = self.tick;
+        for i in 0..self.rels.len() {
+            let r = &self.rels[i];
+            let (a, b, f, ro) = (r.a, r.b, r.friend, r.romance);
+            let idle = (t - r.last.min(t)) as f32 / 14_400.0;
+            if f < 12.0 || self.p(a).dead || self.p(b).dead {
+                continue;
+            }
+            let apart = self.p(a).home != self.p(b).home;
+            for (x, y) in [(a, b), (b, a)] {
+                if self.p(x).stage < Stage::Child {
+                    continue;
+                }
+                if apart && idle > 3.0 && idle < 12.0 && (f > 50.0 || self.p(x).partner == y || self.is_kin(x, y) && f > 30.0) && self.rng.chance(0.25) {
+                    self.feel(d, x, y, d.feeling("misses"), "");
+                } else if ro < 25.0 && idle < 3.0 && self.p(x).partner == 0 && self.could_love(x, y) && self.attraction(d, x, y) > 0.4 && self.rng.chance(0.12) {
+                    self.feel(d, x, y, d.feeling("crush"), "");
+                }
+            }
+        }
+    }
+
+    /// Whoever loves them shares in their good news.
+    pub fn proud_kin(&mut self, d: &Defs, pid: u32, what: &str) {
+        let l: Vec<u32> = self.people.iter().filter(|q| !q.dead && q.id != pid && q.stage >= Stage::Child && (q.partner == pid || self.is_kin(q.id, pid)) && self.friend(q.id, pid) > 20.0).map(|q| q.id).collect();
+        for q in l {
+            self.feel(d, q, pid, d.feeling("proud"), what);
+        }
     }
 }

@@ -338,6 +338,8 @@ pub struct Person {
     pub perks: Vec<PerkKey>,
     #[serde(default)]
     pub finds: Vec<crate::finds::Found>,
+    #[serde(default)]
+    pub fears: Vec<crate::fears::Fear>,
     pub diary: Vec<Entry>,
     pub pieces: Vec<Piece>,
 

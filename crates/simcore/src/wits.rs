@@ -444,7 +444,7 @@ impl World {
                 x *= self.wants_company_of(d, p, q);
             }
         }
-        x *= self.wished(d, p.id, act, it.activity);
+        x *= self.wished(d, p.id, act, it.activity) * self.dread(d, p.id, act);
         if let Some(j) = &p.job {
             let c = &d.careers[j.career.i()];
             if j.task < c.task.minutes && (c.task.interactions.contains(&act) || c.task.activities.contains(&it.activity)) {
@@ -488,6 +488,7 @@ impl World {
         } else if p.partner == 0 && o.partner == 0 && self.could_love(p.id, q) {
             k += 1.1 * self.attraction(d, p.id, q).max(0.0);
         }
+        k += r.map(|r| r.feelings.iter().filter(|f| f.of == p.id).map(|f| d.feelings[f.def.i()].seek).sum::<f32>()).unwrap_or(0.0);
         if f < -30.0 {
             // Some people go looking for a fight.
             k = if p.has(d.trait_("hot_headed")) || p.has(d.trait_("prickly")) { 0.7 } else { 0.12 };

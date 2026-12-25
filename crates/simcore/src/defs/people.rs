@@ -383,6 +383,18 @@ pub struct FeelingDef {
     /// Shift of the acceptance chance for things the other person says.
     pub accept: f32,
     pub moodlet: BuffKey,
+    /// Added to how much they look for that person's company (about 1 = twice as much).
+    #[serde(default)]
+    pub seek: f32,
+    /// How much more or less they say things of a tone to them.
+    #[serde(default)]
+    pub tones: BTreeMap<String, f32>,
+    /// Feelings about the same person that this one ends.
+    #[serde(default)]
+    pub ends: Vec<FeelKey>,
+    /// Now and then said instead of the usual line, by tone.
+    #[serde(default)]
+    pub lines: BTreeMap<String, Vec<String>>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

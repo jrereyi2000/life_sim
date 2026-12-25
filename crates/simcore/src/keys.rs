@@ -123,6 +123,8 @@ keys! {
     AmbitionKey ambitions "ambition",
     PerkKey perks "perk",
     FindKey finds "find",
+    FearKey fears "fear",
+    LotTraitKey lot_traits "lot trait",
     FeelKey feelings "feeling",
 }
 

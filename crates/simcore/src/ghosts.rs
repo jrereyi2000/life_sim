@@ -48,7 +48,10 @@ impl World {
             let loved = self.rels.iter().filter(|r| (r.a == p.id || r.b == p.id) && r.friend > 45.0).count().min(4) as f32;
             l.push((p.id, (0.012 + 0.008 * loved) * if days < 14 { 2.0 } else { 14.0 / days as f32 + 0.3 }));
         }
+        // Some houses are asked about before they are sold.
+        let pull = self.lots.iter().map(|x| self.lot_traits(d, x.id).filter_map(|t| t.ghosts).product::<f32>()).fold(1.0f32, f32::max);
         for (who, chance) in l {
+            let chance = chance * pull.min(2.0);
             if self.ghosts.len() < 2 && self.rng.chance(chance) {
                 self.raise_ghost(d, who);
             }
@@ -76,6 +79,9 @@ impl World {
             (_, Some(s)) => s.0,
             _ => return false,
         };
+        if self.lot_traits(d, lot).any(|t| t.ghosts == Some(0.0)) {
+            return false;
+        }
         let Some(x) = self.random_spot(lot, None) else { return false };
         let at = stone.filter(|s| s.0 == lot).map(|s| s.1).unwrap_or(x.end);
         let restless = self.rng.chance(0.4);

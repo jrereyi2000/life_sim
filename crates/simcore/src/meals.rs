@@ -105,7 +105,7 @@ impl World {
             burn += 0.05;
         }
         burn *= self.perks(d, pid).filter_map(|x| x.burn).fold(1.0, |a, b| a * b);
-        let mut q = self.perks(d, pid).map(|x| x.quality).sum::<f32>() + 34.0 + (lv - hard * 0.5) * 6.5 + stat * 1.8 + self.rng.range(-13.0, 13.0);
+        let mut q = self.perks(d, pid).map(|x| x.quality).sum::<f32>() + self.lot_traits(d, self.p(pid).lot).map(|x| x.quality).sum::<f32>() + 34.0 + (lv - hard * 0.5) * 6.5 + stat * 1.8 + self.rng.range(-13.0, 13.0);
         q += match mood {
             "inspired" => 12.0,
             "focused" => 7.0,

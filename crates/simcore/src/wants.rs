@@ -50,6 +50,7 @@ impl World {
             return;
         }
         self.ambition_count(d, pid, &test);
+        self.fear_count(d, pid, &test);
         let p = self.pm(pid);
         if p.wants.is_empty() {
             return;

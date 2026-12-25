@@ -218,6 +218,7 @@ impl World {
             }
             self.buff(d, pid, d.buff("dream_done"), 0, &a.name);
             self.give_perk(d, pid, a.perk);
+            self.proud_kin(d, pid, &a.name);
             let gift = d.perks[a.perk.i()].name.clone();
             self.notice("ambition", pid, format!("{first} has done it: \"{}\". From now on: {gift}.", a.name));
             let (name, home) = (self.p(pid).name(), self.p(pid).home);

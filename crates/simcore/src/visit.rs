@@ -204,7 +204,8 @@ impl World {
                 continue;
             }
             let q = self.p(m);
-            let busy = q.pair != 0 || q.action.as_ref().is_some_and(|a| d.act(a.order.act).private || matches!(a.order.source, Source::Player | Source::Mind) || (d.act(a.order.act).group == "cook" && waited < 130));
+            // Whoever cooks for a party does not leave the pan for a caller.
+            let busy = q.pair != 0 || q.action.as_ref().is_some_and(|a| d.act(a.order.act).private || matches!(a.order.source, Source::Player | Source::Mind) || (d.act(a.order.act).group == "cook" && (waited < 130 || a.order.source == Source::Duty)));
             if busy {
                 continue;
             }

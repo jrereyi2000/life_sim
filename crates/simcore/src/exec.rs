@@ -292,6 +292,7 @@ impl World {
             self.party_hit(d, pid, &id, 1.0);
         }
         self.job_task(d, pid, act, it.activity, minutes);
+        self.face_fear(d, pid, act);
         self.want_done(d, pid, act, it.activity);
     }
 
@@ -420,7 +421,7 @@ impl World {
             }
             Op::Dirty { role: r, add } => {
                 let b = role(*r);
-                let k = self.mess_factor(d, pid);
+                let k = self.mess_factor(d, pid) * self.objects.get(b.obj).map(|o| self.upgrades(d, o).filter_map(|u| u.dirt).product::<f32>()).unwrap_or(1.0);
                 if let Some(o) = self.objects.get_mut(b.obj) {
                     o.dirt = (o.dirt + if *add > 0.0 { add * k } else { *add }).clamp(0.0, 100.0);
                     self.touched.insert(b.obj);

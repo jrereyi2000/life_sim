@@ -47,6 +47,7 @@ pub struct LotFile {
     pub graves: [f32; 4],
     pub gates: Vec<[f32; 2]>,
     pub water: Vec<[f32; 4]>,
+    pub traits: Vec<LotTraitKey>,
     pub about: String,
     pub id: String,
     pub name: String,
@@ -240,6 +241,7 @@ impl World {
             turn: f.turn % 4,
             blueprint: f.blueprint.clone(),
             graves: f.graves,
+            traits: f.traits.iter().copied().filter(|t| !t.is_none()).take(crate::fears::LOT_TRAITS).collect(),
             gates: f.gates.clone(),
             water: f.water.clone(),
         });
@@ -494,6 +496,9 @@ impl Defs {
             }
             if !l.roof.is_null() {
                 out.roof = l.roof.clone();
+            }
+            if !l.traits.is_empty() {
+                out.traits = l.traits.clone();
             }
         }
         for _ in 0..l.turn % 4 {

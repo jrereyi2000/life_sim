@@ -194,3 +194,162 @@ fn somebody_looks_in_at_night() {
     s.step(3_000);
     assert!(s.w.ghosts.is_empty());
 }
+
+/// Whether somebody reads the events must not change the story.
+#[test]
+fn listening_changes_nothing() {
+    let (mut a, mut b) = (town(503), town(503));
+    b.w.listen = false;
+    for h in 0..72 {
+        a.step(600);
+        b.step(600);
+        a.w.events.clear();
+        assert_eq!(a.hash(), b.hash(), "after {h} hours");
+    }
+}
+
+#[test]
+fn feelings_have_causes_and_consequences() {
+    let mut s = town(26);
+    let d = s.d.clone();
+    let (maren, dele) = (who(&s, "Maren"), who(&s, "Dele"));
+    play(&mut s, maren);
+    for f in &d.feelings {
+        assert!(f.seek != 0.0 || f.accept != 0.0 || !f.tones.is_empty() || !f.moodlet.is_none(), "{} is only a word", f.id);
+    }
+    // Good news is shared by those who love them.
+    s.w.rel_mut(maren, dele).friend = 60.0;
+    s.w.pm(maren).partner = dele;
+    s.w.pm(dele).partner = maren;
+    s.w.proud_kin(&d, maren, "Head of Soup");
+    let q = ask(&mut s, json!({"q":"person","id":dele}));
+    let f = q["ties"].as_array().unwrap().iter().find(|t| t["id"] == maren).unwrap()["feelings"].clone();
+    let f = f.as_array().unwrap().iter().find(|f| f["id"] == "proud").cloned().expect("proud");
+    assert!(f["mine"] == true && f["why"].as_str().unwrap().contains("head of soup") && f["left"].as_f64().unwrap() > 4.0, "{f}");
+    // One feeling can end another, for the one who has it only.
+    s.w.feel(&d, maren, dele, d.feeling("crush"), "");
+    s.w.feel(&d, dele, maren, d.feeling("crush"), "");
+    s.w.feel(&d, maren, dele, d.feeling("awkward_about"), "");
+    let r = s.w.rel(maren, dele).unwrap();
+    assert!(!r.feelings.iter().any(|f| f.of == maren && f.def == d.feeling("crush")));
+    assert!(r.feelings.iter().any(|f| f.of == dele && f.def == d.feeling("crush")));
+    // Friends who do not meet begin to miss each other.
+    let far = s.w.people.iter().find(|p| p.home != s.w.p(maren).home && p.stage.grown()).unwrap().id;
+    let mut missed = false;
+    for _ in 0..30 {
+        let t = s.w.tick;
+        let r = s.w.rel_mut(maren, far);
+        (r.friend, r.last) = (70.0, t.saturating_sub(4 * 14_400));
+        s.w.tick = t.max(5 * 14_400);
+        s.w.day_bonds(&d);
+        missed |= s.w.rel(maren, far).unwrap().feelings.iter().any(|f| f.def == d.feeling("misses"));
+    }
+    assert!(missed);
+}
+
+#[test]
+fn clever_hands_improve_things_and_clumsy_ones_get_zapped() {
+    let mut s = town(27);
+    let d = s.d.clone();
+    let pid = who(&s, "Maren");
+    play(&mut s, pid);
+    let home = s.w.home_lot(pid);
+    let fridge = s.w.objects.iter().find(|o| o.lot == home && d.obj(o.def).has(d.tag("appliance"))).unwrap().id;
+    let choices = |s: &simcore::Sim| s.w.upgrade_choices(&d, pid, fridge).into_iter().filter(|x| x.1.is_none()).count();
+    s.w.pm(pid).skills.iter_mut().for_each(|x| *x = 0.0);
+    assert_eq!(choices(&s), 0, "not without knowing how");
+    cmd(&mut s, json!({"cmd":"debug","what":"skill","person":pid,"key":"repair","value":6}));
+    assert!(choices(&s) >= 3);
+    s.w.pm(pid).needs = [95.0; 6];
+    if s.w.p(pid).lot != home {
+        cmd(&mut s, json!({"cmd":"queue","person":pid,"interaction":"go_home","now":true}));
+        s.step(1_800);
+        s.w.pm(pid).needs = [95.0; 6];
+    }
+    cmd(&mut s, json!({"cmd":"queue","person":pid,"interaction":"improve_it","object":fridge,"choice":"sturdy","now":true}));
+    let done = until(&mut s, 180, |e| e["k"] == "upgrade" && e["who"] == pid);
+    assert_eq!(done.expect("no upgrade").1["id"], "sturdy");
+    let q = ask(&mut s, json!({"q":"object","id":fridge}));
+    assert!(q["upgrades"].to_string().contains("turdier"), "{q}");
+    // Sturdier: the same use wears it half as much.
+    s.w.objects.get_mut(fridge).unwrap().wear = 0.0;
+    s.w.objects.get_mut(fridge).unwrap().broken = false;
+    s.w.wear_out(&d, pid, fridge, 1.0);
+    assert!((s.w.objects.get(fridge).unwrap().wear - 0.5).abs() < 1e-3);
+    // Without skill the socket answers, sooner or later.
+    s.w.pm(pid).skills.iter_mut().for_each(|x| *x = 0.0);
+    let mut hits = 0;
+    for _ in 0..100 {
+        s.w.zap(&d, pid, fridge);
+        if s.w.p(pid).has_buff(d.buff("zapped")) {
+            hits += 1;
+            s.w.unbuff(&d, pid, d.buff("zapped"));
+        }
+    }
+    assert!((4..45).contains(&hits), "{hits} shocks in 100 bad repairs");
+}
+
+#[test]
+fn fears_come_from_bad_days_and_leave_by_practice() {
+    let mut s = town(28);
+    let d = s.d.clone();
+    let pid = who(&s, "Maren");
+    play(&mut s, pid);
+    s.w.pm(pid).fears.clear();
+    for _ in 0..200 {
+        s.w.maybe_fear(&d, pid, d.buff("fire_fright"));
+    }
+    let k = |s: &simcore::Sim, id: &str| s.w.p(pid).fears.iter().any(|f| d.fears[f.def.i()].id == id);
+    assert!(k(&s, "flames"));
+    assert_eq!(s.w.p(pid).fears.len(), 1, "one of each kind");
+    let cook = d.act_named("cook_meal").unwrap();
+    assert!(s.w.dread(&d, pid, cook) < 0.5);
+    let q = ask(&mut s, json!({"q":"person","id":pid}));
+    assert_eq!((q["fears"][0]["id"].clone(), q["fears"][0]["need"].clone()), (json!("flames"), json!(4)));
+    let sparks = s.w.p(pid).sparks;
+    s.w.face_fear(&d, pid, cook);
+    assert!(s.w.p(pid).has_buff(d.buff("scared_heart")));
+    for i in 0..4 {
+        assert!(k(&s, "flames"), "gone after {i}");
+        s.w.want_done(&d, pid, cook, d.act(cook).activity);
+    }
+    assert!(!k(&s, "flames") && s.w.p(pid).sparks >= sparks + 80);
+    assert!(s.w.p(pid).has_buff(d.buff("fear_beaten")));
+    assert_eq!(s.w.dread(&d, pid, cook), 1.0);
+    // Never more than two; and they are kept in a save.
+    for f in ["plugs", "the_dark"] {
+        cmd(&mut s, json!({"cmd":"debug","what":"fear","person":pid,"key":f}));
+    }
+    for _ in 0..200 {
+        s.w.maybe_fear(&d, pid, d.buff("heartbreak"));
+    }
+    assert_eq!(s.w.p(pid).fears.len(), 2);
+    let saved = s.save();
+    assert_eq!(simcore::Sim::resume(d, &saved).unwrap().w.p(pid).fears.len(), 2);
+}
+
+#[test]
+fn places_have_a_character() {
+    let mut s = town(29);
+    let d = s.d.clone();
+    let pid = who(&s, "Maren");
+    play(&mut s, pid);
+    let home = s.w.home_lot(pid);
+    assert!(s.w.lots.iter().filter(|l| !l.traits.is_empty()).count() >= 8, "the town has some from the start");
+    assert!(s.command(&json!({"cmd":"set_lot_traits","lot":home,"traits":["good_light","grim","blessed","old_kitchen"]}).to_string()).is_err());
+    assert!(s.command(&json!({"cmd":"set_lot_traits","lot":home,"traits":["haunted_by_accountants"]}).to_string()).is_err());
+    cmd(&mut s, json!({"cmd":"set_lot_traits","lot":home,"traits":["quiet_street","bad_wiring"]}));
+    assert_eq!(ask(&mut s, json!({"q":"lot_traits"})).as_array().unwrap().len(), d.lot_traits.len());
+    // The mood is there while they are.
+    let quiet = d.buff("quiet_here");
+    let away = s.w.lots.iter().find(|l| l.id != home && l.traits.is_empty()).unwrap().id;
+    s.w.pm(pid).asleep = false;
+    s.w.pm(pid).lot = home;
+    s.w.place_mood(&d, pid);
+    assert!(s.w.p(pid).has_buff(quiet));
+    s.w.pm(pid).lot = away;
+    s.w.place_mood(&d, pid);
+    assert!(!s.w.p(pid).has_buff(quiet));
+    let saved = s.save();
+    assert_eq!(simcore::Sim::resume(d, &saved).unwrap().w.lots.get(home).unwrap().traits.len(), 2);
+}

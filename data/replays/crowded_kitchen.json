@@ -27,6 +27,15 @@
     },
     {
       "cmd": {
+        "cmd": "queue",
+        "interaction": "go_home",
+        "now": true,
+        "person": 1131
+      },
+      "tick": 90610
+    },
+    {
+      "cmd": {
         "cmd": "debug",
         "key": "food",
         "person": 1130,
@@ -130,7 +139,7 @@
     }
   ],
   "from": "6 08:00",
-  "hash": "37dfdb98f58284ae",
+  "hash": "6c603c98323a5a82",
   "id": "crowded_kitchen",
   "length": 1200,
   "milestones": [
@@ -168,7 +177,7 @@
         "who": 1131
       },
       "text": "Poppy too",
-      "tick": 91561
+      "tick": 91601
     }
   ],
   "name": "Too many in the kitchen",

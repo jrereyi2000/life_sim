@@ -55,6 +55,9 @@ pub struct Defs {
     pub ambitions: Vec<crate::ambition::AmbitionDef>,
     pub perks: Vec<crate::ambition::PerkDef>,
     pub finds: Vec<crate::finds::FindDef>,
+    pub upgrades: Vec<crate::upgrades::UpgradeDef>,
+    pub fears: Vec<crate::fears::FearDef>,
+    pub lot_traits: Vec<crate::fears::LotTraitDef>,
     pub feelings: Vec<FeelingDef>,
     pub people_names: NameLists,
     /// Word lists for speech and diary, by key.
@@ -191,6 +194,9 @@ impl Defs {
         let l_ambitions = raw.list("ambitions");
         let l_perks = raw.list("perks");
         let l_finds = raw.list("finds");
+        let l_upgrades = raw.list("upgrades");
+        let l_fears = raw.list("fears");
+        let l_places = raw.list("lot_traits");
         let l_feelings = raw.list("feelings");
         let lots: Vec<Value> = raw.list("lots").into_iter().map(|x| x.1.clone()).collect();
         let casts: Vec<Value> = raw.list("casts").into_iter().map(|x| x.1.clone()).collect();
@@ -224,6 +230,8 @@ impl Defs {
             add(&mut n.ambitions, &l_ambitions);
             add(&mut n.perks, &l_perks);
             add(&mut n.finds, &l_finds);
+            add(&mut n.fears, &l_fears);
+            add(&mut n.lot_traits, &l_places);
             add(&mut n.feelings, &l_feelings);
         }
         for (_, v) in l_objects.iter().chain(&l_items) {
@@ -260,6 +268,9 @@ impl Defs {
                 ambitions: typed(&l_ambitions, e),
                 perks: typed(&l_perks, e),
                 finds: typed(&l_finds, e),
+                upgrades: typed(&l_upgrades, e),
+                fears: typed(&l_fears, e),
+                lot_traits: typed(&l_places, e),
                 feelings: typed(&l_feelings, e),
                 ..Defs::default()
             }

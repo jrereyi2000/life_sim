@@ -210,6 +210,9 @@ impl World {
     /// Use wears things; cheap ones give up sooner.
     pub fn wear_out(&mut self, d: &Defs, pid: u32, obj: u32, amount: f32) {
         let clumsy = if self.p(pid).has(d.trait_("clumsy")) { 1.7 } else { 1.0 };
+        let Some(o) = self.objects.get(obj) else { return };
+        let clumsy = clumsy * self.lot_traits(d, o.lot).filter_map(|x| x.wear).product::<f32>();
+        let amount = amount * self.upgrades(d, o).filter_map(|u| u.wear).product::<f32>();
         let Some(o) = self.objects.get_mut(obj) else { return };
         let def = d.obj(o.def);
         let rel = def.stats.reliability;

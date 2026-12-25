@@ -35,6 +35,15 @@
     },
     {
       "cmd": {
+        "cmd": "queue",
+        "interaction": "go_home",
+        "now": true,
+        "person": 1139
+      },
+      "tick": 9900
+    },
+    {
+      "cmd": {
         "cmd": "debug",
         "key": "1139",
         "person": 1138,
@@ -135,7 +144,7 @@
     }
   ],
   "from": "0 18:00",
-  "hash": "4bab202b96846c0f",
+  "hash": "39391e43de0090cb",
   "id": "breakup",
   "length": 2100,
   "milestones": [
@@ -146,7 +155,7 @@
         "who": 1138
       },
       "text": "Priya starts it",
-      "tick": 11224
+      "tick": 11226
     },
     {
       "event": {
@@ -155,7 +164,7 @@
         "who": 1139
       },
       "text": "Lorcan answers in kind",
-      "tick": 11524
+      "tick": 11541
     },
     {
       "event": {
@@ -163,7 +172,7 @@
         "k": "bond"
       },
       "text": "It is over",
-      "tick": 11835
+      "tick": 11867
     }
   ],
   "name": "It is over",

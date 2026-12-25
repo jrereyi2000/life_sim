@@ -1,0 +1,7 @@
+[
+{"id": "sturdy", "name": "Sturdier", "desc": "Breaks half as often. Heavier, too.", "tags": ["appliance", "plumbing", "electric"], "level": 4, "wear": 0.5},
+{"id": "better", "name": "Better at its job", "desc": "Whatever it did, it does more of it.", "tags": ["appliance", "plumbing", "electric", "comfy", "sleepable"], "level": 5, "stat": 3},
+{"id": "easy_clean", "name": "Easy to clean", "desc": "Dirt slides off, looking hurt.", "tags": ["appliance", "plumbing"], "level": 4, "dirt": 0.4},
+{"id": "thrifty", "name": "Thrifty", "desc": "Its share of the bills is gone.", "tags": ["appliance", "plumbing", "electric"], "level": 6, "bills": true},
+{"id": "fireproof", "name": "Fireproof", "desc": "It has been spoken to about the flames.", "tags": ["fire_risk"], "level": 6, "fire": true}
+]

@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// Ordered by other people or by the clock; tested elsewhere.
-const NOT_ALONE: [&str; 9] = ["listen", "join_chess", "go_here", "go_to_work", "go_to_school", "go_out", "order", "see_medic", "plead"];
+const NOT_ALONE: [&str; 10] = ["greet_ghost", "listen", "join_chess", "go_here", "go_to_work", "go_to_school", "go_out", "order", "see_medic", "plead"];
 
 pub struct Room {
     pub s: Sim,

@@ -22,6 +22,9 @@ for i, x in spread(SOUTH, 0, 150): lots.append(dict(id=i, use=i, turn=0, origin=
 for i, z in (('corner_cafe', 32), ('library', 54)): lots.append(dict(id=i, use=i, turn=3, origin=[36 - B[i]['size'][1], z]))
 for i, z in (('general_shop', 32), ('town_office', 54)): lots.append(dict(id=i, use=i, turn=1, origin=[114, z]))
 lots.append(dict(id='green', use='green', turn=0, origin=[46, 32]))
+# What each place is like: data/lot_traits.json
+CHARACTER = {'maple_cottage': ['old_kitchen'], 'narrow_house': ['bad_wiring', 'good_light'], 'tall_house': ['restless'], 'bungalow': ['quiet_street'], 'loft': ['good_light'], 'villa': ['solar_roof', 'romantic_corner'], 'garden_house': ['deep_soil'], 'flatshare': ['music_in_the_walls'], 'gable_cottage': ['blessed'], 'corner_cafe': ['easy_talk'], 'library': ['quiet_street'], 'green': ['romantic_corner']}
+for l in lots: l['traits'] = CHARACTER.get(l['id'], [])
 
 def quarter(p, w): return [p[1], w - p[0]]
 def gates(l):

@@ -42,7 +42,8 @@ impl World {
     /// Weekly bill: a share of the property's value plus something per head.
     fn bill(&self, d: &Defs, home: u32) -> i32 {
         let Some(h) = self.homes.get(home) else { return 0 };
-        let v = self.property_value(d, h.lot) as f32;
+        let spared: i32 = self.objects.iter().filter(|o| o.lot == h.lot && self.upgrades(d, o).any(|u| u.bills)).map(|o| d.obj(o.def).price).sum();
+        let v = (self.property_value(d, h.lot) - spared).max(0) as f32;
         (v * d.tune("bill_rate", 0.009)) as i32 + 18 * h.members.len() as i32
     }
 
@@ -56,7 +57,7 @@ impl World {
             }
             if monday {
                 let less = self.homes.get(id).unwrap().members.iter().flat_map(|m| self.perks(d, *m)).filter_map(|x| x.bills).fold(1.0f32, |a, b| a.min(b));
-                let due = (self.bill(d, id) as f32 * less) as i32;
+                let due = (self.bill(d, id) as f32 * less * self.lot_traits(d, self.homes.get(id).unwrap().lot).filter_map(|x| x.bills).product::<f32>()) as i32;
                 let h = self.homes.get_mut(id).unwrap();
                 if h.bills.due == 0 {
                     h.bills.since = t;

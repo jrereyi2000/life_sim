@@ -14,7 +14,7 @@ pub const CALLS: &[&str] = &[
     "chill", "commute", "odd_jobs", "pay_bills", "find_job", "repaired", "claim_bed", "chess", "fish", "harvest",
     "pick_baby", "lay_baby", "visit", "go_home", "put_out", "wash_up", "clean_done", "birthday", "wait_mate",
     "check_homework", "lamp", "upgrade", "tips", "go_point", "meal_make", "mopped", "greet_host",
-    "go_out", "order", "medic", "lunch_box", "let_in", "phone", "gather", "share_cake", "vows", "plead", "plant", "search", "greet_ghost",
+    "go_out", "order", "medic", "lunch_box", "let_in", "phone", "gather", "share_cake", "vows", "plead", "plant", "search", "greet_ghost", "zap",
 ];
 
 impl World {
@@ -92,13 +92,8 @@ impl World {
                 self.event(json!({"t": t, "k": "fixed", "who": pid, "object": obj}));
                 Flow::Next
             }
-            "upgrade" => {
-                if let Some(o) = self.objects.get_mut(obj) {
-                    o.wear = -120.0;
-                }
-                self.set_state(obj, "upgraded", 1.0);
-                Flow::Next
-            }
+            "upgrade" => self.upgrade(d, pid, obj),
+            "zap" => self.zap(d, pid, obj),
             "claim_bed" => {
                 self.claim_bed(d, pid, obj);
                 Flow::Next
@@ -362,6 +357,7 @@ impl World {
             self.buff(d, w, d.buff("won_game"), l, "");
             self.buff(d, l, d.buff("lost_game"), w, "");
             self.befriend(d, pid, q, 4.0, 0.0);
+            self.feel(d, l, w, d.feeling("rematch"), "");
             let ln = self.p(l).first.clone();
             self.write_diary(w, 1, format!("Beat {ln} at chess and was very gracious about it, twice."));
             self.event(json!({"t": t, "k": "game", "winner": w, "loser": l}));
@@ -518,7 +514,7 @@ impl World {
             ("focused", "program" | "novel") => 1.3,
             _ => 1.0,
         };
-        let more: f32 = self.perks(d, pid).map(|x| x.quality).sum();
+        let more = self.perks(d, pid).map(|x| x.quality).sum::<f32>() + self.lot_traits(d, self.p(pid).lot).map(|x| x.quality).sum::<f32>();
         let step = (1.0 + lv * 0.05) / (hours * 60.0);
         let q = (18.0 + lv * 7.0 + self.rng.range(-10.0, 14.0)) * boost;
         let p = self.pm(pid);
@@ -554,7 +550,7 @@ impl World {
             if d.obj(o.def).has(bed) && o.get("planted") > 0.0 {
                 let wet = o.get("water");
                 let days = crate::keys::FindKey::find(&d.names, &o.label).map(|k| d.finds[k.i()].days).unwrap_or(1.7).max(0.2);
-                let g = (o.get("growth") + if wet > 0.0 { 1.0 } else { 0.25 } / (days * 24.0)).min(1.0);
+                let g = (o.get("growth") + if wet > 0.0 { 1.0 } else { 0.25 } / (days * 24.0) * self.lot_traits(d, o.lot).filter_map(|x| x.growth).product::<f32>()).min(1.0);
                 out.push((o.id, g, (wet - 1.0).max(0.0), (o.get("weeds") + 0.012).min(1.0)));
             }
         }

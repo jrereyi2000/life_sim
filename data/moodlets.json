@@ -207,5 +207,12 @@
 {"id": "saw_dear_ghost", "name": "A visit in the night", "mood": "happy", "strength": 2.6, "hours": 12, "why": "{who} looked in. After all this time.", "icon": "moon"},
 {"id": "saw_ghost_thrill", "name": "Goose bumps, the good kind", "mood": "lively", "strength": 2.4, "hours": 6, "why": "Saw a real ghost. {who}, of all people.", "icon": "moon"},
 {"id": "saw_ghost_fright", "name": "Frightened to the bone", "mood": "tense", "strength": 2.8, "hours": 6, "why": "{who} was in the room. {who} is dead.", "icon": "moon"},
-{"id": "talked_to_ghost", "name": "Said what was left to say", "mood": "confident", "strength": 2.6, "hours": 20, "why": "A talk with {who}, by lamplight", "icon": "moon"}
+{"id": "talked_to_ghost", "name": "Said what was left to say", "mood": "confident", "strength": 2.6, "hours": 20, "why": "A talk with {who}, by lamplight", "icon": "moon"},
+{"id": "butterflies", "name": "Butterflies", "mood": "flirty", "strength": 1.4, "hours": 10, "why": "{who} said good morning. In a certain way. Or in the usual way.", "icon": "heart"},
+{"id": "missing_someone", "name": "Missing somebody", "mood": "sad", "strength": 1.1, "hours": 8, "why": "It has been days since {who} was here.", "icon": "heart"},
+{"id": "zapped", "name": "Zapped", "mood": "tense", "strength": 2.6, "hours": 12, "why": "The wall socket bit first. Another one like that could be the last.", "icon": "bolt", "diary": 2},
+{"id": "scared_heart", "name": "Did it all the same", "mood": "tense", "strength": 1.6, "hours": 1.5, "why": "Did the thing they are afraid of, with a loud heart.", "icon": "bolt"},
+{"id": "fear_beaten", "name": "Not afraid any more", "mood": "confident", "strength": 3.5, "hours": 30, "why": "Over it, for good: {what}", "icon": "star"},
+{"id": "quiet_here", "name": "Quiet here", "mood": "focused", "strength": 0.6, "hours": 0, "why": "Nothing but a clock and a far-off bicycle.", "icon": "leaf"},
+{"id": "odd_feeling", "name": "An odd feeling", "mood": "tense", "strength": 0.5, "hours": 0, "why": "There is something about this place.", "icon": "moon"}
 ]

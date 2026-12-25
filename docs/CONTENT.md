@@ -24,7 +24,10 @@ Every file is a list `[{"id": ...}, ...]` (except `tuning`, `names`, `texts`). I
 | `ambitions.json` | what people live for: `ages`, `traits` (who chooses it), `tools` (objects neighbours buy for it), `tiers` of `goals`, `perk` at the end |
 | `perks.json` | lasting gifts: `cost` in sparks (0 = only by an ambition), `decay`, `skills`, `moods` (by feel), `charm` (by tone), `earn`, `bills`, `burn`, `work`, `quality`; or `once` with `now` |
 | `finds.json` | fish, crops and finds: `worth`, `weight` (below 1 = rare, in the paper), `level`, `hours`, `seasons`, `size` in kilos, `days` to grow |
-| `feelings.json` | lasting feelings about a person: `days`, `accept` (easier or harder to please), `moodlet` |
+| `feelings.json` | lasting feelings about a person: `days`, `accept` (easier or harder to please), `moodlet`, `seek` (looks for them more or less), `tones`, `ends` (other feelings), `lines` by tone |
+| `upgrades.json` | what clever hands do to things: `tags` it fits, repair `level`, `wear` and `dirt` (factors), `stat` (added to every quality), `bills` (none), `fire` (cannot burn) |
+| `fears.json` | `from` {moodlet: chance}, `traits` (factors on the chance), `activities` and `interactions` (below 1 = avoided), `moodlet` when they do it all the same, `cure` (a goal as in `wants.json`), `cure_text` |
+| `lot_traits.json` | `moodlet` while there (hours 0), `skills` (factors), `charm` by tone (added), `bills` `ghosts` `growth` `wear` (factors), `quality` of meals and works; worlds give them with `traits` on a lot |
 | `activities.json` | groups of interactions; `stale` = hours until it feels fresh again |
 | `socials.json` | things to say, see below |
 | `interactions/*.json` | things to do, see below |

@@ -236,6 +236,9 @@ impl World {
             };
             for m in &c.members {
                 let other = c.members.iter().find(|o| o.id != m.id).map(|o| o.id).unwrap_or(0);
+                if tone == "dull" && c.turns >= 14 && c.members.len() == 2 && self.rng.chance(0.35) {
+                    self.feel(d, m.id, other, d.feeling("sick_of"), "");
+                }
                 self.buff(d, m.id, d.buff(b), other, "");
             }
         }
@@ -555,6 +558,9 @@ impl World {
         for x in self.perks(d, me) {
             c += x.charm.get(&def.tone).or(x.charm.get("all")).copied().unwrap_or(0.0);
         }
+        for x in self.lot_traits(d, p.lot) {
+            c += x.charm.get(&def.tone).or(x.charm.get("all")).copied().unwrap_or(0.0);
+        }
         if let Some(cv) = self.convs.get(conv) {
             let tone = tone_label(&cv.tone);
             c += match (tone, def.tone.as_str()) {
@@ -709,9 +715,13 @@ impl World {
             return;
         }
         let def = &d.socials[s.i()];
-        let i = self.rng.below(def.lines.len());
+        // One throw, as above: which line, and whether it is what they really wanted to say.
+        let r = self.rng.u32();
+        let i = r as usize % def.lines.len();
+        let heart: Vec<&String> = self.rel(me, to).into_iter().flat_map(|r| r.feelings.iter()).filter(|f| f.of == me).filter_map(|f| d.feelings[f.def.i()].lines.get(&def.tone)).flatten().collect();
+        let line = if !heart.is_empty() && (r >> 20) % 10 < 3 { heart[(r >> 8) as usize % heart.len()].clone() } else { def.lines[i].clone() };
         let own = std::mem::take(&mut self.pm(me).line);
-        let text = if own.is_empty() { self.fill(d, me, to, &def.lines[i]) } else { own };
+        let text = if own.is_empty() { self.fill(d, me, to, &line) } else { own };
         self.event(json!({"t": self.tick, "k": "say", "who": me, "to": to, "icon": def.icon, "text": text, "tone": def.tone, "social": def.id}));
     }
 
@@ -733,6 +743,7 @@ impl World {
         });
         let feel = d.moods[p.mood.i()].id.as_str();
         let dreams: Vec<(&str, SocialKey)> = self.open_goals(d, me).filter_map(|g| if let Goal::Say { tone, social, .. } = g { Some((tone.as_str(), *social)) } else { None }).collect();
+        let heart: Vec<FeelKey> = rel.map(|r| r.feelings.iter().filter(|f| f.of == me).map(|f| f.def).collect()).unwrap_or_default();
         let mut w = vec![0.0f32; d.socials.len()];
         for (i, s) in d.socials.iter().enumerate() {
             if s.weight <= 0.0 || !s.ages.contains(&p.stage) || !s.to.contains(&q.stage) {
@@ -741,12 +752,18 @@ impl World {
             if !s.pair.is_empty() && !pair_ok {
                 continue;
             }
+            // Their lives stand still when the player has switched that off.
+            if matches!(s.event.as_str(), "move_in" | "marry" | "propose" | "try_baby" | "break_up" | "go_steady") && !(self.lives_on(p.home) && self.lives_on(q.home)) {
+                continue;
+            }
             let mut x = s.weight;
             for tr in &p.traits {
                 x *= d.traits[tr.i()].says.get(&s.tone).copied().unwrap_or(1.0);
                 x *= s.traits.get(tr).copied().unwrap_or(1.0);
             }
             x *= s.moods.get(&p.mood).copied().unwrap_or(1.0);
+            x *= heart.iter().map(|k| d.feelings[k.i()].tones.get(&s.tone).copied().unwrap_or(1.0)).product::<f32>();
+            x *= self.fear_of_words(d, me, &s.tone);
             if dreams.iter().any(|(tone, social)| social.is_none() && *tone == s.tone || social.i() == i) {
                 x *= 1.5;
             }

@@ -338,3 +338,19 @@ Some nights (23:00 to about 5:30) somebody who has died comes back to a home or 
 {"cmd":"debug","what":"ghost","person":114}
 ```
 
+## Upgrades, fears, and what a place is like
+
+`improve_it` on an appliance, a tap, a bed or a chair takes a `choice`: the menu entry has `choices` made from data/upgrades.json (`sturdy` `better` `easy_clean` `thrifty` `fireproof`), each with `enabled` and `why`. One upgrade from repair level 4, two from 6, three from 8. The query `object` lists what was done under `upgrades`. Events: `upgrade` {who,object,id,name}, `zap` {who,object}: a failed repair on something electric can give a shock (moodlet `zapped`); a second one while it lasts can kill.
+
+A bad day can leave a fear (data/fears.json; at most two). The query `person` has `fears:[{id,name,desc,cure,got,need}]`: show `cure` with `got`/`need`. People avoid what they fear when they choose for themselves; ordered to do it, they do it with a loud heart. Practice ends the fear: 80 sparks. Event `fear` {who,id,name,state `begins`/`over`}, and a notice of kind `fear`.
+
+A lot has up to three `traits` (data/lot_traits.json), listed with the lot. `{"q":"lot_traits"}` → `[{id,name,desc}]`.
+
+```json
+{"cmd":"set_lot_traits","lot":1,"traits":["good_light","quiet_street"]}
+{"cmd":"debug","what":"fear","person":114,"key":"flames"}
+```
+
+## Lasting feelings
+`person.ties[].feelings`: `[{id,name,mine,why,left}]`; `why` is a sentence with its cause ("is furious with Dele (argue)"), `left` in days, `mine` false = the other one feels it. New: `crush`, `awkward_about`, `proud`, `misses`, `rematch`, `sick_of` beside `grieving` `heartbroken` `jealous` `betrayed` `in_love` `hurt` `furious` `grateful` `admires` `close`. Feelings change whom people look for, what they say (some lines belong to a feeling) and how it is taken. Event `feeling` {who,about,id,why} when one begins.
+

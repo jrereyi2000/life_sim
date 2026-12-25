@@ -241,7 +241,7 @@ impl World {
             .filter(|o| o.lot == lot && o.label.is_empty() && d.obj(o.def).place != Place::Opening)
             .map(|o| json!({"def": o.def, "at": [o.x - l.x, o.z - l.z], "rot": o.rot, "level": o.level, "swatch": o.swatch}))
             .collect();
-        Ok(json!({"id": "", "name": l.name, "kind": l.kind, "size": [l.w, l.d], "levels": l.levels, "gate": l.gate, "turn": l.turn,
+        Ok(json!({"id": "", "name": l.name, "kind": l.kind, "size": [l.w, l.d], "levels": l.levels, "gate": l.gate, "turn": l.turn, "traits": l.traits,
             "roof": l.roof, "walls": walls, "openings": openings, "floors": floors, "objects": objects}))
     }
 

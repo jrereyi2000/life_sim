@@ -1,0 +1,14 @@
+[
+{"id": "good_light", "name": "Good light", "desc": "Everything looks worth painting by half past four.", "skills": {"painting": 1.3, "writing": 1.15}, "quality": 4},
+{"id": "old_kitchen", "name": "An old kitchen", "desc": "Four generations of soup are in these walls.", "skills": {"cooking": 1.3}, "quality": 6},
+{"id": "deep_soil", "name": "Deep soil", "desc": "Drop a spoon and it grows.", "skills": {"gardening": 1.25}, "growth": 1.4},
+{"id": "quiet_street", "name": "A quiet street", "desc": "One can hear oneself think. Mostly about lunch.", "moodlet": "quiet_here", "skills": {"logic": 1.2, "coding": 1.15}},
+{"id": "music_in_the_walls", "name": "Music in the walls", "desc": "Hum, and something hums along.", "skills": {"music": 1.3}},
+{"id": "romantic_corner", "name": "A corner for two", "desc": "The lamp flickers at exactly the right moment.", "charm": {"romantic": 0.08}},
+{"id": "easy_talk", "name": "Easy talk", "desc": "People say more here than they meant to.", "charm": {"friendly": 0.05, "deep": 0.08, "funny": 0.05}},
+{"id": "solar_roof", "name": "A roof that pays", "desc": "The sun does the bills. In winter it does its best.", "bills": 0.7},
+{"id": "bad_wiring", "name": "Bad wiring", "desc": "The switch for the kitchen is in the bathroom.", "wear": 1.6, "bills": 0.9},
+{"id": "restless", "name": "Restless at night", "desc": "The last owners left in a hurry, and left the piano.", "ghosts": 2.0, "moodlet": "odd_feeling"},
+{"id": "blessed", "name": "At peace", "desc": "Nobody comes back here. They were happy and went.", "ghosts": 0.0},
+{"id": "grim", "name": "Something about it", "desc": "Nothing one could write to the council about.", "moodlet": "odd_feeling"}
+]

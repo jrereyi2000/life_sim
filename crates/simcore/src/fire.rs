@@ -40,7 +40,7 @@ impl World {
             return;
         }
         let lv = self.p(pid).skill(d.skill("cooking")) as f32;
-        if self.objects.get(stove).is_some_and(|o| d.obj(o.def).has(d.tag("fire_risk"))) && self.rng.chance((0.11 - 0.012 * lv).max(0.01)) {
+        if self.objects.get(stove).is_some_and(|o| !self.upgrades(d, o).any(|u| u.fire) && d.obj(o.def).has(d.tag("fire_risk"))) && self.rng.chance((0.11 - 0.012 * lv).max(0.01)) {
             self.ignite(d, stove);
         }
     }

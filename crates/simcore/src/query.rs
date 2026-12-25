@@ -60,6 +60,7 @@ impl World {
             "ambitions" => self.q_ambitions(d, num("person")),
             "works" => Ok(self.q_works(num("person"), num("home"))),
             "collection" => self.q_collection(d, num("person")),
+            "lot_traits" => Ok(self.q_lot_traits(d)),
             "contacts" => self.q_contacts(d, num("person")),
             "venue" => {
                 let l = self.lot(num("lot")).ok_or("There is no such lot")?;
@@ -88,6 +89,7 @@ impl World {
                 v["open"] = json!(self.is_open(d, l.id));
                 v["hours"] = json!(x.hours);
             } else {
+                v["traits"] = json!(l.traits);
                 v["for_rent"] = json!(self.home_on(l.id).is_none());
             }
             v
@@ -216,7 +218,7 @@ impl World {
                 let q = self.people.get(if r.a == pid { r.b } else { r.a })?;
                 Some(json!({"id": q.id, "name": q.name(), "label": self.label(pid, q.id), "friend": r1(r.friend), "romance": r1(r.romance),
                     "bond": r.bond, "dead": q.dead,
-                    "feelings": r.feelings.iter().map(|f| json!({"id": d.feelings[f.def.i()].id, "name": d.feelings[f.def.i()].name, "mine": f.of == pid, "why": f.cause})).collect::<Vec<_>>()}))
+                    "feelings": r.feelings.iter().map(|f| json!({"id": d.feelings[f.def.i()].id, "name": d.feelings[f.def.i()].name, "mine": f.of == pid, "why": f.cause, "left": r1(f.until.saturating_sub(self.tick) as f32 / TICKS_PER_DAY as f32)})).collect::<Vec<_>>()}))
             })
             .collect();
         let conv = self.convs.get(p.conv).map(|c| {
@@ -238,7 +240,7 @@ impl World {
             "doing": if p.dead { "resting".into() } else { self.doing(d, pid) },
             "now": p.action.as_ref().map(|a| self.order_json(d, &a.order)),
             "queue": p.queue.iter().map(|o| self.order_json(d, o)).collect::<Vec<_>>(),
-            "conversation": conv, "autonomy": self.autonomy_of(pid), "minded": p.minded,
+            "fears": self.fears_json(d, pid), "conversation": conv, "autonomy": self.autonomy_of(pid), "minded": p.minded,
             "guest": p.guest.as_ref().map(|g| json!({"lot": g.lot, "host": g.host, "until": g.until, "stay": g.night})),
             "party": p.party, "birthday": p.cake, "dying": if p.dying != 0 { json!(p.dying) } else { Value::Null },
             "retired": p.pension > 0, "pension": p.pension, "adopting": p.adopting, "gone": p.gone,
@@ -262,7 +264,7 @@ impl World {
             })
             .collect();
         Ok(json!({"id": id, "def": def.id, "name": def.name, "desc": def.desc, "swatch": o.swatch, "swatches": def.swatches, "dirt": o.dirt.round(),
-            "broken": o.broken, "wear": r1(o.wear), "state": o.state, "label": o.label, "plant": self.bed_json(d, o), "work": self.works.iter().find(|w| w.object == id).map(|w| self.work_json(w)), "sell": self.sell_price(d, o),
+            "broken": o.broken, "wear": r1(o.wear), "state": o.state, "label": o.label, "plant": self.bed_json(d, o), "upgrades": self.upgrades(d, o).map(|u| json!({"id": u.id, "name": u.name, "desc": u.desc})).collect::<Vec<_>>(), "work": self.works.iter().find(|w| w.object == id).map(|w| self.work_json(w)), "sell": self.sell_price(d, o),
             "owners": o.owners.iter().filter_map(name).collect::<Vec<_>>(), "users": o.used.iter().filter(|u| **u != 0).filter_map(name).collect::<Vec<_>>(),
             "items": items, "problem": self.usable(d, o).err()}))
     }
@@ -329,6 +331,14 @@ impl World {
                         };
                         json!({"id": r.id, "name": r.name, "desc": r.desc, "cost": r.cost, "enabled": why.is_none(), "why": why})
                     })
+                    .collect::<Vec<_>>()
+                    .into();
+            }
+            if it.choices == "upgrade" {
+                line["choices"] = self
+                    .upgrade_choices(d, pid, t.id())
+                    .into_iter()
+                    .map(|(i, why)| json!({"id": d.upgrades[i].id, "name": d.upgrades[i].name, "desc": d.upgrades[i].desc, "enabled": why.is_none(), "why": why}))
                     .collect::<Vec<_>>()
                     .into();
             }

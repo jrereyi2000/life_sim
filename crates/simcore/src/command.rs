@@ -59,6 +59,8 @@ pub enum Command {
     PinWant { person: u32, want: String, pinned: bool },
     DropWant { person: u32, want: String },
     SetAmbition { person: u32, ambition: String },
+    /// What a lot is like, up to three (data/lot_traits.json).
+    SetLotTraits { lot: u32, traits: Vec<String> },
     SellWork { work: u32 },
     PublishWork { work: u32 },
     /// Without `at` ([x, z], town metres) a free piece of wall is looked for.
@@ -414,6 +416,10 @@ impl World {
                 self.alive(person)?;
                 self.buy_perk(d, person, &perk, &drop)
             }
+            Command::SetLotTraits { lot, traits } => {
+                self.set_lot_traits(d, lot, &traits)?;
+                ok
+            }
             Command::SellWork { work } => Ok(json!({"pay": self.sell_work(d, work)?})),
             Command::PublishWork { work } => Ok(json!({"pay": self.publish_work(d, work)?})),
             Command::HangWork { work, at, rot, level } => Ok(json!({"object": self.hang_work(d, work, at.map(|a| (a[0], a[1], rot, level)))?})),
@@ -739,6 +745,12 @@ impl World {
             "ghost" => {
                 if !self.raise_ghost(d, pid) {
                     return Err("They have no reason to come back".into());
+                }
+            }
+            "fear" => {
+                let k = FearKey::find(&d.names, key).ok_or("There is no such fear")?;
+                if !self.p(pid).fears.iter().any(|f| f.def == k) {
+                    self.give_fear(d, pid, k);
                 }
             }
             "cake" => self.pm(pid).cake = true,

@@ -71,6 +71,7 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32, shuffle: bool) -> Town {
     s.w.listen = true;
     let mut lives: BTreeMap<u32, Life> = BTreeMap::new();
     let mut still: BTreeMap<u32, (f32, f32, u32)> = BTreeMap::new();
+    let mut ring: BTreeMap<u64, Vec<String>> = BTreeMap::new();
     let away = ["sleep", "work", "school", "nap", "idle"];
     for k in 0..days * TICKS_PER_DAY {
         let a = Instant::now();
@@ -84,6 +85,13 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32, shuffle: bool) -> Town {
         }
         o.slow[[1.0, 2.0, 4.0, 8.0, 16.0].iter().position(|x| ms < *x).unwrap_or(5)] += 1;
         for e in std::mem::take(&mut s.w.events) {
+            if let ("start" | "stop" | "failed" | "end", Some(w)) = (e["k"].as_str().unwrap_or(""), e["who"].as_u64()) {
+                let l = ring.entry(w).or_default();
+                l.push(format!("{} {} {}{}", hhmm(s.w.tick), e["k"].as_str().unwrap(), e["act"].as_str().unwrap_or(""), if e["done"] == false { " (cut short)" } else { "" }));
+                if l.len() > 40 {
+                    l.remove(0);
+                }
+            }
             if e["k"] == "start" && e["by"] == "auto" {
                 *lives.entry(e["who"].as_u64().unwrap_or(0) as u32).or_default().habits.entry(e["act"].as_str().unwrap_or("").into()).or_default() += 1;
             }
@@ -111,6 +119,8 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32, shuffle: bool) -> Town {
                 o.hungry = o.hungry.max(p.starving);
                 if p.starving > 5.0 && h % 3 == 0 && k % 600 == 0 && o.famished.len() < 8 {
                     o.famished.push(format!("day {} {h} h: {} ({}, {}) {:.0} h without food, {} at {place}, money {}, autonomy {}, kitchen {}, offers {}", day(s.w.tick), p.first, p.stage.id(), p.home, p.starving, s.w.doing(d, id), s.w.home_of(id).map(|h| h.funds).unwrap_or(0), s.w.autonomy_of(id), kitchen(&s, id), s.w.offers(d, id, 5).iter().map(|o| format!("{} {:.2}", d.act(o.act).id, o.score)).collect::<Vec<_>>().join(" ")));
+                    let r: Vec<String> = p.recent.iter().rev().take(14).map(|r| format!("{} {}", hhmm(r.t), d.act(r.act).id)).collect();
+                    o.famished.push(format!("  traits {:?} needs {:?}; now since {} step {} phase {} walk {:?} next in {} post {:?} slot {:?}; before: {}", p.traits.iter().map(|t| d.traits[t.i()].id.clone()).collect::<Vec<_>>(), p.needs.map(|n| n as i32), p.action.as_ref().map(|a| hhmm(a.started)).unwrap_or_default(), p.action.as_ref().map(|a| a.pc).unwrap_or(0), p.action.as_ref().map(|a| a.phase).unwrap_or(0), p.walk.as_ref().map(|w| (w.path.len(), w.i, w.wait, w.stuck)), p.next as i64 - s.w.tick as i64, p.posture, p.slot, r.join(", ") + " ## " + &ring.get(&(id as u64)).map(|l| l.join(", ")).unwrap_or_default()));
                 }
                 let l = lives.entry(id).or_default();
                 l.samples += 1;
