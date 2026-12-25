@@ -366,7 +366,7 @@ def _(o):
     W, H = .95, .555
     b.add(soft(W, H, .022, .008, 2, 'plastic:main', 'x').at(0, .065, .0), soft(W * .6, H * .5, .03, .012, 1, 'plastic:black', 'x').at(0, .13, -.022))
     b.add(card(W - .02, H - .034, 'glass:screenoff').at(0, .082, .0113))
-    s.add(card(W - .026, H - .04, 'screen:tv', (0, .1, 1, .9)).at(0, .085, .0118))
+    s.add(card(W - .026, H - .04, 'screen:tv', (0, 0, 1, 1)).at(0, .085, .0118))
     for k in (-1, 1):
         b.add(sweep(fillet([(k * .3, .08, -.002), (k * .33, .006, .105), (k * .3, .08, -.002)][:2] , .01, 2), .007, 8, 'plastic:main'), rod((k * .3, .08, -.002), (k * .33, .006, -.103), .007, 8, 'plastic:main'))
     b.add(box(.012, .004, .002, 0, 'glow:red').at(.42, .071, .012))
@@ -378,7 +378,7 @@ def _(o):
     W, H, D = 1.6, .95, .08
     b.add(soft(W, H, .024, .006, 2, 'plastic:black', 'x').at(0, 0, D / 2 - .012), box(.6, .4, D - .024, .006, 'metal:dark').at(0, .28, -.012), soft(1.2, .6, .02, .008, 1, 'plastic:black', 'x').at(0, .1, D / 2 - .034))
     b.add(card(W - .012, H - .02, 'glass:screenoff').at(0, .013, D / 2 + .0002))
-    s.add(card(W - .016, H - .026, 'screen:tv', (0, .1, 1, .9)).at(0, .016, D / 2 + .0006))
+    s.add(card(W - .016, H - .026, 'screen:tv', (0, 0, 1, 1)).at(0, .016, D / 2 + .0006))
     b.add(box(.05, .004, .002, 0, 'metal:chrome').at(0, .005, D / 2))
     b.lods[state.lod] = [g.at(0, 0, -.001) for g in b.lods[state.lod]]
     s.lods[state.lod] = [g.at(0, 0, -.001) for g in s.lods[state.lod]]
