@@ -249,6 +249,14 @@ export class RoomField {
     return this.nodes.light.sample(g.sub(t.mul(C.sub(1))).div(C)).depth(int(this.uDir.mul(2).add(t.y.mul(this.uCols)).add(t.x))).level(0).rgb.mul(smoothstep(3, 9, p.y).oneMinus());
   };
 
+  /** Corners and the foot of walls get less light. Only for pictures without the occlusion pass. */
+  corners = false;
+  private crease: any = Fn(() => {
+    const p = positionWorld, g = clamp(p.xz.sub(this.uOrigin), vec2(0.01), this.uSize.sub(0.01)).toVar(), lv = clamp(floor(p.y.add(0.06).div(3)), 0, LEVELS - 1).toVar(), tile = floor(g).toVar(), f = fract(g).toVar(), y = p.y.sub(lv.mul(3)).toVar();
+    const m = textureLoad(this.nodes.map, ivec2(int(tile.x), int(tile.y.add(lv.mul(this.uSize.y)))), int(0)).mul(255).add(0.5).floor().toVar(), bit = (n: number) => step(0.5, fract(m.x.div(n * 2))), near = (d: any, b: number) => mix(float(1), smoothstep(-0.12, 0.62, d).mul(0.42).add(0.58), bit(b));
+    const floor_ = near(f.x, 1).mul(near(f.x.oneMinus(), 2)).mul(near(f.y, 4)).mul(near(f.y.oneMinus(), 8)), up = normalWorld.y, low = smoothstep(-0.05, 0.7, y).mul(0.3).add(0.7).mul(smoothstep(2.95, 2.2, y).mul(0.14).add(0.86));
+    return mix(float(1), up.greaterThan(0.7).select(y.lessThan(0.08).select(floor_, float(1)), up.lessThan(-0.5).select(float(0.75), low)), step(0.5, m.y));
+  });
   /** Irradiance of lamps and bounced light for a surface facing `n`, and the sky share. */
   readonly lit: any = Fn(() => {
     const u = this.sample(positionWorld).toVar();
@@ -256,13 +264,13 @@ export class RoomField {
     const f = v.length().min(1);
     const k = mix(float(1), max(dot(normalWorld, v.div(max(f, 0.01))), 0).mul(1.7).add(0.15), f);
     const street = this.streetAt(positionWorld).mul(normalWorld.y.mul(0.35).add(0.65));
-    return vec4(mix(street, l.rgb.mul(k), u.w), mix(float(1), l.a, u.w));
+    return vec4(mix(street, l.rgb.mul(k), u.w).mul(this.corners ? this.crease() : float(1)), mix(float(1), l.a, u.w));
   });
   /** Tint for the environment map: sky colour where the sky is seen, room light elsewhere. */
   readonly ambient: any = Fn(() => {
     const u = this.sample(positionWorld).toVar();
     const l = this.nodes.light.sample(u.xy).depth(int(u.z)).level(0);
     const inside = u.w.mul(l.a.lessThan(0.999).select(1, 0)); // light that has been around a room is warmer than the sky it came from
-    return this.uSky.mul(mix(vec3(1), vec3(1.16, 1, 0.8), inside)).mul(mix(float(0.6), l.a.mul(l.a.greaterThan(0.999).select(0.6, 1)), u.w)).add(l.rgb.mul(u.w).mul(0.16));
+    return this.uSky.mul(mix(vec3(1), vec3(1.16, 1, 0.8), inside)).mul(mix(float(0.6), l.a.mul(l.a.greaterThan(0.999).select(0.6, 1)), u.w)).add(l.rgb.mul(u.w).mul(0.16)).mul(this.corners ? this.crease() : float(1));
   });
 }

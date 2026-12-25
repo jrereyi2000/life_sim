@@ -63,7 +63,7 @@ export class ObjectLayer {
   constructor(private store: ModelStore, private lib: MaterialLibrary, private defs: Map<string, ObjDef>) {}
 
   setAll(list: ObjS[], extra: { id: number; def: string; level: number; x: number; y: number; z: number; yaw: number; swatch: string; lot: number; wall: string }[], live: Map<number, SnapObj>, props: Prop[] = [], inside: (s: ObjS) => boolean = () => false) {
-    this.placed.clear(); this.version++;
+    this.placed.clear(); this.version++; queueMicrotask(() => { for (const [id, f] of this.fades) { const p = this.placed.get(id); if (p) f.p = p; else this.fades.delete(id); } });
     const add = (s: ObjS, yaw: number, wall: string | null, q?: Prop) => {
       const def = q?.dir === 'town' ? townDef(q.model) : this.defs.get(s.def); if (!def) return; const dir = q?.dir ?? 'objects', k = q?.scale ?? 1;
       const y = (def.place === 'ceiling' ? 2.8 : s.y) + s.level * 3 + (def.place === 'rug' ? 0.004 : 0);
@@ -143,6 +143,19 @@ export class ObjectLayer {
     const b = p.box, h = b.max.y, r = h * 0.34, dx = target.x - eye.x, dy = target.y + 1 - eye.y, dz = target.z - eye.z, cx = p.pos.x - eye.x, cy = p.pos.y + h * 0.62 - eye.y, cz = p.pos.z - eye.z;
     const t = THREE.MathUtils.clamp((cx * dx + cy * dy + cz * dz) / (dx * dx + dy * dy + dz * dz), 0, 1); return Math.hypot(cx - dx * t, (cy - dy * t) * Math.min(1, r / (h * 0.4)), cz - dz * t) < r + 0.6;
   }
+  /** Trees that are on their way out of the picture or back into it. */
+  private fades = new Map<number, { p: Placed; k: number; goal: number; lod: 0 | 1 }>(); private fading = new Map<string, THREE.InstancedMesh[]>();
+  /** Nothing takes time (tools that make pictures). */
+  quick = false;
+  private fade(dt: number) {
+    const by = new Map<string, { p: Placed; k: number; lod: 0 | 1 }[]>();
+    for (const [id, f] of this.fades) { f.k = this.quick ? f.goal : f.k + Math.sign(f.goal - f.k) * Math.min(Math.abs(f.goal - f.k), dt * 3); if (f.k >= 1 && f.goal === 1) { this.fades.delete(id); this.dirty = true; } if (f.k <= 0) continue; const key = `${f.p.model}|${f.p.s.swatch}|${f.lod}`, a = by.get(key); if (a) a.push(f); else by.set(key, [f]); }
+    for (const [k, l] of this.fading) if (!by.has(k)) for (const m of l) m.visible = false;
+    const tint = new THREE.Color(); for (const [k, l] of by) {
+      let b = this.fading.get(k); if (!b) { const p = l[0].p, model = this.store.peek(p.dir, p.model); if (!model) continue; b = [...this.geo(model, p.look, l[0].lod)].map(([m, g]) => { const x = new THREE.InstancedMesh(g, this.lib.get(this.lib.resolve(p.model, p.s.swatch, m), { fade: true }), 16); x.receiveShadow = true; x.frustumCulled = false; this.group.add(x); return x; }); this.fading.set(k, b); }
+      for (const m of b) { m.visible = true; m.count = Math.min(16, l.length); for (let i = 0; i < m.count; i++) { m.setMatrixAt(i, l[i].p.matrix); m.setColorAt(i, tint.setScalar(Math.max(0.02, l[i].k))); } m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    }
+  }
   /** Re-sort things into batches. Cheap: only matrices move. */
   refresh(camera: THREE.PerspectiveCamera, target: THREE.Vector3, force = false) {
     const eye = camera.position, dist = eye.distanceTo(target); camera.getWorldDirection(this.look);
@@ -158,7 +171,9 @@ export class ObjectLayer {
       const actor = this.actors.get(p.s.id);
       if (actor) { actor.root.visible = p.vis; continue; }
       if (near && p.def.place !== 'rug' && p.s.id !== this.held && (p.vis || !p.inside || p.s.lot === this.shadeLot)) { const sk = `${p.model}|${+p.look.closed}${+p.look.made}`, a = shade.get(sk); if (a) a.p.push(p); else shade.set(sk, { p: [p], model, look: p.look }); }
-      if (!p.vis || !seen(p) || (dist < 42 && !p.inside && p.model.startsWith('tree') && this.between(p, eye, target))) continue; const de = p.pos.distanceTo(eye); if (de * 0.0042 > p.r) continue; // smaller than a few pixels
+      if (!p.vis || !seen(p) ) { this.fades.delete(p.s.id); continue; }
+      if (p.model.startsWith('tree')) { const away = dist < 42 && !p.inside && this.between(p, eye, target), f = this.fades.get(p.s.id); if (away && !f) this.fades.set(p.s.id, { p, k: this.quick ? 0 : 1, goal: 0, lod: p.pos.distanceTo(eye) > this.lodDist ? 1 : 0 }); else if (f) f.goal = away ? 0 : 1; if (away || f) continue; }
+      const de = p.pos.distanceTo(eye); if (de * 0.0042 > p.r) continue; // smaller than a few pixels
       const lod = de > (p.prop || !p.inside ? Math.max(this.lodDist, 12) : this.lodDist) ? 1 : 0, L = p.look;
       const k = `${p.model}|${p.s.swatch}|${+L.on}${+L.water}${+L.flame}${+L.closed}${+L.made}|${lod}`, a = want.get(k);
       if (a) a.p.push(p); else want.set(k, { p: [p], model, look: { ...L }, lod });
@@ -197,6 +212,8 @@ export class ObjectLayer {
     }
   }
   private version = 0;
+  /** Changes whenever something was placed, moved, soiled or broken. */
+  get stamp() { return this.version; }
   private look = new THREE.Vector3(); private lookWas = new THREE.Vector3(); private wide = new THREE.PerspectiveCamera(); private frustum = new THREE.Frustum(); private pv = new THREE.Matrix4(); private ball = new THREE.Sphere();
   /** How far from the point looked at things throw shadows, and the lot whose inside does too. */
   shadeRange = (dist: number) => dist * 0.9 + 24; shadeLot = 0;
@@ -214,6 +231,7 @@ export class ObjectLayer {
   standIn(d: ObjDef) { if (!this.store.peek('objects', d.model)) { this.missing.add(d.model); this.store.put('objects', d.model, grow(d.model, d)); } }
 
   update(dt: number, minute: number) {
+    if (this.fades.size || this.fading.size) this.fade(dt);
     for (const [id, a] of this.actors) {
       const s = dt * 3.2;
       a.open = a.goal > a.open ? Math.min(a.goal, a.open + s) : Math.max(a.goal, a.open - s);
@@ -256,7 +274,7 @@ export class ObjectLayer {
       const o = p.live; if (!o || !p.vis) continue; const t = p.def.tags, b = p.box, h = Math.max(0.1, b.max.y), w = Math.min(1.4, Math.max(0.4, b.max.x - b.min.x));
       const at = (kind: Source['kind'], y: number, size: number, power = 1) => out.push({ kind, x: p.pos.x, y: p.pos.y + y, z: p.pos.z, size, power, seed: p.s.id });
       if (o.fire) at('fire', h * 0.95, w * 1.15, Math.min(1, o.fire > 1 ? o.fire / 100 : o.fire));
-      else if (o.broken) { if (t.some(x => ['sink', 'shower', 'bathtub', 'toilet'].includes(x))) at('steam', h * 0.4, w, 0.6); else { at('smoke', h, w * 0.5); at('spark', h * 0.8, w); } }
+      else if (o.broken) { if (t.some(x => ['sink', 'shower', 'bathtub', 'toilet'].includes(x))) at('steam', h * 0.4, w, 0.6); else { at('smoke', h, w * 0.5); at('spark', h * 0.85, w); } }
       else if (p.look.on && (t.includes('shower') || t.includes('bathtub'))) at('steam', t.includes('shower') ? 1.1 : 0.55, w);
       if ((o.dirt ?? 0) > 70 && !o.fire) at('flies', h, w);
     }

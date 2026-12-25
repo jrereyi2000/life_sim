@@ -48,7 +48,7 @@ export class World {
   constructor(readonly canvas: HTMLCanvasElement, readonly q: Quality, readonly loop: SimLoop, bundle: Record<string, any>, assets: string) {
     for (const k in bundle) if (k.startsWith('objects/')) for (const d of bundle[k] as ObjDef[]) this.defs.set(d.id, d);
     for (const s of (bundle['surfaces.json'] ?? []) as SurfaceDef[]) this.surfaces.set(s.id, s);
-    this.lib = new MaterialLibrary(assets, q); this.store = new ModelStore(assets);
+    this.field.corners = !q.ao; this.lib = new MaterialLibrary(assets, q); this.store = new ModelStore(assets);
     this.effects = new Effects(q); this.extras = new Extras(this); this.view = new View(canvas, q, this.field);
     this.objects = new ObjectLayer(this.store, this.lib, this.defs); this.objects.lodDist = q.lod;
     this.people = new PeopleLayer(this.objects); this.ghosts = new GhostLayer(q.ao);
@@ -141,6 +141,7 @@ export class World {
     for (const c of [...this.loose.children]) { (c as THREE.InstancedMesh).dispose(); c.removeFromParent(); }
     for (const [key, l] of want) {
       const [model, variant = ''] = key.split('#');
+      if (model === 'puddle') { const { geo, mat } = this.extras.puddle, x = new THREE.InstancedMesh(geo.clone(), mat, l.length); l.forEach((t, i) => x.setMatrixAt(i, t)); x.receiveShadow = true; x.renderOrder = 2; x.computeBoundingSphere(); this.loose.add(x); continue; }
       const m = this.store.peek('items', model);
       if (!m) { if (m === undefined) void this.store.load('items', model).then(() => { this.looseKey = ''; }); continue; }
       let g = this.itemGeo.get(model); if (!g) this.itemGeo.set(model, g = joinParts(m.parts.filter(p => !p.name.startsWith('flame')), 0));
@@ -252,14 +253,14 @@ export class World {
     let moved = false; for (const l of this.lots.values()) if (l.view.animate(dt, this.instant || this.reducedMotion)) moved = true;
     const look = `${this.activeLot}|${cam.level}|${this.showRoof}|${view.sky.night > 0.35}|${view.sky.night > 0.7}`;
     if (moved || look !== this.lookKey) { this.lookKey = look; this.objects.touch(); if (!moved) { this.looseKey = ''; } }
-    this.objects.refresh(view.camera, cam.target);
+    this.objects.quick = this.instant; this.objects.refresh(view.camera, cam.target);
     this.objects.update(dt, minute);
     if (!this.looseKey) this.placeItems(loop.b);
     this.people.perFrame = this.instant ? 99 : 1; this.people.pace = loop.pace; this.people.update(dt, loop.now, loop.people()); this.ghosts.update(loop.pace ? Math.min(0.1, dt * Math.min(3, loop.pace)) : 0, loop, this.people.make, this.instant);
     this.extras.update(dt);
     this.ground.update(view.camera.position, cam.target, cam.dist);
     // lamps and soft light
-    this.effects.sources = this.objects.sources(); this.effects.update(this.reducedMotion ? dt * 0.4 : dt, view.camera);
+    this.effects.sources = [...this.objects.sources(), ...this.extras.smoke(view.camera.position)]; this.effects.update(this.reducedMotion ? dt * 0.4 : dt, view.camera);
     const lamps = [...this.objects.lamps(), ...this.effects.lamps(), ...this.ghosts.lamps()], lk = lamps.map(l => l.id).join();
     if (lk !== this.lampKey || Math.abs(minute - this.fieldAt) > 6) {
       const lampsChanged = lk !== this.lampKey; this.lampKey = lk; this.fieldAt = minute;

@@ -22,6 +22,14 @@ function rects(w: number, d: number, on: (x: number, z: number) => boolean): R[]
   return out;
 }
 
+/** Where a chimney goes through the roof: a little below the ridge of the biggest part (metres in the lot), or null. */
+export function chimneySpot(lot: LotS, rooms: Rooms): { x: number; y: number; z: number; yaw: number } | null {
+  const kind = lot.roof?.style ?? 'gable'; if (kind === 'none' || kind === 'flat') return null; let best: { r: R; l: number; s: number } | null = null;
+  for (let l = 0; l < Math.max(1, lot.levels); l++) { const r = rects(lot.w, lot.d, (x, z) => roomAt(rooms, l, x, z) > 0 && roomAt(rooms, l + 1, x, z) === 0)[0]; if (r) { const s = (r.x1 - r.x0) * (r.z1 - r.z0) * (l ? 1.6 : 1); if (!best || s > best.s) best = { r, l, s }; } }
+  if (!best) return null; const { r, l } = best, pitch = Math.tan(Math.min(60, lot.roof?.pitch ?? 32) * Math.PI / 180), alongX = r.x1 - r.x0 >= r.z1 - r.z0, half = (alongX ? r.z1 - r.z0 : r.x1 - r.x0) / 2, len = alongX ? r.x1 - r.x0 : r.z1 - r.z0, off = Math.min(0.62, half * 0.3), a = (alongX ? r.x0 : r.z0) + len * (lot.id % 2 ? 0.3 : 0.7), mid = (alongX ? r.z0 + r.z1 : r.x0 + r.x1) / 2 - off;
+  return { x: alongX ? a : mid, z: alongX ? mid : a, y: l * 3 + 2.8 + (half - off) * pitch - 0.3, yaw: alongX ? 0 : Math.PI / 2 };
+}
+
 /** Roof over the rooms of storey `l` that have nothing above them. lot.roof = {style: gable|hip|flat|none, pitch (degrees), overhang, color, mat}. */
 export function buildRoof(lot: LotS, rooms: Rooms, l: number, gablePaint: string): QuadSet {
   const out = new QuadSet(), kind = lot.roof?.style ?? 'gable', mat = `roof:${lot.roof?.mat || 'roof_shingle'}:${lot.roof?.color ?? ''}`, pitch = Math.tan(Math.min(60, lot.roof?.pitch ?? 32) * Math.PI / 180);

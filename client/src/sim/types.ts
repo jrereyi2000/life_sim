@@ -6,7 +6,7 @@ export interface LightDef { pos: V3; color: string; lumens: number; radius: numb
 export interface ObjDef {
   id: string; name: string; category: string; room: string; price: number; desc: string; model: string; size: V3;
   place: 'floor' | 'wall' | 'surface' | 'rug' | 'ceiling' | 'opening'; mount?: number; tags: string[]; stats?: Record<string, number>;
-  swatches: string[]; scoot?: number; slots?: SlotDef[]; surfaces?: { id: string; points: V3[] }[]; light?: LightDef;
+  swatches: string[]; scoot?: number; walk?: boolean; slots?: SlotDef[]; surfaces?: { id: string; points: V3[] }[]; light?: LightDef;
   stairs?: { bottom: [number, number]; top: [number, number]; steps: number };
 }
 export interface SurfaceDef { id: string; name: string; kind: string; price: number; color?: string; decor?: number }

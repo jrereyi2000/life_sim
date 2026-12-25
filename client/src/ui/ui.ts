@@ -28,7 +28,7 @@ function aboutThing(t: ThingQ, tags: string[]): string[] {
   if (t.upgrades?.length) out.push(`Improved: ${t.upgrades.map(u => (typeof u === 'string' ? u : u.name).toLowerCase()).join(', ')}`); if (t.label && (tags.includes('art') || tags.includes('grave'))) out.push(t.label);
   return out;
 }
-interface Bubble { e: HTMLElement; who: number; until: number; born: number; w?: number; h?: number; up?: number }
+interface Bubble { e: HTMLElement; who: number; until: number; born: number; w?: number; h?: number; up?: number; on?: boolean }
 
 export class UI {
   selected = 0;
@@ -321,12 +321,18 @@ export class UI {
       (s as any)[n] = v; saveSettings(s); this.fit(); this.root.classList.toggle('safe', s.safeColours); this.root.classList.toggle('calm', s.reducedMotion); this.world.reducedMotion = s.reducedMotion; this.world.cam.edge = s.edgeTurn;
       if (n === 'quality') { this.saves.quick(); this.toast('The picture changes when the page is loaded again.', 'eye'); const g = el('button', { onclick: () => { sessionStorage.setItem('alderwick.resume', 'quick'); location.reload(); } }, 'Load it now'); b.querySelector('label')!.after(g); }
     };
-    b.querySelector<HTMLElement>('[data-menu]')!.onclick = () => { this.closeDialog(); if (this.replay) location.search = '?menu=1'; else void this.saves.store('auto-c', 'Before the front page').catch(() => {}).then(() => this.title.open()); };
+    b.querySelector<HTMLElement>('[data-menu]')!.onclick = () => { this.closeDialog(); if (this.replay) location.search = '?menu=1'; else void this.saves.auto('c', 'Before the front page').catch(() => {}).then(() => this.title.open()); };
     b.querySelector<HTMLElement>('.keys')!.onclick = e => { const k = (e.target as HTMLElement).closest<HTMLElement>('[data-key]'); if (!k) return; b.querySelectorAll('.wait').forEach(x => x.classList.remove('wait')); k.classList.add('wait'); k.textContent = 'press a key'; const names = () => b.querySelectorAll<HTMLElement>('[data-key]').forEach(x => { x.textContent = keyName(codeOf(x.dataset.key!)); x.classList.remove('wait'); }); const take = (v: KeyboardEvent) => { v.preventDefault(); v.stopPropagation(); removeEventListener('keydown', take, true); if (v.code !== 'Escape' && b.isConnected) { s.keys = rebind(k.dataset.key!, v.code); saveSettings(s); } names(); }; addEventListener('keydown', take, true); };
     b.querySelector<HTMLElement>('[data-reset]')!.onclick = () => { s.keys = {}; setKeys({}); saveSettings(s); this.settingsDialog(); };
     b.querySelector<HTMLElement>('[data-tutorial]')!.onclick = () => { s.tutorial = 0; saveSettings(s); this.closeDialog(); tips(this, this.parts.tips); };
   }
 
+  private bars: DOMRect[] = []; private barAt = 0; private marks = new Map<number, HTMLElement>(); private markAt = 0; private broken: number[] = [];
+  /** A small sign over what is broken in the house, so that nobody has to look for the smoke. */
+  private signs() {
+    const w = this.world, now = performance.now(); if (now > this.markAt) { this.markAt = now + 500; this.broken = w.activeLot === this.home?.lot && !this.build.on ? [...w.objects.placed.values()].filter(p => p.s.lot === w.activeLot && p.live?.broken && p.vis).slice(0, 8).map(p => p.s.id) : []; for (const [id, e] of this.marks) if (!this.broken.includes(id)) { e.remove(); this.marks.delete(id); } }
+    const v = new THREE.Vector3(); for (const id of this.broken) { const p = w.objects.placed.get(id); if (!p) continue; let e = this.marks.get(id); if (!e) { e = el('div.fixme', { html: icon('wrench', 15) }); this.parts.bubbles.prepend(e); this.marks.set(id, e); } v.copy(p.pos).setY(p.pos.y + p.box.max.y + 0.25).project(w.view.camera); e.style.opacity = v.z > 1 || !p.vis ? '0' : '1'; e.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`; }
+  }
   private numbers = el('pre.numbers', { hidden: true }); private pace = 0; private life = 0; private numbersAt = 0;
   /** F3: what drawing and thinking cost on this machine. */
   private count(dt: number) {
@@ -339,7 +345,7 @@ export class UI {
     this.count(dt); this.life += dt * 1000;
     this.clock += dt;
     if (this.clock > 0.4 && (!this.loop.busy || this.clock > 1)) { this.clock = 0; this.refresh(); }
-    void this.studio.pump();
+    void this.studio.pump(); this.signs();
     const v = new THREE.Vector3(), cam = this.world.view.camera, n = this.life, laid: { x: number; y: number; w: number; h: number }[] = [], show: { b: Bubble; x: number; y: number }[] = [];
     for (const b of this.bubbles) {
       const a = this.world.people.actors.get(b.who), g = a ? undefined : this.world.ghosts.shades.get(b.who); if (!g && (!a || a.hidden)) { b.e.style.opacity = '0'; continue; }
@@ -348,10 +354,15 @@ export class UI {
       const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
       if (b.e.classList.contains('spark')) b.e.style.transform = `translate(${x.toFixed(1)}px,${(y - 20 - age * 24).toFixed(1)}px) translate(-50%,-100%)`; else show.push({ b, x, y });
     }
+    // at a party only a few are heard: the selected person's circle first, then whoever is nearest to the middle of the view
+    const me0 = this.loop.b.p.find(p => p.id === this.selected), mid = this.world.cam.target, most = innerWidth < 1200 ? 3 : 4, rank = (b: Bubble) => { const a = this.world.people.actors.get(b.who), c = this.loop.b.p.find(p => p.id === b.who)?.conv; return (b.who === this.selected ? -60 : c && c === me0?.conv ? -30 : 0) + (a ? Math.hypot(a.shown.x - mid.x, a.shown.z - mid.z) : 0) - (b.on ? 4 : 0); };
+    if (show.length > most) { const by = show.map(s => ({ s, r: rank(s.b) })).sort((a, b) => a.r - b.r); by.forEach(({ s }, i) => { s.b.on = i < most; if (i >= most) s.b.e.style.opacity = '0'; }); show.splice(0, show.length, ...by.slice(0, most).map(x => x.s)); }
+    if ((this.barAt -= dt) < 0) { this.barAt = 1; this.bars = [this.parts.day, this.parts.view].map(e => e.getBoundingClientRect()); }
     // the lowest speaker keeps the place over the head, others move up until nobody's words are covered
     for (const { b, x, y } of show.sort((a, b) => b.y - a.y)) {
-      b.w ??= b.e.offsetWidth; b.h ??= b.e.offsetHeight; const w = b.w, h = b.h + 9, cx = Math.min(innerWidth - w / 2 - 6, Math.max(w / 2 + 6, x)); let top = Math.max(y, h + 4);
+      b.w ??= b.e.offsetWidth; b.h ??= b.e.offsetHeight; const w = b.w, h = b.h + 9, cx = Math.min(innerWidth - w / 2 - 6, Math.max(w / 2 + 6, x)); const roof = this.bars.reduce((t, r) => (r.bottom > 0 && cx + w / 2 > r.left - 4 && cx - w / 2 < r.right + 4 ? Math.max(t, r.bottom) : t), 0); let top = Math.max(y, h + 4 + roof);
       for (let i = 0; i < 6; i++) { const hit = laid.find(r => Math.abs(r.x - cx) < (r.w + w) / 2 + 4 && top > r.y - r.h && top - h < r.y); if (!hit) break; top = hit.y - hit.h - 2; }
+      if (top - h < roof) { b.e.style.opacity = '0'; continue; } // no room under the bar: better not at all
       laid.push({ x: cx, y: top, w, h }); const up = y - top; b.up = b.up === undefined ? up : b.up + (up - b.up) * Math.min(1, dt * 12);
       b.e.style.transform = `translate(${cx.toFixed(1)}px,${(y - b.up).toFixed(1)}px) translate(-50%,-100%)`; b.e.style.setProperty('--tail', `${Math.round(x - cx)}px`); b.e.classList.toggle('far', up > 14);
     }

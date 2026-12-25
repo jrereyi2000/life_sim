@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { screenFor } from './screens';
-import { dot, float, positionWorld, mx_noise_float, varyingProperty, mix, smoothstep, max, normalWorld, normalMap, texture, uv, vec2, vec3, vertexColor, uniform, time, sin } from './tsl';
+import { interleavedGradientNoise, screenCoordinate, dot, float, positionWorld, mx_noise_float, varyingProperty, mix, smoothstep, max, normalWorld, normalMap, texture, uv, vec2, vec3, vertexColor, uniform, time, sin } from './tsl';
 import type { Quality } from './quality';
 
 export interface MatEntry { tex: string; tint?: string; rough?: number; metal?: number; scale?: number; normal?: number; coat?: number; sheen?: number; glow?: number; glass?: number; add?: number; water?: number }
@@ -49,14 +49,14 @@ export class MaterialLibrary {
   }
 
   /** `vertex`: multiply by vertex colours (tint and baked shade). `deform`: called to add nodes such as the wall cut. */
-  get(e: MatEntry, o: { vertex?: boolean; off?: boolean; grime?: boolean; key?: string; deform?: (m: THREE.MeshPhysicalNodeMaterial) => void; double?: boolean } = {}): THREE.Material {
-    const key = JSON.stringify([e, o.vertex ?? true, !!o.off, !!o.grime, o.key ?? '', !!o.double]);
+  get(e: MatEntry, o: { vertex?: boolean; off?: boolean; grime?: boolean; fade?: boolean; key?: string; deform?: (m: THREE.MeshPhysicalNodeMaterial) => void; double?: boolean } = {}): THREE.Material {
+    const key = JSON.stringify([e, o.vertex ?? true, !!o.off, !!o.grime, !!o.fade, o.key ?? '', !!o.double]);
     let m = this.mats.get(key);
     if (!m) this.mats.set(key, m = this.make(e, o));
     return m;
   }
 
-  private make(e: MatEntry, o: { vertex?: boolean; off?: boolean; grime?: boolean; key?: string; deform?: (m: THREE.MeshPhysicalNodeMaterial) => void; double?: boolean }): THREE.Material {
+  private make(e: MatEntry, o: { vertex?: boolean; off?: boolean; grime?: boolean; fade?: boolean; key?: string; deform?: (m: THREE.MeshPhysicalNodeMaterial) => void; double?: boolean }): THREE.Material {
     const L = this.library[e.tex] ?? this.library.plastic;
     const coat = this.q.coat && !e.glow ? (e.coat ?? L.coat ?? 0) * 0.6 : 0, sheen = this.q.coat ? (e.sheen ?? L.sheen ?? 0) * 0.5 : 0;
     const m = (coat > 0.05 || sheen > 0.05 ? new THREE.MeshPhysicalNodeMaterial() : new THREE.MeshStandardNodeMaterial()) as THREE.MeshPhysicalNodeMaterial;
@@ -69,9 +69,10 @@ export class MaterialLibrary {
     if (o.grime) { // blotches and drips that grow with the dirt of each copy (its instance colour carries how much)
       const k = varyingProperty('vec3', 'vInstanceColor').r, d = k.oneMinus().mul(2), p = positionWorld, up = normalWorld.y.max(0);
       const blot = mx_noise_float(p.mul(5.3)).mul(0.5).add(mx_noise_float(p.mul(17)).mul(0.33)).add(mx_noise_float(vec3(p.x.mul(23), p.y.mul(3), p.z.mul(23))).mul(up.oneMinus()).mul(0.3)).add(0.5);
-      const a = smoothstep(float(1.06).sub(d.mul(0.72)).sub(up.mul(0.1)), float(1.62).sub(d.mul(0.72)), blot.add(d.mul(0.16))).mul(0.5);
-      col = mix(col, max(col.mul(vec3(0.42, 0.33, 0.2)), vec3(0.028, 0.02, 0.01)), a).mul(d.mul(vec3(0.1, 0.14, 0.24)).oneMinus()).div(k.max(0.4));
+      const a = smoothstep(float(1.06).sub(d.mul(0.72)).sub(up.mul(0.1)), float(1.62).sub(d.mul(0.72)), blot.add(d.mul(0.2))).mul(0.72);
+      col = mix(col, max(col.mul(vec3(0.42, 0.33, 0.2)), vec3(0.028, 0.02, 0.01)), a).mul(d.mul(vec3(0.17, 0.24, 0.38)).oneMinus()).div(k.max(0.4));
     }
+    if (o.fade) { const k = varyingProperty('vec3', 'vInstanceColor').r; col = col.div(k.max(0.02)); m.maskNode = interleavedGradientNoise(screenCoordinate.xy).lessThan(k.mul(1.04).sub(0.02)); } // leaves one by one, instead of all at once
     m.colorNode = col;
     m.metalness = e.metal ?? L.metal ?? 0;
     m.roughnessNode = N.b.mul(e.rough ?? 1).clamp(0.06, 1);

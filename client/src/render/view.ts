@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { unpackRGBToNormal, packNormalToRGB, float, luminance, max, metalness, mix, mrt, normalView, output, pass, pmremTexture, pow, renderOutput, roughness, sample, saturation, screenUV, smoothstep, uniform, vec2, vec3, vec4, velocity } from './tsl';
+import { Fn, agxToneMapping, unpackRGBToNormal, packNormalToRGB, float, luminance, max, metalness, mix, mrt, normalView, output, pass, pmremTexture, pow, renderOutput, roughness, sample, saturation, screenUV, smoothstep, uniform, vec2, vec3, vec4, velocity } from './tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
@@ -36,6 +36,10 @@ export class View {
     this.webgpu = !!(r.backend as any).isWebGPUBackend;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.AgXToneMapping;
+    if (!this.webgpu) { // no finishing passes here: the same colours come out of the tone curve itself
+      const grade = Fn(([c, e]: any) => { const g = saturation(agxToneMapping(c, e).max(0).pow(vec3(1 / 2.2)), 1.24), p = mix(g, g.mul(g).mul(g.mul(-2).add(3)), 0.36); return p.clamp(0, 1).mul(vec3(1.015, 1, 0.975)).min(1).pow(vec3(2.2)); });
+      (r as any).library.addToneMapping(grade, THREE.CustomToneMapping); r.toneMapping = THREE.CustomToneMapping;
+    }
     r.info.autoReset = false;
     const s = this.scene;
     s.fog = new THREE.Fog(0xcfe2ee, 90, 420);

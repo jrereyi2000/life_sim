@@ -4,6 +4,9 @@ import type { MatEntry } from './materials';
 import type { SnapObj } from '../sim/types';
 import { joinParts } from './glb';
 import { paintPicture } from './art';
+import { chimneySpot } from './roof';
+import type { Source } from './effects';
+import { attribute, float, length, max, mix, mrt, mx_noise_float, positionWorld, smoothstep, uv, vec2, vec3, vec4 } from './tsl';
 
 /** Vegetables in the order of data/finds.json: which model stands for them, how big, and what colour the fruit has. */
 const CROPS: { model: string; size: number; tall?: number; fruit?: string; leaf?: string }[] = [
@@ -20,6 +23,7 @@ export function crops(o: SnapObj | undefined): { model: string; variant: string;
 /** Other colours for the same plant. */
 export function dyed(e: MatEntry, mat: string, variant: string): MatEntry { if (!variant) return e; const [fruit, leaf] = variant.split(','), t = /^food|petal/.test(mat) ? fruit : leaf; return t ? { ...e, tint: t } : e; }
 
+type Placed3 = import('./objects').Placed;
 interface Canvas { seed: number; skill: number; done: number; by: number; drawn: number }
 interface Picture { mesh: THREE.Mesh; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture; key: string }
 
@@ -29,11 +33,49 @@ export class Extras {
   private canvases = new Map<number, Canvas>(); private pictures = new Map<number, Picture>(); private hung = new Map<number, { seed: number; skill: number }>();
   private at = 0; private line: THREE.LineSegments; private floats: THREE.InstancedMesh; private rings: THREE.InstancedMesh; private seeds: Record<string, number>;
   constructor(private w: World) {
+    this.puddle = this.makePuddle();
     this.group.name = 'extras'; try { this.seeds = JSON.parse(localStorage.getItem('alderwick.pictures') ?? '{}'); } catch { this.seeds = {}; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 12 * 6), 3)); this.line = new THREE.LineSegments(g, new THREE.LineBasicNodeMaterial({ color: '#f4efe2', transparent: true, opacity: 0.75 })); this.line.frustumCulled = false; this.line.visible = false;
     this.floats = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 10, 8), new THREE.MeshStandardNodeMaterial({ color: '#d5452e', roughness: 0.4 }), 8); this.floats.count = 0; this.floats.frustumCulled = false;
     const ring = new THREE.RingGeometry(0.9, 1, 28); ring.rotateX(-Math.PI / 2); this.rings = new THREE.InstancedMesh(ring, new THREE.MeshBasicNodeMaterial({ color: '#dfeef0', transparent: true, opacity: 0.35, depthWrite: false }), 16); this.rings.count = 0; this.rings.frustumCulled = false; this.group.add(this.line, this.floats, this.rings);
   }
+  // ---- soft shade under furniture (where no occlusion pass draws it) and stains round dirty things
+  private under: THREE.InstancedMesh | null = null; private stains: THREE.InstancedMesh | null = null; private underKey = '';
+  private card(kind: 'shade' | 'stain', n: number): THREE.InstancedMesh {
+    const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); g.setAttribute('power', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), k = attribute('power', 'vec3'), p = uv().sub(0.5).abs().mul(2);
+    if (kind === 'shade') { const e = p.sub(vec2(k.y, k.z)).max(0).div(vec2(1, 1).sub(vec2(k.y, k.z)).max(0.05)); m.colorNode = vec3(0.012, 0.009, 0.008); m.opacityNode = smoothstep(1, 0, length(e)).mul(k.x); }
+    else { const w = positionWorld, b = mx_noise_float(vec3(w.x.mul(3.1), 0, w.z.mul(3.1))).add(mx_noise_float(vec3(w.x.mul(9), 3, w.z.mul(9))).mul(0.55)), r = length(uv().sub(0.5)).mul(2), a = smoothstep(0.02, 0.5, b.add(float(0.85).sub(r.mul(1.1)))).mul(smoothstep(1, 0.75, r)); m.colorNode = mix(vec3(0.075, 0.052, 0.022), vec3(0.03, 0.028, 0.016), smoothstep(-0.3, 0.4, b)); m.opacityNode = a.mul(k.x).mul(0.8); }
+    if (this.w.q.ao) (m as any).mrtNode = mrt({ normal: vec4(0) }); const x = new THREE.InstancedMesh(g, m, n); x.count = 0; x.frustumCulled = false; x.renderOrder = 1; x.name = kind; this.group.add(x); return x;
+  }
+  private grounds() {
+    const w = this.w, key = `${w.objects.stamp}|${w.lookKey}|${w.activeLot}`; if (key === this.underKey) return; this.underKey = key; const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), shade: [Placed3, number][] = [], dirt: [Placed3, number][] = [];
+    for (const p of w.objects.placed.values()) { if (!p.vis || p.prop || p.def.place !== 'floor' || p.s.parent || p.s.y > 0.05 || p.def.walk || p.def.stairs) continue; if (!w.q.ao) shade.push([p, p.inside ? 0.62 : 0.42]); const d = p.live?.dirt ?? 0; if (d > 38 && p.inside && p.s.lot === w.activeLot) dirt.push([p, Math.min(1, (d - 30) / 60)]); }
+    const lay = (x: THREE.InstancedMesh, l: [Placed3, number][], grow: number, y: number) => { const a = x.geometry.attributes.power as THREE.InstancedBufferAttribute; x.count = Math.min(l.length, a.count); for (let i = 0; i < x.count; i++) { const [p, k] = l[i], W = p.def.size[0] + grow, D = p.def.size[2] + grow; M.compose(new THREE.Vector3(p.pos.x, p.pos.y + y, p.pos.z), q.setFromAxisAngle(up, p.yaw), new THREE.Vector3(W, 1, D)); x.setMatrixAt(i, M); a.setXYZ(i, k, Math.max(0, p.def.size[0] - grow * 0.6) / W, Math.max(0, p.def.size[2] - grow * 0.6) / D); } x.instanceMatrix.needsUpdate = true; a.needsUpdate = true; x.visible = x.count > 0; };
+    if (shade.length) { shade.sort((a, b) => Number(b[0].s.lot === w.activeLot) - Number(a[0].s.lot === w.activeLot)); lay(this.under ??= this.card('shade', 600), shade, 0.5, 0.018); } else if (this.under) this.under.visible = false; if (dirt.length) lay(this.stains ??= this.card('stain', 80), dirt, 1, 0.014); else if (this.stains) this.stains.visible = false;
+  }
+
+  // ---- chimneys: three draw calls for the whole town
+  private pots: { lot: number; home: boolean; m: THREE.Matrix4; top: THREE.Vector3 }[] = []; private stacks: THREE.InstancedMesh[] = []; private stackKey = '';
+  private chimneys() {
+    const w = this.w, model = w.store.peek('town', 'chimney'); if (!model) { if (model === undefined) void w.store.load('town', 'chimney'); return; }
+    const hide = w.showRoof ? 0 : w.activeLot, key = `${w.loop.static.rev}|${hide}|${this.pots.length}`; if (key === this.stackKey) return; this.stackKey = key;
+    if (!this.stacks.length) for (const [mat, g] of joinParts(model.parts, 0)) { const x = new THREE.InstancedMesh(g, w.lib.get(w.lib.resolve('chimney', '', mat)), 64); x.castShadow = x.receiveShadow = true; x.frustumCulled = false; this.stacks.push(x); this.group.add(x); }
+    const l = this.pots.filter(p => p.lot !== hide).slice(0, 64); for (const x of this.stacks) { x.count = l.length; l.forEach((p, i) => x.setMatrixAt(i, p.m)); x.instanceMatrix.needsUpdate = true; }
+  }
+  /** Smoke over houses where somebody is up and it is the time of day for a fire. */
+  smoke(eye: THREE.Vector3): Source[] {
+    const h = this.w.loop.b.min / 60 % 24, hide = this.w.showRoof ? 0 : this.w.activeLot; if (!(h > 6 && h < 9.5 || h > 17 && h < 23)) return []; const in_ = new Set(this.w.loop.b.p.filter(p => !p.out && p.post !== 'lie').map(p => p.lot));
+    return this.pots.filter(p => p.home && p.lot !== hide && in_.has(p.lot) && p.top.distanceTo(eye) < 110).slice(0, 12).map(p => ({ kind: 'chimney' as const, x: p.top.x, y: p.top.y, z: p.top.z, size: 0.4, power: 1, seed: p.lot }));
+  }
+
+  /** A puddle: a wet, uneven patch that mirrors the window. */
+  readonly puddle: { geo: THREE.BufferGeometry; mat: THREE.Material };
+  private makePuddle() {
+    const n = 36, P = [0, 0.004, 0], E = [1], I: number[] = []; for (let ring = 1; ring <= 2; ring++) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, r = (0.42 + Math.sin(a * 2 + 1) * 0.07 + Math.sin(a * 3 + 2.4) * 0.06 + Math.sin(a * 5) * 0.025) * (ring === 1 ? 0.86 : 1); P.push(Math.cos(a) * r * 1.2, ring === 1 ? 0.0075 : 0.002, Math.sin(a) * r); E.push(ring === 1 ? 1 : 0); }
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; I.push(0, 1 + j, 1 + i, 1 + i, 1 + j, 1 + n + j, 1 + i, 1 + n + j, 1 + n + i); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('edge', new THREE.Float32BufferAttribute(E, 1)); g.setAttribute('uv', new THREE.Float32BufferAttribute(E.flatMap(() => [0, 0]), 2)); g.setIndex(I); g.computeVertexNormals();
+    const m = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, metalness: 0, envMapIntensity: 1.6 }), e = attribute('edge', 'float'); m.colorNode = mix(vec3(0.36, 0.52, 0.58), vec3(0.05, 0.1, 0.12), smoothstep(0.1, 0.75, e)); m.roughnessNode = float(0.04); m.opacityNode = max(float(0.55), smoothstep(0.75, 0.2, e).mul(0.85)); m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; return { geo: g, mat: m };
+  }
+
   /** Number of the picture of a finished work: the one that was seen on the easel, else its own id. */
   seed(id: number, title: string) { return this.seeds[`${id}:${title}`] ?? id; }
   /** A painting is finished: the picture on the easel belongs to it from now on. */
@@ -44,6 +86,7 @@ export class Extras {
 
   /** Looks up which pictures hang where (when the still world changed). */
   still() {
+    this.pots = this.w.loop.static.lots.flatMap(l => { const R = this.w.field.rooms.get(l.id), s = R && !['park', 'gym', 'office', 'shop', 'clinic'].includes(l.kind) ? chimneySpot(l, R) : null; if (!s) return []; const m = new THREE.Matrix4().makeRotationY(s.yaw).scale(new THREE.Vector3(1.25, 1.25, 1.25)).setPosition(l.x + s.x, s.y, l.z + s.z); return [{ lot: l.id, home: l.kind === 'home', m, top: new THREE.Vector3(l.x + s.x, s.y + 1.85, l.z + s.z) }]; }); this.stackKey = '';
     this.hung.clear(); const L = this.w.loop, own = L.static.objects.filter(o => o.label && Number(L.obj.get(o.id)?.st?.art ?? o.state?.art ?? 0) > 0); if (!own.length) return;
     const lots = new Set(own.map(o => o.lot)); for (const h of L.world.homes) if (lots.has(h.lot)) for (const x of this.q<{ id: number; title: string; object: number; quality: number }[]>({ q: 'works', home: h.id }, [])) if (x.object) this.hung.set(x.object, { seed: this.seed(x.id, x.title), skill: x.quality / 100 });
     for (const o of own) if (!this.hung.has(o.id)) this.hung.set(o.id, { seed: o.id, skill: Number(L.obj.get(o.id)?.st?.art ?? 50) / 100 });
@@ -76,7 +119,7 @@ export class Extras {
       for (const [id, p] of this.pictures) if (!objects.placed.has(id)) { p.mesh.removeFromParent(); p.mesh.geometry.dispose(); p.tex.dispose(); (p.mesh.material as THREE.Material).dispose(); this.pictures.delete(id); this.canvases.delete(id); }
     }
     for (const [id, p] of this.pictures) { const o = objects.placed.get(id); p.mesh.visible = !!o?.vis; if (o?.vis && !p.mesh.matrix.equals(o.matrix)) { p.mesh.matrix.copy(o.matrix); p.mesh.matrixWorldNeedsUpdate = true; } }
-    this.fishing(dt);
+    this.fishing(dt); this.grounds(); this.chimneys();
   }
 
   private t = 0; private tip = new Map<string, THREE.Vector3>();
