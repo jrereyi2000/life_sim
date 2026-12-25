@@ -14,7 +14,7 @@ class HairLight extends (THREE as any).PhysicalLightingModel {
   direct({ lightDirection, lightColor, reflectedLight }: any, b: any) {
     const m = b.material, T = normalize(bitangentViewFrame.add(normalView.mul(m.shiftNode))), H = normalize(lightDirection.add(positionViewDirection)), th = dot(T, H), s = sqrt(max(float(1).sub(th.mul(th)), 0.0)), T2 = normalize(bitangentViewFrame.add(normalView.mul(m.shiftNode.add(.18)))), t2 = dot(T2, H), s2 = sqrt(max(float(1).sub(t2.mul(t2)), 0.0));
     const n = normalView.dot(lightDirection), wrap = smoothstep(-.45, 1.0, n), vis = smoothstep(-.1, .5, n), L = lightColor.div(Math.PI);
-    reflectedLight.directDiffuse.addAssign(L.mul(m.tintNode).mul(wrap).mul(1.05)); reflectedLight.directSpecular.addAssign(L.mul(vis).mul(vec3(.10).mul(pow(s, float(90))).add(m.tintNode.mul(1.1).add(.012).mul(pow(s2, float(22))))));
+    reflectedLight.directDiffuse.addAssign(L.mul(m.tintNode).mul(wrap).mul(1.05)); reflectedLight.directSpecular.addAssign(L.mul(vis).mul(vec3(.035).mul(pow(s, float(120))).add(m.tintNode.mul(.75).add(.004).mul(pow(s2, float(26))))));
   }
 }
 class HairMaterial extends THREE.MeshPhysicalNodeMaterial { tintNode: any = vec3(1); shiftNode: any = float(0); setupLightingModel(): any { return new (HairLight as any)(); } }
@@ -51,8 +51,8 @@ export function makeMaterials(t: CharacterTextures, tier: Tier): CharacterMateri
   // ---- hair: uv.x across the card, uv.y root to tip; aux.x strand id, aux.y opacity limit at the tip, aux.z shade (cavity), aux.w = 1: solid cap
   const hair: any = hi ? new HairMaterial() : new THREE.MeshStandardNodeMaterial(); hair.name = 'person hair';
   { const u = uv(), id = aux.x, s = sin(u.x.mul(38).add(id.mul(90)).add(sin(u.y.mul(5).add(id.mul(40))).mul(1.2))).mul(.5).add(.5), s2 = sin(u.x.mul(97).add(id.mul(300)).add(u.y.mul(3))).mul(.5).add(.5), strand = s.mul(.6).add(s2.mul(.4)), col = tint().mul(mix(float(.62), float(1.18), strand)).mul(aux.z).mul(mix(float(.72), float(1.12), smoothstep(0, .6, u.y)));
-    const edge = smoothstep(0, .16, u.x.min(float(1).sub(u.x))), tip = float(1).sub(smoothstep(.72, 1.0, u.y.add(strand.sub(.5).mul(.22))).mul(aux.y)), al = max(edge.mul(tip).mul(mix(float(.55), float(1.3), strand)), aux.w);
-    hair.colorNode = col; hair.opacityNode = al; hair.alphaTest = .42; hair.side = THREE.DoubleSide; hair.roughnessNode = float(.52); if (hi) { hair.tintNode = col; hair.shiftNode = strand.sub(.5).mul(.22).sub(.06); } }
+    const edge = smoothstep(0, .16, u.x.min(float(1).sub(u.x))), tip = float(1).sub(smoothstep(.72, 1.0, u.y.add(strand.sub(.5).mul(.22))).mul(aux.y)), al = max(edge.mul(tip).mul(mix(float(.55), float(1.3), strand)).mul(mix(float(1), strand.mul(1.5).add(.2).min(1.2), smoothstep(.25, .95, u.y).mul(aux.y))), aux.w);
+    hair.colorNode = col; hair.opacityNode = al; hair.alphaTest = .42; hair.side = THREE.DoubleSide; hair.roughnessNode = float(.52); if (hi) { hair.tintNode = col; hair.specularIntensityNode = float(.12); hair.shiftNode = strand.sub(.5).mul(.22).sub(.06); } }
   // ---- eyes: uv is the direction seen from the eye's front, aux.x = 1 on the front half
   const iris = Fn(() => {
     const d = uv().sub(.5).mul(2), r = length(d), a = atan(d.y, d.x), R = float(.54), q = r.div(R), fib = sin(a.mul(31)).mul(.5).add(sin(a.mul(57).add(q.mul(4))).mul(.5)).mul(.5).add(.5), c = tint();

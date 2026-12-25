@@ -115,14 +115,14 @@ def strands(roots, guide, width, segs=8, seed=0, curve=.25, tipw=.25, normal_mix
     roll = rng.normal(0, .30, n)[:, None, None]; B_ = np.cross(T_, out); o2 = out * np.cos(roll) + B_ * np.sin(roll); B_ = np.cross(T_, o2); u = np.linspace(0, 1, segs + 1); wd = width * rng.uniform(.75, 1.25, n)[:, None] * np.interp(u, [0, .12, .6, 1], [.55, 1, .95, tipw])[None]
     rows = [G + B_ * (wd * k / 2)[..., None] + o2 * (wd * curve * (.0 if k == 0 else -.5))[..., None] for k in (-1, 0, 1)]; P = np.stack(rows, 2).reshape(-1, 3); per = (segs + 1) * 3; T = []
     for a in range(segs):
-        for b in range(2): i = a * 3 + b; T += [[i, i + 3, i + 1], [i + 1, i + 3, i + 4]]
+        for b in range(2): i = a * 3 + b; T += [[i, i + 1, i + 3], [i + 1, i + 4, i + 3]]
     T = np.array(T); T = (T[None] + np.arange(n)[:, None, None] * per).reshape(-1, 3); nn = np.repeat(o2[:, :, None], 3, 2) + B_[:, :, None] * np.array([-.45, 0, .45])[None, None, :, None]; ball = P - HC; ball /= np.linalg.norm(ball, axis=1, keepdims=True); N = nn.reshape(-1, 3) * (1 - normal_mix) + ball * normal_mix; N /= np.linalg.norm(N, axis=1, keepdims=True)
     uv = np.stack([np.tile([0., .5, 1.], n * (segs + 1)), np.tile(np.repeat(u, 3), n)], 1); b, w = bindto(P); b0, w0 = bindto(np.repeat(roots, per, 0)); far = np.linalg.norm(P - SV[b[:, 0]], axis=1) > .05; b[far] = b0[far]; w[far] = w0[far]
     m = M(P, T, b, w); d = rng.uniform(.8, 1.12, n); m.set(tip=1, solid=0); m.a['id'] = np.repeat(rng.random(n), per); m.a['shade'] = np.repeat(d if shade is None else d * shade(roots), per) ; m.uv = uv; m.N = N; return m
 def roots(n, field=None, seed=0, lo=0.):
     """even points on the hairy scalp, left right symmetric noise"""
     i = np.arange(n * 6) + .5; ph = np.pi * (1 + 5**.5) * i; z = 1 - 2 * i / (n * 6); d = np.stack([np.cos(ph) * np.sqrt(1 - z * z), z, np.sin(ph) * np.sqrt(1 - z * z)], 1); P = scalp(d, .002); f = hairline(P) if field is None else np.minimum(hairline(P), field(P)); P = P[f > lo]; rng = np.random.default_rng(seed); return P[rng.permutation(len(P))[:n]] if len(P) > n else P
-def flow(dirf, length, step_grav=.0, lift=.006, wave=0., wfreq=3., jitter=.12, bodycol=True, spread=0.):
+def flow(dirf, length, step_grav=.0, lift=.006, wave=0., wfreq=3., jitter=.12, bodycol=True, spread=0., hug=0., clear=False):
     """guide that walks along a direction field over the head and falls outside it"""
     def g(R0, u, rng):
         n = len(R0); L = (length(R0) if callable(length) else np.full(n, length)) * rng.uniform(.88, 1.12, n); P = [R0]; d = None; ph = rng.uniform(0, 6.28, n); jt = rng.normal(0, jitter, (n, 3)); lf = lift(R0) if callable(lift) else lift; lf = lf * rng.uniform(.6, 1.5, n)
@@ -130,8 +130,9 @@ def flow(dirf, length, step_grav=.0, lift=.006, wave=0., wfreq=3., jitter=.12, b
             p = P[-1]; st = L * (u[k] - u[k - 1]); q = p - HC; nrm = q / np.linalg.norm(q, axis=1, keepdims=True); v = dirf(p, R0, u[k]) + jt; v = v + np.array([0, -1., 0]) * step_grav * u[k]; v /= np.linalg.norm(v, axis=1, keepdims=True) + 1e-9
             x = p + v * st[:, None]
             for _ in range(3):   # stay outside head, neck and shoulders
-                h = head(x - 0 * x, dict(HB)); s = scalp(x - HC) ; rr = np.linalg.norm(x - HC, axis=1) - np.linalg.norm(s - HC, axis=1); need = lf * np.interp(u[k], [0, .25, 1], [.35, 1, 1]); hi = x[:, 1] > 1.625; push = np.where(hi, np.maximum(need - rr, 0), 0); nr = (x - HC) / np.linalg.norm(x - HC, axis=1, keepdims=True); x = x + nr * push[:, None]
+                h = head(x - 0 * x, dict(HB)); s = scalp(x - HC) ; rr = np.linalg.norm(x - HC, axis=1) - np.linalg.norm(s - HC, axis=1); need = lf * np.interp(u[k], [0, .25, 1], [.35, 1, 1]); hi = x[:, 1] > 1.625; push = np.where(hi, np.maximum(need - rr, 0) - hug * np.maximum(rr - need, 0) * (x[:, 1] > 1.69), 0); nr = (x - HC) / np.linalg.norm(x - HC, axis=1, keepdims=True); x = x + nr * push[:, None]
                 if bodycol: b = body(x); gd = grad(body, x, 1e-3); gd /= np.linalg.norm(gd, axis=1, keepdims=True) + 1e-9; x = x + gd * (np.maximum(.010 + lf * .5 - b, 0) * ~hi)[:, None]
+            if clear: lim = .061 * ss(1.785, 1.735, x[:, 1]) * ss(.0, .035, x[:, 2]) + .0 * lf; sg = np.where(np.abs(x[:, 0]) > .004, np.sign(x[:, 0]), np.sign(R0[:, 0] - .018)); x[:, 0] = np.where((x[:, 1] > 1.55) & (np.abs(x[:, 0]) < lim), sg * lim, x[:, 0])
             P.append(x)
         G = np.stack(P, 1)
         if wave: T_ = np.gradient(G, axis=1); T_ /= np.linalg.norm(T_, axis=2, keepdims=True) + 1e-9; o = G - HC; sd = np.cross(T_, o / np.linalg.norm(o, axis=2, keepdims=True)); amp = wave * np.interp(u, [0, .25, 1], [0, .6, 1]); a = ph[:, None] * .35 + u[None] * 6.28 * wfreq; G = G + sd * (np.sin(a) * amp)[..., None] + (o / np.linalg.norm(o, axis=2, keepdims=True)) * ((np.cos(a) * .5 + .5) * amp)[..., None]
@@ -162,7 +163,7 @@ class Wardrobe:
         ww = at(m, W) if weights is None else weights
         if lock: ww = np.zeros_like(ww); ww[:, IX[lock]] = 1
         ww = top4(ww); o = np.argsort(-ww, 1)[:, :4]; q = np.round(np.take_along_axis(ww, o, 1) * 255).astype(int); q[:, 0] += 255 - q.sum(1); V = m.V[src]; w = s.w; idx = lambda a: w.acc(np.asarray(a).reshape(-1).astype(np.uint16), 'SCALAR', 34963)
-        A = {'POSITION': w.acc(V.astype(np.float32), 'VEC3', 34962, minmax=True), 'TEXCOORD_0': w.acc(uv.astype(np.float32), 'VEC2', 34962), 'JOINTS_0': w.acc(o[src].astype(np.uint8), 'VEC4', 34962), 'WEIGHTS_0': w.acc(q[src].astype(np.uint8), 'VEC4', 34962, norm=True), '_BIND': w.acc(m.bind[src].astype(np.uint16), 'VEC3'), '_BW': w.acc(m.bw[src].astype(np.float32), 'VEC3'), '_AUX': w.acc(np.round(np.clip(aux, 0, 1) * 255).astype(np.uint8), 'VEC4'), '_ZONE': w.acc(np.round(np.clip(m.a['zone'][src], 0, 1) * 255).astype(np.uint8), 'SCALAR')}
+        A = {'POSITION': w.acc(V.astype(np.float32), 'VEC3', 34962, minmax=True), 'TEXCOORD_0': w.acc(uv.astype(np.float32), 'VEC2', 34962), 'JOINTS_0': w.acc(o[src].astype(np.uint8), 'VEC4', 34962), 'WEIGHTS_0': w.acc(q[src].astype(np.uint8), 'VEC4', 34962, norm=True), '_BIND': w.acc(m.bind[src].astype(np.uint16), 'VEC3'), '_BW': w.acc(np.round(m.bw[src] * 65535).astype(np.uint16), 'VEC3', norm=True), '_AUX': w.acc(np.round(np.clip(aux, 0, 1) * 255).astype(np.uint8), 'VEC4'), '_ZONE': w.acc(np.round(np.clip(m.a['zone'][src], 0, 1) * 255).astype(np.uint8), 'SCALAR')}
         if N is not None: A['NORMAL'] = w.acc(N[src].astype(np.float32), 'VEC3', 34962)
         L = []
         for r in lods:

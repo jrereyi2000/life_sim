@@ -37,9 +37,9 @@ export function build(f: CharacterFactory, a: Appearance, stage: string, wear: s
   // ---- gather vertices
   const eye = eyeSphere(B.eye.radius * es), ne = eye.pos.length / 3, nv = B.n + 2 * ne + worn.reduce((s, w) => s + w.p.pos.length / 3, 0), big = nv > 65535, Ix = big ? Uint32Array : Uint16Array;
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = new Uint8Array(nv * 4), aux = new Uint8Array(nv * 4), sj = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4), weld = new Uint32Array(nv);
-  pos.set(mor); uv.set(B.uv); sj.set(B.joints); sw.set(B.weights); const sc = skinColor(a.skin), mk = Math.min(1, a.makeup ?? 0), lipc = [sc[0] * .92 + .10 * mk, sc[1] * (.70 - .32 * mk), sc[2] * (.68 - .22 * mk)], cavity = [[.16, .035, .03], [.80, .77, .70], [.42, .13, .12]];
+  pos.set(mor); uv.set(B.uv); sj.set(B.joints); sw.set(B.weights); const sc = skinColor(a.skin), mk = Math.min(1, a.makeup ?? 0), lipc = [sc[0] * .92 + .10 * mk, sc[1] * (.70 - .32 * mk), sc[2] * (.68 - .22 * mk)], hcol = linear(a.hair_color, '#3a2417'), bearded = a.body === 'm' && a.beard && a.beard !== 'none', stub = !bearded ? 0 : a.beard === 'stubble' ? .42 : a.beard === 'moustache' ? .16 : .6, cavity = [[.16, .035, .03], [.80, .77, .70], [.42, .13, .12]];
   for (let i = 0; i < B.n; i++) {
-    const s = B.src[i], pt = B.part[s], l = B.lip[i] / 255, c = pt === 2 ? cavity[0] : pt === 3 ? cavity[1] : pt === 4 ? cavity[2] : pt === 1 ? [sc[0] * .9, sc[1] * .6, sc[2] * .55] : l ? sc.map((v, k) => v + (lipc[k] - v) * l) : sc;
+    const s = B.src[i], pt = B.part[s], l = B.lip[i] / 255, c = pt === 2 ? cavity[0] : pt === 3 ? cavity[1] : pt === 4 ? cavity[2] : pt === 1 ? [sc[0] * .9, sc[1] * .6, sc[2] * .55] : l ? sc.map((v, k) => v + (lipc[k] - v) * l) : sc.map((v, k) => v + (hcol[k] * .7 + sc[k] * .12 - v) * stub * B.beard[i] / 255);
     for (let k = 0; k < 3; k++) col[i * 4 + k] = enc(c[k]); col[i * 4 + 3] = 255; aux[i * 4] = pt >= 2 && pt < 5 ? 255 : 0; aux[i * 4 + 1] = l * 255; aux[i * 4 + 2] = pt >= 2 && pt < 5 ? 0 : Math.min(255, (a.freckles ?? 0) * 255) * (B.pos[i * 3 + 1] > 1.62 ? 1 : .4); weld[i] = B.first[s];
   }
   let o = B.n; const ic = linear(a.eyes, '#6b4a2a').map(v => Math.min(1, v * 1.5 + .01)), eyeAt = o;
