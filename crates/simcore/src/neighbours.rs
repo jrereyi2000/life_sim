@@ -2,6 +2,7 @@
 use crate::clock::*;
 use crate::defs::*;
 use crate::keys::*;
+use crate::place::ItemLoc;
 use crate::math::*;
 use crate::state::*;
 use serde_json::{json, Value};
@@ -282,6 +283,47 @@ impl World {
 }
 
 impl World {
+    /// Three in the morning: now and then a fox goes through somebody's bin and leaves the rest by the front door.
+    pub fn fox(&mut self, d: &Defs) {
+        for home in self.homes.iter().filter(|h| h.lot != 0 && !h.members.is_empty()).map(|h| h.id).collect::<Vec<_>>() {
+            let h = self.homes.get(home).unwrap();
+            let (lot, members) = (h.lot, h.members.clone());
+            let Some(c) = self.cache(lot) else { continue };
+            let (Some((step, _)), Some(_)) = (c.door, c.tagged(d.tag("trash")).first()) else { continue };
+            // It comes for the smell.
+            let smell = self.items.iter().filter(|i| i.lot == lot && d.item(i.def).mess >= 1.0).count();
+            if !self.rng.chance(d.tune("fox", 0.02) * (1.0 + smell.min(6) as f32 * 0.3)) {
+                continue;
+            }
+            let org = self.lot(lot).unwrap().origin();
+            // Around the step; what would land behind a wall is tried again on another side.
+            let mut i = 0;
+            for turn in 0..9 {
+                if i == 3 {
+                    break;
+                }
+                let at = step + crate::math::forward(turn as f32 * 2.1 + self.rng.f()) * (0.8 + self.rng.f());
+                let spot = self.cache(lot).and_then(|c| {
+                    let p = c.nav.spot(c.nav.snap_in(0, at, 1.4, c.main)?).p;
+                    c.rooms.get(c.room_at(0, p) as usize).is_none_or(|r| r.outside).then_some(p + org)
+                });
+                if let Some(q) = spot {
+                    self.make_item(d, d.item_key(if i == 2 { "newspaper" } else { "food_rotten" }), ItemLoc::Floor { lot, level: 0, x: q.x, z: q.z }, lot, 0);
+                    i += 1;
+                }
+            }
+            self.count.add("fox");
+            let grown: Vec<u32> = members.iter().copied().filter(|m| self.p(*m).lot == lot && self.p(*m).stage >= Stage::Child).collect();
+            for m in &grown {
+                self.buff(d, *m, d.buff("fox_bins"), 0, "");
+            }
+            if let Some(m) = self.rng.pick(&grown).copied() {
+                self.note(d, m, 4, "fox", 0, "");
+                self.notice("accident", m, "A fox has been at the bins. Breakfast is on the front step, and it is not yours.".into());
+            }
+        }
+    }
+
     /// Days go wrong in small ways. Once an hour; the moodlets are those whose id starts with "mishap_".
     pub fn mishaps(&mut self, d: &Defs) {
         let list: Vec<BuffKey> = d.moodlets.iter().enumerate().filter(|(_, m)| m.id.starts_with("mishap_")).map(|(i, _)| BuffKey(i as u16)).collect();

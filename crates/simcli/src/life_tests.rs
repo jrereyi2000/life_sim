@@ -448,3 +448,29 @@ fn clubs_meet() {
     assert!(c["mine"] == true && c["next"].as_u64().unwrap() + 1200 > s.w.tick as u64, "{c}");
     cmd(&mut s, json!({"cmd":"leave_club","person":a,"club":"slow_readers"}));
 }
+
+/// A fox leaves the bin's contents outside, somebody clears it up, and it is in the diary.
+#[test]
+fn the_fox_comes() {
+    let mut s = town(4);
+    s.w.listen = true;
+    let (mut nights, mut litter, mut cleared) = (0, vec![], 0);
+    for _ in 0..21 * 240 {
+        s.step(60);
+        for e in std::mem::take(&mut s.w.events) {
+            if e["k"] == "notice" && e["text"].as_str().is_some_and(|t| t.starts_with("A fox")) {
+                nights += 1;
+                let lot = s.w.homes.get(e["home"].as_u64().unwrap() as u32).unwrap().lot;
+                let rot = s.d.item_key("food_rotten");
+                for i in s.w.items.iter().filter(|i| i.lot == lot && i.def == rot && s.w.tick - i.made < 100) {
+                    litter.push(i.id);
+                }
+            }
+        }
+        cleared += litter.len();
+        litter.retain(|i| s.w.items.get(*i).is_some());
+        cleared -= litter.len();
+    }
+    println!("{nights} nights, {cleared} cleared, {} still there", litter.len());
+    assert!(nights >= 1 && cleared * 2 >= cleared + litter.len(), "{nights} nights, {cleared} cleared, {} left", litter.len());
+}

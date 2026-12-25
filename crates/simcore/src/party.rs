@@ -296,7 +296,7 @@ impl World {
                     continue;
                 }
                 let free = g.present() && !g.asleep && !self.on_duty(q) && g.pair == 0 && g.dying == 0 && !matches!(g.mode(), Source::Player | Source::Mind) && (g.mode() != Source::Duty || g.acting() == d.k.go_home) && g.queue.iter().all(|o| o.source != Source::Duty || Some(o.act) == d.k.go_home);
-                if !free || (self.autonomy_of(q) == 0 && q != p.host) {
+                if !free || (self.autonomy_of(q) == 0 && (q != p.host || k.needs == "club")) {
                     continue;
                 }
                 let there = g.lot == p.lot;

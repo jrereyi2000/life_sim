@@ -187,6 +187,7 @@
 {"id": "second_chance", "name": "Borrowed time", "mood": "happy", "strength": 3, "hours": 48, "why": "Because of {who}, there is a tomorrow.", "icon": "heart"},
 {"id": "retired", "name": "No alarm clock", "mood": "happy", "strength": 2, "hours": 48, "why": "Retired. Every day is Saturday.", "icon": "star"},
 {"id": "fire_fright", "name": "Smoke!", "mood": "tense", "strength": 3, "hours": 3, "why": "Something is on fire that should not be.", "icon": "fire"},
+{"id": "fox_bins", "name": "A fox in the bins", "mood": "tense", "strength": 1.6, "hours": 9, "why": "Something with a tail has read our rubbish."},
 {"id": "mishap_sock", "name": "Wet sock", "mood": "tense", "strength": 1.6, "hours": 3, "why": "Stepped in something wet. In socks."},
 {"id": "mishap_letter", "name": "A cold letter", "mood": "sad", "strength": 2, "hours": 7, "why": "A letter that began with \"unfortunately\"."},
 {"id": "mishap_queue", "name": "Pushed in", "mood": "angry", "strength": 1.8, "hours": 3, "why": "Somebody pushed in and called me \"boss\"."},

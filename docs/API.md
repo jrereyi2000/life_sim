@@ -287,6 +287,7 @@ People: `guest` (lot id they are visiting), `door` true (waiting at the front do
 - `{"q":"town"}` → `{name, clock, population, homes, empty_lots:[ids], venues:[{lot,kind,name,open,hours,days,staff:[ids],here:[ids]}]}`.
 - `{"q":"venue","lot":9}` → one of those plus `menu:[{id,name,price}]`.
 - `{"q":"news","since":0}` → `[{t,day,kind,who,home,text}]`, oldest first (last 200).
+- `{"q":"clubs","person":114}` (person may be left out) → `[{id,name,desc,kind,lot,place,day,from,hours,skill,next,members:[ids],mine,suits,why}]`: `day` 0 = Monday, `from` hour of day, `next` tick of the next meeting, `suits` = their traits like it, `why` = a sentence why they cannot join (null = they can). A meeting is a party of kind `<club id>` with `club: true` in `parties.list`; it cannot be hosted by command and is left out of `parties.kinds`. Events: `{"k":"club","id","who","state":"joined"|"left"}` and the usual `party` events.
 - `{"q":"parties"}` → `{kinds:[{id,name,desc,cost,costs:{kind of lot: price},hours,guests:[min,max],goals:[{id,text,points}],tiers,where:[lot kinds],needs}], list:[{id,kind,name,host,lot,guests,start,end,state,score,goals:[{id,text,got,need,done,points}],tier}]}`.
 - `{"q":"contacts","person":114}` → people this one can call: `[{id,name,label,friend,romance,where,can:{invite,date,stay,travel},why}]`.
 - `{"q":"casts"}`, `{"q":"blueprints"}` → what can be imported: `[{id,name,about,people|size}]`.
@@ -303,6 +304,8 @@ People: `guest` (lot id they are visiting), `door` true (waiting at the front do
 {"cmd":"travel","people":[114,115],"lot":9}
 {"cmd":"host_party","person":114,"kind":"dinner_party","guests":[140,141],"hours_from_now":3,"lot":0}
 {"cmd":"cancel_party","party":300}
+{"cmd":"join_club","person":114,"club":"slow_readers"}
+{"cmd":"leave_club","person":114,"club":"slow_readers"}
 {"cmd":"plead","person":114,"target":115}
 {"cmd":"adopt","person":114,"stage":"child"}
 {"cmd":"split_household","people":[116],"lot":0,"name":"Tully"}
@@ -313,6 +316,8 @@ People: `guest` (lot id they are visiting), `door` true (waiting at the front do
 {"cmd":"import_household","file":{},"lot":0}      {"cmd":"import_lot","file":{},"lot":5}
 {"cmd":"extinguish","person":114,"object":18}
 ```
+Clubs: teens and older, at most two clubs each, seven to a club. Members set off by themselves unless they have orders or their autonomy is off.
+
 `invite` with `lot` 0 or left out = to my home; another lot = meet there; `stay` = until tomorrow. Dates are parties of kind `date` with one guest. `lot` 0 in `host_party` = at home. Queries `{"q":"export_household","home":113}` and `{"q":"export_lot","lot":1}` give files that the import commands take.
 
 Answers: `host_party` `{"party":300}`; `import_household` `{"home","lot","people"}` (`lot` 0 = the first free home); `import_cast` `{"homes":[...],"left_out":[names of households for which no home was free]}`; `homes` = household name → lot id for those who should live somewhere special. A cast file has the form of `data/casts/harbour_folk.json`. A refused file is refused whole, with a reason for the player.

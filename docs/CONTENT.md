@@ -34,6 +34,7 @@ Every file is a list `[{"id": ...}, ...]` (except `tuning`, `names`, `texts`). I
 | `objects/*.json` | things to place; format in docs/ARCHITECTURE.md |
 | `venues.json` | kind of public place: `hours`, `staff`, `private` tags (staff only), `stay` minutes, `offers`, `base`, `when` `[from, to, factor]`, `traits`, `stages`, `menu` (`item` or `recipe`, `price`) |
 | `parties.json` | kind of party: `cost`, `hours`, `guests`, `where`, `goals` (`hit` = what counts, see below), `boost` (activity → factor), `tones`, `tiers` |
+| `clubs.json` | weekly meeting: `at` (kind of lot), `day` (0 = Monday), `from`, `hours`, `does` (activity that counts) and `times`, `skill` it teaches, `boost`, `tones` as for parties, `traits` (who is drawn to it: factor, 1.4 and up joins), `evenings` (names of a poor, fair and great one). Each club becomes a kind of party with its own id |
 | `casts/*.json` | people to add to a town: `households` (as in worlds, without lots), `ties` across them by name, `news` |
 | `lots/*.json` | blueprints; written by `tools/town/make_town.py`, edit its .py files instead |
 | `replays/*.json` | recorded scenes, see docs/API.md |
