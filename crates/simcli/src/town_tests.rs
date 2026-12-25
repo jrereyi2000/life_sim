@@ -369,6 +369,8 @@ fn ask_until(s: &mut Sim, a: u32, b: u32, social: &str, tries: u32, done: impl F
         for p in [a, b] {
             s.w.pm(p).needs = [90.0; 6];
         }
+        // As if each try were on another day: what love wins in one day is limited.
+        s.w.rel_mut(a, b).won = 0.0;
         if s.w.p(a).lot != s.w.p(b).lot || s.w.p(b).asleep {
             let lot = s.w.p(a).lot;
             let _ = s.w.send_to(&defs(), b, lot, simcore::person::Source::Duty);

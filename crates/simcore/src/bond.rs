@@ -94,6 +94,8 @@ impl World {
         }
         // Love is for grown-ups; the data already says so, this makes sure.
         let romance = if self.both_grown(a, b) { romance } else { 0.0 };
+        let friend = if friend > 0.0 { self.liking(a, b, friend) } else { friend };
+        let romance = if romance > 0.0 { self.warmth(a, b, romance) } else { romance };
         let before = self.label(a, b);
         let r = self.rel_mut(a, b);
         // The last stretch to either end is the hardest.
@@ -180,21 +182,30 @@ impl World {
                 continue;
             }
             let Some(h) = self.people.get(hurt) else { continue };
-            if !h.present() || h.asleep || h.lot != self.p(guilty).lot || self.person_room(hurt) != self.person_room(guilty)
-            {
+            let saw = h.present() && !h.asleep && h.lot == self.p(guilty).lot && self.person_room(hurt) == self.person_room(guilty);
+            // This is a small town with a café in the middle.
+            if !saw && (h.dead || !self.rng.chance(if serious { 0.3 } else { 0.08 })) {
                 continue;
             }
+            let h = self.p(hurt);
             if h.has(d.trait_("easygoing")) && !serious {
                 continue;
             }
             let k = if h.has(d.trait_("jealous")) { 1.6 } else { 1.0 };
             self.count.add("jealousy");
-            let cause = if serious { "saw the kiss" } else { "saw the flirting" };
+            let cause = match (saw, serious) {
+                (true, true) => "saw the kiss",
+                (true, false) => "saw the flirting",
+                (false, true) => "heard about a kiss",
+                _ => "heard about some flirting",
+            };
             self.feel(d, hurt, guilty, d.feeling(if serious { "betrayed" } else { "jealous" }), cause);
             self.feel(d, hurt, with, d.feeling("jealous"), cause);
             self.befriend(d, hurt, guilty, -12.0 * k, -14.0 * k);
             self.befriend(d, hurt, with, -10.0 * k, 0.0);
-            self.emote(d, hurt, "startle");
+            if saw {
+                self.emote(d, hurt, "startle");
+            }
         }
     }
 

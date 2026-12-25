@@ -69,6 +69,7 @@ impl World {
             }
             self.stale_decisions();
             self.mishaps(d);
+            self.frictions(d);
             self.ghost_hour(d);
             self.hour_items(d);
             self.hour_objects(d);
@@ -79,6 +80,7 @@ impl World {
                 self.day_money(d);
                 self.day_lodging(d);
                 self.day_bonds(d);
+                self.day_neglect(d);
                 self.day_works(d);
                 self.day_life(d);
                 self.day_ambitions(d);

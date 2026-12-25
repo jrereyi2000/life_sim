@@ -4,6 +4,7 @@ use serde_json::json;
 use simcore::clock::hhmm;
 use simcore::defs::*;
 use simcore::person::*;
+use simcore::state::Bond;
 
 /// Babies lie or are held; whoever is being looked after waits.
 #[test]
@@ -484,4 +485,141 @@ fn places_are_staffed_and_busy() {
         assert!(part > 0.9, "{k}: only {part}");
     }
     assert!(noon >= 3.0 && evening >= 3.0, "noon {noon}, evening {evening}");
+}
+
+/// What a house earns and how far its people get in some days: left alone, or with a player who sees to the
+/// daily task, to the skill for the next step and to a good mood in the morning.
+fn career_after(seed: u64, name: &str, days: u32, played: bool) -> (i32, i32, f32) {
+    let mut s = town(seed);
+    s.w.listen = false;
+    let a = who(&s, name);
+    play(&mut s, a);
+    let home = s.w.p(a).home;
+    let workers: Vec<u32> = s.w.homes.get(home).unwrap().members.iter().copied().filter(|m| s.w.p(*m).stage.grown() && s.w.p(*m).job.is_some()).collect();
+    let rank = |s: &simcore::Sim| workers.iter().map(|m| s.w.p(*m).job.as_ref().map_or(0, |j| j.rank as i32)).sum::<i32>();
+    let (funds, start) = (s.w.homes.get(home).unwrap().funds, rank(&s));
+    let mut good = 0.0;
+    for h in 0..days * 24 {
+        s.step(600);
+        for m in &workers {
+            good += (s.w.people.get(*m).is_some_and(|p| s.d.moods[p.mood.i()].feel != "bad")) as u32 as f32;
+        }
+        if !played {
+            continue;
+        }
+        for m in workers.clone() {
+            let p = s.w.p(m);
+            let Some(j) = p.job.clone().filter(|_| p.present() && !p.asleep && !p.dead) else { continue };
+            let c = s.d.careers[j.career.i()].clone();
+            let free = p.queue.is_empty() && p.mode() == Source::Auto && p.needs.iter().all(|n| *n > 35.0) && (7..22).contains(&(h % 24));
+            if !free || j.until != 0 {
+                continue;
+            }
+            // The daily task first, then the skill the next step asks for; both from the menus of things in the house.
+            let lacking: Vec<_> = s.w.rank(&s.d, &j).needs.iter().filter(|(k, l)| p.skill(**k) < **l).map(|(k, _)| *k).collect();
+            let todo = j.task < c.task.minutes;
+            let lot = p.lot;
+            let mut best = None;
+            let offers = s.w.cache(lot).map(|x| x.offers.clone()).unwrap_or_default();
+            for (act, obj) in offers {
+                let it = s.d.act(act);
+                if it.hidden || it.auto.is_none() {
+                    continue;
+                }
+                let task = todo && (c.task.interactions.contains(&act) || c.task.activities.contains(&it.activity));
+                let learns = lacking.iter().any(|k| it.auto.as_ref().is_some_and(|x| x.skill == *k));
+                if (task || learns) && best.as_ref().is_none_or(|(t, _, _)| task && !t) {
+                    best = Some((task, it.id.clone(), obj));
+                }
+            }
+            if let Some((_, id, obj)) = best {
+                let _ = s.command(&json!({"cmd":"queue","person":m,"interaction":id,"object":obj}).to_string());
+            }
+        }
+    }
+    let f = s.w.homes.get(home).map_or(0, |h| h.funds);
+    (f - funds, rank(&s) - start, good / (days * 24) as f32 / workers.len().max(1) as f32)
+}
+
+/// Playing beats watching: a house that is looked after gets on faster than one that is left alone.
+#[test]
+fn playing_beats_watching() {
+    let (mut alone, mut played) = ((0, 0), (0, 0));
+    for (seed, name) in [(1, "Priya"), (3, "Maren"), (5, "Tobias")] {
+        let a = career_after(seed, name, 12, false);
+        let b = career_after(seed, name, 12, true);
+        println!("seed {seed} {name}: alone {a:?} played {b:?}");
+        alone = (alone.0 + a.0, alone.1 + a.1);
+        played = (played.0 + b.0, played.1 + b.1);
+    }
+    println!("alone {alone:?} played {played:?}");
+    assert!(played.1 >= alone.1 + 2, "alone {alone:?} played {played:?}");
+}
+
+/// From strangers to a ring takes a player who tries hard one to three weeks, not an afternoon.
+#[test]
+fn love_takes_its_time() {
+    let mut days = vec![];
+    for (seed, a, b) in [(5, "Caspian", "Yuki"), (6, "Caspian", "Yuki"), (7, "Jonah", "Ines")] {
+        let mut s = town(seed);
+        s.w.listen = false;
+        let (a, b) = (who(&s, a), who(&s, b));
+        for p in [a, b] {
+            let old = s.w.p(p).partner;
+            if old != 0 {
+                s.w.part(&s.d.clone(), p, old, "test");
+            }
+            s.w.pm(p).likes = vec!["she".into(), "he".into(), "they".into()];
+        }
+        play(&mut s, a);
+        s.w.rel_mut(a, b).friend = 5.0;
+        s.w.rel_mut(a, b).romance = 0.0;
+        let (mut couple, mut engaged, mut asked) = (0, 0, 0);
+        let sweet = ["flirt", "compliment_looks", "gaze", "hold_hands", "kiss_cheek", "kiss", "slow_dance"];
+        for k in 0..40 * 72u32 {
+            let h = k / 3;
+            s.step(200);
+            for p in [a, b] {
+                s.w.pm(p).dying = 0;
+                s.w.pm(p).age = s.w.p(p).age.min(6.0);
+            }
+            let r = s.w.rel(a, b).unwrap().clone();
+            if couple == 0 && matches!(r.bond, Bond::Dating | Bond::Engaged) {
+                couple = s.w.tick / 14_400 + 1;
+            }
+            if matches!(r.bond, Bond::Engaged | Bond::Married) {
+                engaged = s.w.tick / 14_400 + 1;
+                break;
+            }
+            let hour = h % 24;
+            if !(9..22).contains(&hour) || s.w.p(a).out || s.w.p(b).out {
+                continue;
+            }
+            // An evening out now and then, a visit otherwise.
+            if k % 72 == 51 && h / 24 % 3 == 1 {
+                let cafe = lot(&s, "cafe");
+                let _ = s.command(&json!({"cmd":"host_party","person":a,"kind":"date","guests":[b],"hours_from_now":1,"lot":cafe}).to_string());
+            }
+            if s.w.p(a).lot != s.w.p(b).lot {
+                // Go where they are when that is a public place, else ask them round.
+                let there = s.w.p(b).lot;
+                let public = s.w.lots.get(there).is_some_and(|l| l.kind != "home") && !s.w.on_duty(b);
+                if k % 3 == 0 && s.w.p(a).queue.is_empty() && s.w.p(b).guest.is_none() && s.w.p(a).walk.is_none() {
+                    let c = if public { json!({"cmd":"travel","people":[a],"lot":there}) } else { json!({"cmd":"invite","person":a,"guest":b}) };
+                    let _ = s.command(&c.to_string());
+                }
+                continue;
+            }
+            let line = if r.romance > 62.0 && r.bond == Bond::Dating { "propose" } else if r.romance > 44.0 && r.bond != Bond::Dating { "ask_steady" } else if k % 3 != 0 && r.friend > 12.0 { sweet[k as usize % sweet.len()] } else { ["ask_day", "tell_story", "compliment", "small_talk"][k as usize % 4] };
+            let ok = s.command(&json!({"cmd":"social","person":a,"target":b,"social":line}).to_string()).is_ok();
+            asked += ok as u32;
+            if k % 72 == 60 && std::env::var("SHOW").is_ok() {
+                println!("  day {} friend {:.0} romance {:.0} asked {asked}", h / 24, r.friend, r.romance);
+            }
+        }
+        println!("seed {seed}: couple on day {couple}, engaged on day {engaged}, {:?}", s.w.rel(a, b).map(|r| (r.friend, r.romance)));
+        days.push(engaged);
+    }
+    assert!(days.iter().all(|d| *d >= 6), "{days:?}");
+    assert!(days.iter().filter(|d| (6..=24).contains(*d)).count() >= 2, "{days:?}");
 }

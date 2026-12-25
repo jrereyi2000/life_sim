@@ -17,6 +17,8 @@ pub struct PartyDef {
     pub name: String,
     pub desc: String,
     pub cost: i32,
+    /// Where it costs something else: kind of lot -> price.
+    pub costs: BTreeMap<String, i32>,
     pub hours: f32,
     /// Fewest and most guests.
     pub guests: [usize; 2],
@@ -157,8 +159,10 @@ impl World {
         if list.len() < k.guests[0] || list.len() > k.guests[1] + if k.needs == "engaged" { 8 } else { 0 } {
             return Err(format!("Invite between {} and {}", k.guests[0], k.guests[1]));
         }
-        if !self.money(home, -k.cost, &k.name.to_lowercase()) {
-            return Err(format!("Costs {}", k.cost));
+        // Flowers, a table for two, a shirt.
+        let cost = self.lot(lot).and_then(|l| k.costs.get(&l.kind)).copied().unwrap_or(k.cost);
+        if cost > 0 && !self.money(home, -cost, &k.name.to_lowercase()) {
+            return Err(format!("Costs {cost}"));
         }
         if k.cook {
             if let Some(h) = self.homes.get_mut(home) {
@@ -705,7 +709,7 @@ impl World {
             .parties
             .iter()
             .map(|k| {
-                json!({"id": k.id, "name": k.name, "desc": k.desc, "cost": k.cost, "hours": k.hours, "guests": k.guests, "where": k.places, "needs": k.needs,
+                json!({"id": k.id, "name": k.name, "desc": k.desc, "cost": k.cost, "costs": k.costs, "hours": k.hours, "guests": k.guests, "where": k.places, "needs": k.needs,
                     "goals": k.goals.iter().map(|g| json!({"id": g.id, "text": g.text, "need": g.need, "points": g.points})).collect::<Vec<_>>(),
                     "tiers": k.tiers.iter().map(|x| json!({"name": x.name, "score": x.score, "bonus": x.bonus})).collect::<Vec<_>>()})
             })

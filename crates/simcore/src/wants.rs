@@ -33,6 +33,20 @@ impl World {
                 }
             }
             let mut x = def.weight;
+            match &def.goal {
+                // What the next step at work asks for comes to mind first.
+                Goal::Learn { skill } if !skill.is_none() && self.work_asks(d, pid, *skill) => x = x.max(0.5) * 4.0,
+                Goal::Party { party, .. } if party == "date" => {
+                    // Love that has gone quiet, or has not begun to speak.
+                    x *= match p.partner {
+                        0 if self.rels.iter().any(|r| (r.a == pid || r.b == pid) && r.romance > 15.0) => 4.0,
+                        0 => 0.0,
+                        q if self.romance(pid, q) < 50.0 => 6.0,
+                        _ => 1.0,
+                    }
+                }
+                _ => {}
+            }
             for tr in &p.traits {
                 x *= def.traits.get(tr).copied().unwrap_or(1.0);
             }
@@ -42,6 +56,12 @@ impl World {
             self.pm(pid).wants.push(Want { def: WantKey(i as u16), got: 0, who: 0, pinned: false, since: t });
             self.event(json!({"t": t, "k": "want", "who": pid, "id": d.wants[i].id, "text": d.wants[i].text}));
         }
+    }
+
+    /// Does the next step in the career need more of this skill?
+    pub fn work_asks(&self, d: &Defs, pid: u32, skill: SkillKey) -> bool {
+        let p = self.p(pid);
+        p.job.as_ref().is_some_and(|j| self.rank(d, j).needs.iter().any(|(s, l)| *s == skill && p.skill(*s) < *l))
     }
 
     /// Add progress to every wish the test accepts.

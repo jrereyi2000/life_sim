@@ -550,7 +550,7 @@ impl World {
             let loyal = (p.has(d.trait_("loyal")) as u8 + q.has(d.trait_("loyal")) as u8) as f32;
             match bond {
                 Bond::Dating | Bond::Engaged | Bond::Married => {
-                    let sour = (-f - 5.0).max(0.0) * 0.012 + (22.0 - ro).max(0.0) * if bond == Bond::Married { 0.004 } else { 0.02 };
+                    let sour = (3.0 - f).max(0.0) * 0.014 + (36.0 - ro).max(0.0) * if bond == Bond::Married { 0.010 } else { 0.02 };
                     if sour > 0.0 && self.rng.chance((sour / (1.0 + loyal)).min(0.5)) {
                         let (x, y) = if self.rng.chance(0.5) { (a, b) } else { (b, a) };
                         self.part(d, x, y, if f < -5.0 { "too many slammed doors" } else { "it had gone quiet" });

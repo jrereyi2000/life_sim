@@ -47,6 +47,9 @@ struct Town {
     ns: u64,
     rows: Vec<(Vec<usize>, Vec<f32>)>,
     couples: usize,
+    /// Romance and friendship of every couple at the end.
+    love: Vec<i32>,
+    like: Vec<i32>,
     save: usize,
 }
 
@@ -159,6 +162,10 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32, shuffle: bool) -> Town {
     }
     o.funds = s.w.homes.iter().filter(|h| h.lot != 0 && !h.members.is_empty()).map(|h| h.funds).collect();
     o.debt = s.w.homes.iter().filter(|h| h.debt > 0).count() as u32;
+    for r in s.w.rels.iter().filter(|r| matches!(r.bond, Bond::Dating | Bond::Engaged | Bond::Married)) {
+        o.love.push(r.romance as i32);
+        o.like.push(r.friend as i32);
+    }
     o.couples = s.w.rels.iter().filter(|r| matches!(r.bond, Bond::Dating | Bond::Engaged | Bond::Married)).count();
     for p in s.w.people.iter().filter(|p| !p.dead && p.regular.is_none() && p.stage >= Stage::Teen) {
         let Some(l) = lives.get(&p.id).filter(|l| l.samples > 7 * 144) else { continue };
@@ -265,6 +272,7 @@ pub fn run(d: Arc<Defs>, a: &Args) {
     println!("deaths by cause: {deaths:?}");
     println!("per town and day: {}", sum.iter().map(|(k, v)| format!("{k} {:.2}", *v as f32 / per)).collect::<Vec<_>>().join(", "));
     println!("money of a household at the end: {}; households in debt {}", spread(all.iter().flat_map(|t| t.funds.clone()).collect()), all.iter().map(|t| t.debt).sum::<u32>());
+    println!("couples: romance {}; friendship {}", spread(all.iter().flat_map(|t| t.love.clone()).collect()), spread(all.iter().flat_map(|t| t.like.clone()).collect()));
     let cols = ["asleep", "home", "visiting", "street", "away", "cafe", "shop", "clinic", "school", "gym", "library", "office", "park"];
     println!("people by hour (average per town)\n  hour {}", cols.map(|c| format!("{:>8}", &c[..c.len().min(8)])).join(""));
     for h in 0..24 {

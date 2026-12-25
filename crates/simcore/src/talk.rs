@@ -817,12 +817,14 @@ impl World {
                         if p.has(d.trait_("loyal")) {
                             0.0
                         } else {
-                            0.03 * pull.max(0.0)
+                            // More so when there is not much left at home.
+                            let left = self.romance(me, p.partner);
+                            0.06 * pull.max(0.0) * if left < 35.0 { 2.5 } else { 1.0 }
                         }
                     } else {
                         // Free hearts look about.
                         let free = if q.partner == 0 { 1.0 } else { 0.1 };
-                        (pull * 4.5 + r * 0.06).clamp(0.0, 5.0) * free
+                        (pull * 6.0 + r * 0.09).clamp(0.0, 7.0) * free
                     }
                 }
                 "deep" => 0.25 + (f * 0.01).clamp(0.0, 0.9),

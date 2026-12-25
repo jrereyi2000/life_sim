@@ -79,6 +79,7 @@ Optional fields are left out, never null. Dead people are left out. There is no 
 | `start` / `end` / `failed` | who, act, doing, target, by (`auto` `player` `mind` `duty`) / done / why | sound, progress |
 | `say` | who, to, icon, text, tone, social, reply?, landed? | speech bubble |
 | `notice` | kind, who, home, text | toast. kinds: love failed refused danger birthday baby death family accident rescue skill bills piece job broke |
+| `quarrel` | a, b, about | two people of one house fall out (also a `notice` of kind `family`) |
 | `moodlet` | who, id, name, why, mood | small float |
 | `mood` | who, mood, ms | |
 | `rel` / `label` / `bond` / `feeling` / `met` | a, b, friend, romance (changes) / label / bond / who, about, id, why / who, with | +/- hearts |
@@ -286,7 +287,7 @@ People: `guest` (lot id they are visiting), `door` true (waiting at the front do
 - `{"q":"town"}` → `{name, clock, population, homes, empty_lots:[ids], venues:[{lot,kind,name,open,hours,days,staff:[ids],here:[ids]}]}`.
 - `{"q":"venue","lot":9}` → one of those plus `menu:[{id,name,price}]`.
 - `{"q":"news","since":0}` → `[{t,day,kind,who,home,text}]`, oldest first (last 200).
-- `{"q":"parties"}` → `{kinds:[{id,name,desc,cost,hours,guests:[min,max],goals:[{id,text,points}],tiers,where:[lot kinds],needs}], list:[{id,kind,name,host,lot,guests,start,end,state,score,goals:[{id,text,got,need,done,points}],tier}]}`.
+- `{"q":"parties"}` → `{kinds:[{id,name,desc,cost,costs:{kind of lot: price},hours,guests:[min,max],goals:[{id,text,points}],tiers,where:[lot kinds],needs}], list:[{id,kind,name,host,lot,guests,start,end,state,score,goals:[{id,text,got,need,done,points}],tier}]}`.
 - `{"q":"contacts","person":114}` → people this one can call: `[{id,name,label,friend,romance,where,can:{invite,date,stay,travel},why}]`.
 - `{"q":"casts"}`, `{"q":"blueprints"}` → what can be imported: `[{id,name,about,people|size}]`.
 - `person` gains `guest:{lot,host,until,stay}|null`, `party`, `birthday` (true: candles today), `dying` (tick it ends)|null, `exes:[ids]`, `retired` + `pension` (per day), `adopting` (tick the child comes, 0 = no), `gone` (moved away from town).

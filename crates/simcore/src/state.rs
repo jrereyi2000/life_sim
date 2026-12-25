@@ -126,6 +126,13 @@ pub struct Rel {
     /// When they became what they are to each other; 0 = before the story began.
     #[serde(default)]
     pub bond_since: u32,
+    /// Romance and friendship won on day `day`.
+    #[serde(default)]
+    pub day: u32,
+    #[serde(default)]
+    pub won: f32,
+    #[serde(default)]
+    pub warm: f32,
     #[serde(default)]
     pub feelings: Vec<Feeling>,
     /// Socials used lately: which, when, how often in a row.

@@ -214,5 +214,6 @@
 {"id": "scared_heart", "name": "Did it all the same", "mood": "tense", "strength": 1.6, "hours": 1.5, "why": "Did the thing they are afraid of, with a loud heart.", "icon": "bolt"},
 {"id": "fear_beaten", "name": "Not afraid any more", "mood": "confident", "strength": 3.5, "hours": 30, "why": "Over it, for good: {what}", "icon": "star"},
 {"id": "quiet_here", "name": "Quiet here", "mood": "focused", "strength": 0.6, "hours": 0, "why": "Nothing but a clock and a far-off bicycle.", "icon": "leaf"},
-{"id": "odd_feeling", "name": "An odd feeling", "mood": "tense", "strength": 0.5, "hours": 0, "why": "There is something about this place.", "icon": "moon"}
+{"id": "odd_feeling", "name": "An odd feeling", "mood": "tense", "strength": 0.5, "hours": 0, "why": "There is something about this place.", "icon": "moon"},
+{"id": "quarrelled", "name": "Fell out", "mood": "tense", "strength": 1.8, "hours": 5, "why": "Words with {who} over {what}."}
 ]

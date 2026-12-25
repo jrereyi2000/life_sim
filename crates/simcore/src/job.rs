@@ -362,11 +362,12 @@ impl World {
         let hours = (t - j.came) as f32 / TICKS_PER_HOUR as f32;
         let school = c.kind == "school";
         let feel = d.moods[p.mood.i()].feel.as_str();
-        let mut perf = 3.5;
+        // Turning up is not enough to get on: the daily task, the right mood and the skills for the next step are.
+        let mut perf = 1.0;
         if p.mood == c.mood {
-            perf += 3.5 + 1.5 * p.ms as f32;
+            perf += 4.0 + 1.5 * p.ms as f32;
         } else if feel == "good" {
-            perf += 2.0;
+            perf += 1.0;
         } else if feel == "bad" {
             perf -= 2.5 + p.ms as f32;
         }
@@ -374,7 +375,7 @@ impl World {
             perf -= 3.0;
         }
         let done = clamp01(j.task / c.task.minutes);
-        perf += 7.0 * done - 1.0;
+        perf += 8.0 * done - 1.0;
         for tr in &p.traits {
             perf += d.traits[tr.i()].work;
         }

@@ -259,7 +259,7 @@ impl World {
             "needs": needs, "mood": {"id": mood.id, "name": mood.name, "strength": p.ms, "color": mood.color}, "moodlets": moodlets,
             "skills": skills, "job": job, "sparks": p.sparks,
             "ambition": self.step_of(d, pid).map(|s| { let l = p.lives.last().unwrap(); let a = &d.ambitions[l.def.i()]; json!({"id": a.id, "name": a.name, "step": s.name}) }),
-            "wants": p.wants.iter().map(|w| { let x = &d.wants[w.def.i()]; json!({"id": x.id, "text": x.text, "sparks": x.sparks.max(10), "pinned": w.pinned, "got": w.got}) }).collect::<Vec<_>>(),
+            "wants": p.wants.iter().map(|w| { let x = &d.wants[w.def.i()]; json!({"id": x.id, "text": x.text, "why": if matches!(&x.goal, Goal::Learn { skill } if self.work_asks(d, pid, *skill)) { "The next step at work asks for it." } else { "" }, "sparks": x.sparks.max(10), "pinned": w.pinned, "got": w.got}) }).collect::<Vec<_>>(),
             "ties": ties, "partner": p.partner, "parents": p.parents, "children": p.children,
             "due_in": if p.due > self.tick { json!((p.due - self.tick) / TICKS_PER_HOUR) } else { Value::Null },
             "diary": p.diary.iter().rev().map(|e| json!({"t": e.t, "day": day(e.t), "clock": hhmm(e.t), "weight": e.w, "text": e.text})).collect::<Vec<_>>(),

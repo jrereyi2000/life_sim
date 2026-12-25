@@ -51,6 +51,7 @@ pub mod table;
 pub mod talk;
 pub mod tick;
 pub mod town;
+pub mod trouble;
 pub mod upgrades;
 pub mod venue;
 pub mod visit;
