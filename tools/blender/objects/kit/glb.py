@@ -104,7 +104,9 @@ def _index(p):
     # keep first-use order: better vertex cache behaviour and smaller deltas
     rank = np.argsort(np.argsort(first))
     order = np.sort(first)
-    return pos[order], nrm[order], uv[order], col[order], rank[inv]
+    t = rank[inv].reshape(-1, 3)
+    t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
+    return pos[order], nrm[order], uv[order], col[order], t.reshape(-1)
 
 
 def write(path, obj, baked, extras=None):

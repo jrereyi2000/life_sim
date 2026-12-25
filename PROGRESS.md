@@ -17,8 +17,9 @@ Level 1 (crates/simcore, simffi, simcli) and, in parallel, assets for level 2 (t
 ## Objects
 Owner: tools/blender/objects, assets/objects, assets/items, assets/town, assets/textures. How: one `cat_*.py` per category, `@model('id')` functions; `kit/` = mesh kernel.
 - Build: `~/venv/bin/python tools/blender/objects/build.py [ids|cat:hobby]`; check: `check.py [ids]`; contact sheet: `sheet.py out.jpg cat:hobby`; colours per swatch: `swatches.py` (run it after edits, writes assets/objects/swatches.json).
-- State: all 110 objects exist and pass check.py.
-- Next: missing items + crops in 3 stages, town dressing (assets/town), then characters polish.
+- State: all 110 objects, 80 items (all models named in data/ exist; crops `crop_<carrot|cabbage|tomato|pumpkin>_1..3`, `crop_weeds` cover a garden_bed at its `plant` point), 22 town models (assets/town/README.md: sizes, swatches). Sheets: docs/img/objects.
+- For the client: material `screen:*` (tv, pc, laptop, phone, treadmill) and `art:canvas` on the node `canvas` (easel, canvas item) have UV 0..1; `barbell` on weight_bench, `belt` on treadmill, `part_swing_left/right` (axis x, 32 degrees), `part_flag` on mailbox, `prop_pieces` on chess_table are separate nodes; `flame*` = grill embers and fire.
+- Next: nothing open here; polish = darker/less saturated wood in the bigger pieces.
 
 ## Characters
 Owner: tools/blender/characters, assets/characters, assets/anims, client/src/characters, client/charlab.html, docs/SKELETON.md (names, schema, API, how to test).
