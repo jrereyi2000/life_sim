@@ -48,9 +48,11 @@ def bands(m, fs):
 def cover(f, k=.022): return f > k
 AR = lambda m: isarm(m.V)[:, 0]
 armhole = lambda m: (at(m, AW) - .42) * .10
-def top(name, f, off, it=8, zones=(), slot='top', extra=(), hideall=True, rimd=.012, minoff=.006, seam=True, **attr):
+def top(name, f, off, it=8, zones=(), slot='top', extra=(), hideall=True, rimd=.012, minoff=.006, seam=True, groove_=(), **attr):
     if not on(name): return
-    m = shell(f, off, it, minoff); m = bands(m, zones); m = groove(m, armhole) if seam else m; m = rim(m, rimd, .006, fair=True); m.set(**({'rough': .85, 'weave': .5, 'fold': .5} | attr)); m = join(m, *[e() for e in extra]); D.add(name, slot, m, hide=cover(f))
+    m = shell(f, off, it, minoff); m = bands(m, zones); m = groove(m, armhole) if seam else m
+    for g_ in groove_: m = groove(m, g_)
+    m = rim(m, rimd, .006, fair=True); m.set(**({'rough': .85, 'weave': .5, 'fold': .5} | attr)); m = join(m, *[e() for e in extra]); D.add(name, slot, m, hide=cover(f))
 cuff = lambda a: (lambda m: np.where(at(m, AW) > .5, AR(m) - a, -1.)); hemz = lambda y: (lambda m: np.where(at(m, AW) < .5, y - m.V[:, 1], -1.)); placket = lambda w=.013, y1=1.6: (lambda m: np.where(m.V[:, 2] > 0, w - np.abs(m.V[:, 0]), -1.))
 def neckz(depth, width=.075, band=.016): f = neck(depth, width); return lambda m: band - at(m, f)
 def neckbase(th, front=1.474):
@@ -69,10 +71,14 @@ def bodyneck(y, th):
     return np.clip(np.array(out), .04, .125)
 top('tee', bodice(.030, .37, .915, .078), top_off(.008, .010, .014), zones=[neckz(.030, .078)], weave=.2)
 top('polo', bodice(.012, .37, .925, .07), top_off(.007, .009, .010), zones=[cuff(.352)], extra=[collar(), buttons([1.445, 1.405, 1.365])], weave=.6)
-top('shirt', bodice(.014, .715, .925, .07), top_off(.008, .010, .008), zones=[cuff(.67)], extra=[collar(), buttons([1.44, 1.365, 1.29, 1.215, 1.14, 1.065, .99]), pocket(.085, 1.325)], weave=.4, fold=.7)
+top('shirt', bodice(.014, .715, .925, .07), top_off(.008, .010, .008), zones=[cuff(.67)], extra=[collar(), buttons([1.44, 1.365, 1.29, 1.215, 1.14, 1.065, .99]), pocket(.085, 1.325)], groove_=[lambda m: np.where((m.V[:, 2] > 0) & (at(m, AW) < .4), m.V[:, 0] - .015, 1.)], weave=.4, fold=.7)
 top('suit_shirt', bodice(.014, .715, .935, .07), top_off(.005, .003, .003), zones=[], extra=[collar(), buttons([1.44, 1.365, 1.29, 1.215, 1.14, 1.065], off=.009)], weave=.2, fold=.3)
 top('sweater', bodice(.018, .725, .925, .072), top_off(.013, .012, .010), 12, zones=[neckz(.018, .072, .020), cuff(.665), hemz(.965)], weave=1, rough=.95, fold=.3)
-top('blouse', np.minimum(bodice(.055, .70, .925, .060), 1), top_off(.009, .016, .018), 10, zones=[cuff(.672)], weave=.15, rough=.55, fold=.8)
+def ruffle():
+    """narrow gathered collar standing round an open neck"""
+    th = np.linspace(.42, 2 * np.pi - .42, 73); base = neckbase(th, 1.440); r0 = bodyneck(base, th); r1 = np.minimum(bodyneck(base + .02, th), r0); w = np.sin(th * 30) * .0022; P = [np.stack([np.sin(th) * q, base + h, np.cos(th) * q - .035], 1) for h, q in ((-.012, r0 + .012), (.004, r0 + .010), (.016, (r0 + r1) / 2 + .012 + w), (.022, (r0 + r1) / 2 + .016 + 1.6 * w))]
+    m = grid(np.stack(P[::-1]), closed=False); m.T = m.T[:, ::-1]; return m.set(zone=0, rough=.6, weave=.1, fold=.2)
+top('blouse', np.minimum(bodice(.050, .70, .925, .058), 1), top_off(.009, .018, .022), 10, zones=[cuff(.688)], extra=[ruffle, buttons([1.385, 1.325, 1.265, 1.205, 1.145, 1.085], r=.0046, off=.0125)], groove_=[lambda m: np.where((m.V[:, 2] > 0) & (at(m, AW) < .4) & (m.V[:, 1] < 1.42), m.V[:, 0] - .014, 1.), lambda m: np.where((at(m, AW) < .42) & (m.V[:, 2] > 0) & (np.abs(m.V[:, 0]) > .02), m.V[:, 1] - 1.392 + .10 * (np.abs(m.V[:, 0]) - .08), 1.)], weave=.12, rough=.62, fold=.8)
 top('tank', bodice(.070, .175, .925, .070, straps=.075), top_off(.005, .005), 5, seam=False, zones=[], weave=.6, fold=.3)
 top('scrubs_top', np.minimum(bodice(.075, .37, .885, .050), 1), top_off(.010, .013, .014), 10, zones=[neckz(.075, .050, .014)], weave=.35, fold=.6)
 top('pyjama_top', bodice(.050, .70, .905, .050), top_off(.010, .013, .010), 10, zones=[cuff(.675), neckz(.05, .05, .013)], extra=[buttons([1.38, 1.29, 1.20, 1.11, 1.02], off=.015), pocket(.085, 1.31, off=.015)], weave=.2, rough=.7, fold=.8)
