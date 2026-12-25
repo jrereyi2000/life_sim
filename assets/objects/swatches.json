@@ -678,17 +678,20 @@
       "blue": {
         "paint:body": {"tex":"lacquer","tint":"#5b9ec4","rough":0.8},
         "paint:accent": {"tex":"lacquer","tint":"#f2efe4","rough":0.8},
-        "paint:blue": {"tex":"lacquer","tint":"#8cc7dc"}
+        "paint:blue": {"tex":"lacquer","tint":"#8cc7dc"},
+        "paint:yellow": {"tex":"lacquer","tint":"#ffdf62","rough":0.8}
       },
       "coral": {
         "paint:body": {"tex":"lacquer","tint":"#e58a70","rough":0.8},
         "paint:accent": {"tex":"lacquer","tint":"#f6e3b4","rough":0.8},
-        "paint:blue": {"tex":"lacquer","tint":"#8cc7dc"}
+        "paint:blue": {"tex":"lacquer","tint":"#8cc7dc"},
+        "paint:yellow": {"tex":"lacquer","tint":"#ffdf62","rough":0.8}
       },
       "mint": {
         "paint:body": {"tex":"lacquer","tint":"#8fcdb4","rough":0.8},
         "paint:accent": {"tex":"lacquer","tint":"#f2efe4","rough":0.8},
-        "paint:blue": {"tex":"lacquer","tint":"#8cc7dc"}
+        "paint:blue": {"tex":"lacquer","tint":"#8cc7dc"},
+        "paint:yellow": {"tex":"lacquer","tint":"#ffdf62","rough":0.8}
       }
     },
     "hollow_oak": {

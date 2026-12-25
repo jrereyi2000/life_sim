@@ -129,7 +129,7 @@ o('exam_bed', 'white', leather_main=m('leather', '#e9e9e6'))
 o('exam_bed', 'mint', leather_main=m('leather', '#9fcab8'))
 o('garden_bed', '*', wood_main=m('wood_grey', '#dcc8ac'))
 for n, c in dict(blue=('#5b9ec4', '#f2efe4'), coral=('#e58a70', '#f6e3b4'), mint=('#8fcdb4', '#f2efe4')).items():
-    o('paddling_pool', n, paint_body=m('lacquer', c[0], rough=.8), paint_accent=m('lacquer', c[1], rough=.8), paint_blue=m('lacquer', '#8cc7dc'))
+    o('paddling_pool', n, paint_body=m('lacquer', c[0], rough=.8), paint_accent=m('lacquer', c[1], rough=.8), paint_blue=m('lacquer', '#8cc7dc'), paint_yellow=m('lacquer', '#ffdf62', rough=.8))
 o('hollow_oak', '*', paint_accent=m('lacquer', '#c4553a'), paint_trim=m('lacquer', '#efe6d2'), soil_main=m('soil', '#b9a58c'))
 o('mailbox', 'black', paint_body=m('lacquer', '#2c2d30'))
 o('mailbox', 'red', paint_accent=m('lacquer', '#e8d9b0'))
