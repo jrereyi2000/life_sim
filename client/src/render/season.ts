@@ -27,5 +27,5 @@ export function foliage(col: any, kind: string): { col: any; keep: any } {
 /** Thin snow on what faces the sky, patchy at the edges. */
 export function snowed(col: any, amount = 1, cover = 0.35): any {
   const p = positionWorld.xz, n = mx_noise_float(p.mul(0.33)).mul(0.6).add(mx_noise_float(p.mul(1.9)).mul(0.3)).mul(0.5).add(0.5);
-  return mix(col, vec3(0.78, 0.82, 0.88), snow.mul(smoothstep(cover, cover + 0.22, n)).mul(max(normalWorld.y, 0).pow(1.5)).mul(amount));
+  return mix(col, vec3(0.78, 0.82, 0.88), snow.mul(smoothstep(cover, cover + 0.3, n)).mul(max(normalWorld.y, 0).pow(1.5)).mul(amount));
 }

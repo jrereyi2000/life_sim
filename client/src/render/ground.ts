@@ -34,7 +34,7 @@ export class Ground {
       const own = float(1).sub(this.away(p)), spots = smoothstep(0.42, 0.56, mx_noise_float(p.mul(5.5))).mul(smoothstep(0.3, 0.75, mid)).mul(autumn), turf = x.colorNode as any, y = turf.g;
       let c: any = turf.mul(mix(vec3(0.82, 0.92, 0.72), vec3(1.16, 1.08, 0.86), big)).mul(mid.mul(0.22).add(0.9)).mul(mix(float(1), stripes, own));
       c = mix(c, y.mul(this.crop(p)), own.oneMinus()); c = mix(c, c.mul(vec3(1.28, 1.0, 0.75)), max(autumn, bare).mul(0.8)); c = mix(c, vec3(0.42, 0.17, 0.035), spots.mul(own).mul(0.85));
-      x.colorNode = snowed(mix(c, c.mul(vec3(0.96, 1.1, 0.9)), bloom), 0.95, 0.4);
+      x.colorNode = snowed(mix(c, c.mul(vec3(0.96, 1.1, 0.9)), bloom), 0.95, 0.24);
       x.roughness = 1;
       const m2 = p.sub(this.uOrg).div(this.uDim), inside = step(0, m2.x).mul(step(0, m2.y)).mul(step(m2.x, 1)).mul(step(m2.y, 1));
       (x as any).maskNode = this.maskNode.sample(m2).level(0).g.mul(inside).lessThan(0.5); // roads and ponds lie lower than the lawn
@@ -63,7 +63,7 @@ export class Ground {
     for (let i = 0; i <= nr; i++) for (let j = 0; j <= na; j++) { const r = 320 + (i / nr) ** 1.2 * 560, a = j / na * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; P.push(x, H(x, z) - 0.1, z); U.push(x, z); const f = Math.sin(Math.floor(a * 9 + i * 0.4) * 12.9 + Math.floor(i / 2) * 78.2) * 0.5 + 0.5, wood = Math.sin(a * 11 + i * 1.3) > 0.55; const c = wood ? [0.36, 0.5, 0.3] : [0.85 + f * 0.35, 0.95 + f * 0.1, 0.6 + f * 0.2]; C.push(...c); }
     for (let i = 0; i < nr; i++) for (let j = 0; j < na; j++) { const a = i * (na + 1) + j, b = a + na + 1; I.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); if (g.attributes.normal.getY(5) < 0) { g.setIndex(I.map((_, k) => I[k % 3 === 1 ? k + 1 : k % 3 === 2 ? k - 1 : k])); g.computeVertexNormals(); }
-    this.land = new THREE.Mesh(g, this.lib.get({ tex: 'turf', scale: 0.05, normal: 0 }, { vertex: false, key: 'hills', deform: x => { const p = positionWorld.xz, wood = smoothstep(0.1, 0.16, mx_noise_float(p.mul(0.011))), y = (x.colorNode as any).g; const c = y.mul(mix(this.crop(p), mix(vec3(0.2, 0.38, 0.1), vec3(1.0, 0.48, 0.09), autumn.mul(0.7)), wood)); x.colorNode = snowed(c, 0.9, 0.38); x.roughness = 1; } })); this.land.name = 'hills'; this.group.add(this.land);
+    this.land = new THREE.Mesh(g, this.lib.get({ tex: 'turf', scale: 0.05, normal: 0 }, { vertex: false, key: 'hills', deform: x => { const p = positionWorld.xz, wood = smoothstep(0.1, 0.16, mx_noise_float(p.mul(0.011))), y = (x.colorNode as any).g; const c = y.mul(mix(this.crop(p), mix(vec3(0.2, 0.38, 0.1), vec3(1.0, 0.48, 0.09), autumn.mul(0.7)), wood)); x.colorNode = snowed(c, 0.9, 0.12); x.roughness = 1; } })); this.land.name = 'hills'; this.group.add(this.land);
   }
 
   private makeGrass(n: number) {

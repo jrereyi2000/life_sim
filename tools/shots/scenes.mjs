@@ -18,6 +18,7 @@ export const VIEWS = {
   face: { hour: 19.6, face: true },
   town: { hour: 20.2, at: [60, 46], cam: { dist: 72, pitch: 0.42, yaw: 0.5 } },
   bedroom: { hour: 22.6, near: ['bed_double'], cam: { dist: 7, pitch: 0.65 } },
+  bath: { hour: 9, near: ['mirror_wall'], extra: true, cam: { dist: 3.2, pitch: 0.34 } }, // only when asked for: the mirror
 };
 const b = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-watchdog', '--disable-gpu-process-crash-limit', '--disable-dawn-features=disallow_unsafe_apis'] });
 const p = await b.newPage({ viewport: { width: w, height: h } }), logs = new Map(), log = t => logs.set(t, (logs.get(t) ?? 0) + 1);
@@ -25,7 +26,7 @@ p.on('console', m => { if (['error', 'warning'].includes(m.type())) log(m.text()
 const u = new URLSearchParams({ q: String(A.q ?? 'ultra'), manual: '1', noui: '1' }); if (A.webgl) u.set('webgl', '1'); if (A.set) u.set('set', A.set); if (A.season) u.set('season', A.season);
 const t0 = Date.now(); await p.goto(`http://127.0.0.1:${A.port ?? 5199}/?${u}`, { timeout: 90000 }); await p.waitForFunction(() => window.__aw?.ready, null, { timeout: 180000 });
 for (const [name, v] of Object.entries(VIEWS)) {
-  if (A.only && !String(A.only).split(',').includes(name)) continue;
+  if (v.extra && !A.only || A.only && !String(A.only).split(',').includes(name)) continue;
   try {
     const r = await p.evaluate(async v => {
       const aw = window.__aw, W = aw.world; W.instant = true; W.showRoof = !!v.roof; let eye = null; W.__upd ??= W.cam.update.bind(W.cam); W.cam.update = dt => { W.__upd(dt); if (eye) { const c = W.view.camera; c.position.set(eye[0] + Math.sin(eye[3]) * 1.35, eye[1] + 0.05, eye[2] + Math.cos(eye[3]) * 1.35); c.lookAt(eye[0], eye[1], eye[2]); c.updateMatrixWorld(); } }; const want = Math.round(v.hour * 600), now = aw.loop.b.tick % 14400; aw.step((want - now + 14400) % 14400 || 1);
