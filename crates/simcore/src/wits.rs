@@ -40,6 +40,10 @@ pub fn urgency(v: f32) -> f32 {
 impl World {
     pub fn autonomy_of(&self, pid: u32) -> u8 {
         let p = self.p(pid);
+        if self.settings.active != 0 && !self.played(p.home) {
+            // Orders come to one household at a time; everybody else has to live by themselves.
+            return 2;
+        }
         if p.autonomy != 255 {
             return p.autonomy;
         }
@@ -306,7 +310,8 @@ impl World {
             return 0.0;
         }
         if p.party != 0 {
-            if Some(act) == d.k.go_home || Some(act) == d.k.go_out {
+            let elsewhere = p.lot != self.home_lot(p.id) && self.parties.get(p.party).is_some_and(|q| q.lot == self.home_lot(p.id));
+            if Some(act) == d.k.go_home && !elsewhere || Some(act) == d.k.go_out {
                 return 0.0;
             }
             x *= self.party_boost(d, p.party, it.activity);

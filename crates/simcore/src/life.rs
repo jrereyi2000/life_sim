@@ -143,6 +143,7 @@ impl World {
         let q = self.pm(pid);
         q.due = 0;
         q.other_parent = 0;
+        let adopted = q.adopting.is_some();
         let id = match q.adopting.take() {
             Some(st) => self.welcome_child(d, pid, other, st),
             None => self.make_child(d, pid, other),
@@ -152,11 +153,11 @@ impl World {
         self.notice("baby", id, format!("{n}'s family has a new member: {baby}!"));
         for x in [pid, other] {
             if x != 0 && self.people.get(x).is_some_and(|p| !p.dead) {
-                self.buff(d, x, d.buff("new_baby"), id, "");
-                self.note(d, x, 5, "born", 0, &baby);
+                self.buff(d, x, d.buff(if adopted { "new_child" } else { "new_baby" }), id, "");
+                self.note(d, x, 5, if adopted { "adopted" } else { "born" }, 0, &baby);
             }
         }
-        self.event(json!({"t": self.tick, "k": "born", "who": id, "parents": [pid, other]}));
+        self.event(json!({"t": self.tick, "k": "born", "who": id, "parents": [pid, other], "adopted": adopted}));
     }
 
     /// Somebody else's child until this morning.

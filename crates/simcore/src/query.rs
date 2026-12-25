@@ -204,7 +204,7 @@ impl World {
             .iter()
             .map(|b| {
                 let def = &d.moodlets[b.def.i()];
-                json!({"id": def.id, "name": def.name, "mood": d.moods[def.mood.i()].id, "strength": r1(b.n), "icon": def.icon,
+                json!({"id": def.id, "name": self.buff_name(d, b.def, &b.what), "mood": d.moods[def.mood.i()].id, "strength": r1(b.n), "icon": def.icon,
                     "why": self.buff_text(d, pid, b.def, b.who, &b.what),
                     "left": if b.until == 0 { Value::Null } else { json!((b.until.saturating_sub(self.tick)) / TICKS_PER_MIN) }})
             })

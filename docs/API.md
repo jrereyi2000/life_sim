@@ -91,7 +91,7 @@ Optional fields are left out, never null. Dead people are left out. There is no 
 | `want` / `want_done` | who, id, text, sparks | |
 | `piece` `game` | who, kind, title, quality, pay / winner, loser | |
 | `broke` `fixed` | object, who | |
-| `born` `birthday` `died` `moved` | who + parents / stage / cause / home | |
+| `born` `birthday` `died` `moved` | who + parents, adopted / stage / cause / home | |
 
 ## Queries
 `aw_query({"q": ...})`. All are read-only.
@@ -173,7 +173,7 @@ People
 ```
 `queue`, `social`, `go` answer `{"order":231}`, the id in `now.id`/`queue[].id`. `now:true` drops everything else first. Up to 8 may wait. `cancel` with order 0 = what they do now. `pay_bills` answers `{"paid":214}`. Player orders always beat self-chosen ones.
 
-Settings: `{"cmd":"set_autonomy","home":113,"level":1}` or `"person":114` (0 = only obeys, 1 = needs only, 2 = full); `{"cmd":"settings","autonomy":2,"lifespan":"normal","death":true,"neighbours":true,"active":113}` (any subset; lifespan `short` `normal` `long` `off`).
+Settings: `{"cmd":"set_autonomy","home":113,"level":1}` or `"person":114` (0 = only obeys, 1 = needs only, 2 = full; all three levels hold for the played household only, everybody else lives by themselves); `{"cmd":"settings","autonomy":2,"lifespan":"normal","death":true,"neighbours":true,"active":113}` (any subset; lifespan `short` `normal` `long` `off`).
 
 Households. `person` is the format of world files; everything but `stage` may be left out and is filled in by chance.
 ```json
@@ -318,7 +318,7 @@ People: `guest` (lot id they are visiting), `door` true (waiting at the front do
 ```
 Clubs: teens and older, at most two clubs each, seven to a club. Members set off by themselves unless they have orders or their autonomy is off.
 
-`invite` with `lot` 0 or left out = to my home; another lot = meet there; `stay` = until tomorrow. Dates are parties of kind `date` with one guest. `lot` 0 in `host_party` = at home. Queries `{"q":"export_household","home":113}` and `{"q":"export_lot","lot":1}` give files that the import commands take.
+`invite` with `lot` 0 or left out = to my home; another lot = meet there; `stay` = until tomorrow. Dates are parties of kind `date` with one guest. `lot` 0 in `host_party` = at home. A wedding is refused, with the reason, as long as the two may not marry yet ("Too soon: give it a day more"). Queries `{"q":"export_household","home":113}` and `{"q":"export_lot","lot":1}` give files that the import commands take.
 
 Answers: `host_party` `{"party":300}`; `import_household` `{"home","lot","people"}` (`lot` 0 = the first free home); `import_cast` `{"homes":[...],"left_out":[names of households for which no home was free]}`; `homes` = household name → lot id for those who should live somewhere special. A cast file has the form of `data/casts/harbour_folk.json`. A refused file is refused whole, with a reason for the player.
 

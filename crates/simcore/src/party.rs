@@ -146,6 +146,10 @@ impl World {
                 if partner == 0 || self.rel(host, partner).is_none_or(|r| r.bond != Bond::Engaged) {
                     return Err("They would have to be engaged first".into());
                 }
+                // What would keep them from marrying on the spot keeps them from planning it.
+                if let Some(why) = d.socials.iter().find(|x| x.id == "get_married").and_then(|x| self.unmet(d, host, Target::Person(partner), &x.when)) {
+                    return Err(why);
+                }
                 // Both families come, wherever it is held.
                 let kin: Vec<u32> = [home, self.p_home(partner)].iter().filter_map(|h| self.homes.get(*h)).flat_map(|h| h.members.clone()).collect();
                 for q in kin {
@@ -283,24 +287,36 @@ impl World {
         if t + 1_500 > p.start && t + 300 < p.end && m % 5 == 0 {
             let mut all = p.guests.clone();
             all.insert(0, p.host);
+            if self.home_lot(p.host) == p.lot {
+                // Those who live here and are about somewhere come home for it too.
+                let house = self.homes.get(p.home).map(|h| h.members.clone()).unwrap_or_default();
+                all.extend(house.into_iter().filter(|m| *m != p.host && self.p(*m).stage > Stage::Toddler && self.p(*m).lot != p.lot && !p.guests.contains(m)));
+            }
             for q in all {
                 // Whoever gives a dinner is home in time to cook it.
                 let early = q == p.host && k.cook && self.home_lot(q) == p.lot;
                 // A long walk wants an early start.
                 let way = (self.trip_minutes(self.p(q).lot, p.lot).max(0) as u32 * 10 + 250).clamp(700, 1_200);
-                if p.sent.contains(&q) || !early && t + way <= p.start {
+                let g = self.p(q);
+                if g.dead || !early && t + way <= p.start {
                     continue;
                 }
-                let g = self.p(q);
-                if g.dead {
-                    continue;
+                if p.sent.contains(&q) {
+                    // Sent off already, but something came between: once more. Who came and left again has had enough.
+                    let under_way = g.walk.is_some() || g.action.as_ref().is_some_and(|a| matches!(d.act(a.order.act).id.as_str(), "go_home" | "go_out" | "visit"));
+                    let gives = self.home_lot(q) == p.lot;
+                    if g.lot == p.lot || under_way || !gives && (p.came.contains(&q) || g.party != id || g.guest.is_some() || t > p.start + 600) {
+                        continue;
+                    }
                 }
                 let free = g.present() && !g.asleep && !self.on_duty(q) && g.pair == 0 && g.dying == 0 && !matches!(g.mode(), Source::Player | Source::Mind) && (g.mode() != Source::Duty || g.acting() == d.k.go_home) && g.queue.iter().all(|o| o.source != Source::Duty || Some(o.act) == d.k.go_home);
                 if !free || (self.autonomy_of(q) == 0 && (q != p.host || k.needs == "club")) {
                     continue;
                 }
                 let there = g.lot == p.lot;
-                self.parties.get_mut(id).unwrap().sent.push(q);
+                if !p.sent.contains(&q) {
+                    self.parties.get_mut(id).unwrap().sent.push(q);
+                }
                 self.pm(q).party = id;
                 if self.p(q).acting() == d.k.go_home {
                     self.interrupt(d, q);

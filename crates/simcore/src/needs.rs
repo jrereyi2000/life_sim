@@ -258,7 +258,7 @@ impl World {
         if fresh {
             self.maybe_fear(d, pid, key);
             let why = self.buff_text(d, pid, key, who, what);
-            self.event(json!({"t": t, "k": "moodlet", "who": pid, "id": def.id, "name": def.name, "why": why, "mood": d.moods[def.mood.i()].id}));
+            self.event(json!({"t": t, "k": "moodlet", "who": pid, "id": def.id, "name": self.buff_name(d, key, what), "why": why, "mood": d.moods[def.mood.i()].id}));
             if def.diary > 0 && !self.note(d, pid, def.diary, &format!("buff_{}", def.id), who, what) && (who != 0 || !def.why.contains("{who}")) {
                 self.write_diary(pid, def.diary, why);
             }
@@ -283,6 +283,10 @@ impl World {
     pub fn buff_text(&self, d: &Defs, pid: u32, key: BuffKey, who: u32, what: &str) -> String {
         let s = self.fill(d, pid, who, &d.moodlets[key.i()].why);
         s.replace("{what}", if what.is_empty() { "it" } else { what })
+    }
+    /// Its name, which may speak of the cause as well ("Good day at school").
+    pub fn buff_name(&self, d: &Defs, key: BuffKey, what: &str) -> String {
+        d.moodlets[key.i()].name.replace("{what}", if what.is_empty() { "work" } else { what })
     }
 
     /// The strongest total wins; strength 1 to 3.

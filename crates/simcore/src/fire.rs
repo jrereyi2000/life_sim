@@ -27,11 +27,17 @@ impl World {
             self.count.add("fires");
             let home = self.home_on(lot).map(|h| h.id).unwrap_or(0);
             let place = self.lot(lot).map(|l| l.name.clone()).unwrap_or_default();
-            let text = format!("Fire at {place}! It started with the {}.", d.obj(def).name.to_lowercase());
+            let text = format!("Fire at {place}! It started with the {}.", self.plain_name(d, def));
             self.notice_home("fire", 0, home, text.clone());
             self.news("fire", 0, home, text);
         }
         true
+    }
+
+    /// What everybody calls a thing, whatever the maker printed on it.
+    pub fn plain_name(&self, d: &Defs, def: crate::keys::ObjKey) -> String {
+        let o = d.obj(def);
+        ["stove", "grill", "fireplace"].iter().find(|t| o.has(d.tag(t))).map(|t| t.to_string()).unwrap_or(format!("\u{201c}{}\u{201d}", o.name))
     }
 
     /// Something burnt on the stove: once in a while that is not the end of it.

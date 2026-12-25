@@ -142,6 +142,7 @@
 {"id": "forgiven", "name": "Forgiven", "mood": "happy", "strength": 2.0, "hours": 8, "why": "{who} and I are all right again.", "diary": 3},
 {"id": "birthday", "name": "Birthday", "mood": "happy", "strength": 3, "hours": 20, "why": "A year older and in possession of cake."},
 {"id": "expecting", "name": "Expecting", "mood": "happy", "strength": 2.5, "hours": 48, "why": "There is going to be a baby."},
+{"id": "new_child", "name": "One more of us", "mood": "happy", "strength": 4, "hours": 48, "why": "{who} lives here now, and has already picked a chair."},
 {"id": "new_baby", "name": "A new baby", "mood": "happy", "strength": 4, "hours": 48, "why": "{who} has arrived and runs the house now."},
 {"id": "just_married", "name": "Just married", "mood": "flirty", "strength": 5, "hours": 48, "why": "Married {who} and still has rice everywhere."},
 {"id": "sad_news", "name": "Sad news", "mood": "sad", "strength": 2.0, "hours": 24, "why": "Heard about {who}."},

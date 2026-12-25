@@ -64,7 +64,7 @@ impl World {
         let moodlets: Vec<Value> = p
             .buffs
             .iter()
-            .map(|b| json!({"name": d.moodlets[b.def.i()].name, "why": self.buff_text(d, pid, b.def, b.who, &b.what)}))
+            .map(|b| json!({"name": self.buff_name(d, b.def, &b.what), "why": self.buff_text(d, pid, b.def, b.who, &b.what)}))
             .collect();
         let known: Vec<Value> = self
             .rels

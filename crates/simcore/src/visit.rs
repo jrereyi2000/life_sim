@@ -439,6 +439,8 @@ impl World {
 
     fn send(&mut self, d: &Defs, pid: u32, act: ActKey, choice: String, source: Source) {
         let id = self.new_id();
+        // Whatever they had in mind for here does not follow them there.
+        self.pm(pid).queue.retain(|o| o.source != Source::Auto);
         self.pm(pid).queue.insert(0, Order { id, act, source, choice, ..Default::default() });
         if self.p(pid).pair == 0 && (source == Source::Player || self.p(pid).mode() == Source::Auto) {
             self.interrupt(d, pid);
