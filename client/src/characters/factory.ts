@@ -44,8 +44,8 @@ export function weldMap(pos: Float32Array): Uint16Array {
 }
 function readParts(g: Glb): Part[] {
   return g.j.meshes.map((m: any) => {
-    const p = m.primitives[0], A = p.attributes, e = m.extras, pos = g.acc(A.POSITION) as Float32Array;
-    return { name: m.name, slot: e.slot, pos, nor: A.NORMAL !== undefined ? g.acc(A.NORMAL) : null, uv: g.acc(A.TEXCOORD_0), joints: g.acc(A.JOINTS_0), weights: g.acc(A.WEIGHTS_0), bind: g.acc(A._BIND), bw: Float32Array.from(g.acc(A._BW) as Uint16Array, v => v / 65535), aux: g.acc(A._AUX), zone: g.acc(A._ZONE), lods: [g.acc(p.indices), ...(e.lods ?? []).map((i: number) => g.acc(i))], weld: weldMap(pos), hide: e.hide !== undefined ? g.acc(e.hide) : null, meta: e } as Part;
+    const p = m.primitives[0], A = p.attributes, e = m.extras, q = e.q ?? [1, 1, 1, 65535], un = (i: number, k: number) => (k === 1 ? g.acc(i) : Float32Array.from(g.acc(i) as Int16Array, v => v / k)) as Float32Array, pos = un(A.POSITION, q[0]);
+    return { name: m.name, slot: e.slot, pos, nor: A.NORMAL !== undefined ? un(A.NORMAL, q[2]) : null, uv: un(A.TEXCOORD_0, q[1]), joints: g.acc(A.JOINTS_0), weights: g.acc(A.WEIGHTS_0), bind: g.acc(A._BIND), bw: un(A._BW, q[3]), aux: g.acc(A._AUX), zone: g.acc(A._ZONE), lods: [g.acc(p.indices), ...(e.lods ?? []).map((i: number) => g.acc(i))], weld: weldMap(pos), hide: e.hide !== undefined ? g.acc(e.hide) : null, meta: e } as Part;
   });
 }
 /** a sphere for the two eyeballs, uv = front direction */

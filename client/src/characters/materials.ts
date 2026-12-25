@@ -6,7 +6,7 @@ const { Fn, abs, attribute, bitangentViewFrame, clamp, dot, float, floor, fract,
 
 /** soft reddish light past the terminator, as in skin and ears */
 class SkinLight extends (THREE as any).PhysicalLightingModel {
-  direct(i: any, b: any) { const { lightDirection, lightColor, reflectedLight } = i, n = normalView.dot(lightDirection); const band = smoothstep(-.35, .05, n).mul(smoothstep(.55, .0, n)); reflectedLight.directDiffuse.addAssign(lightColor.mul(b.material.skinTone).mul(vec3(.30, .075, .035)).mul(band).mul(1 / Math.PI)); super.direct(i, b); }
+  direct(i: any, b: any) { const { lightDirection, lightColor, reflectedLight } = i, n = normalView.dot(lightDirection); const band = smoothstep(-.35, .05, n).mul(smoothstep(.55, .0, n)); reflectedLight.directDiffuse.addAssign(lightColor.mul(b.material.skinTone).mul(vec3(.34, .085, .040)).mul(band).mul(1 / Math.PI)); super.direct(i, b); }
 }
 class SkinMaterial extends THREE.MeshPhysicalNodeMaterial { skinTone: any = vec3(1); setupLightingModel(): any { return new (SkinLight as any)(); } }
 /** two shifted highlights along the strand, light wrapped round the head */
@@ -14,7 +14,7 @@ class HairLight extends (THREE as any).PhysicalLightingModel {
   direct({ lightDirection, lightColor, reflectedLight }: any, b: any) {
     const m = b.material, T = normalize(bitangentViewFrame.add(normalView.mul(m.shiftNode))), H = normalize(lightDirection.add(positionViewDirection)), th = dot(T, H), s = sqrt(max(float(1).sub(th.mul(th)), 0.0)), T2 = normalize(bitangentViewFrame.add(normalView.mul(m.shiftNode.add(.18)))), t2 = dot(T2, H), s2 = sqrt(max(float(1).sub(t2.mul(t2)), 0.0));
     const n = normalView.dot(lightDirection), wrap = smoothstep(-.45, 1.0, n), vis = smoothstep(-.1, .5, n), L = lightColor.div(Math.PI);
-    reflectedLight.directDiffuse.addAssign(L.mul(m.tintNode).mul(wrap).mul(1.05)); reflectedLight.directSpecular.addAssign(L.mul(vis).mul(vec3(.035).mul(pow(s, float(120))).add(m.tintNode.mul(.75).add(.004).mul(pow(s2, float(26))))));
+    reflectedLight.directDiffuse.addAssign(L.mul(m.tintNode).mul(wrap).mul(.98)); reflectedLight.directSpecular.addAssign(L.mul(vis).mul(vec3(.030).mul(pow(s, float(90))).add(m.tintNode.mul(.42).add(.003).mul(pow(s2, float(22))))));
   }
 }
 class HairMaterial extends THREE.MeshPhysicalNodeMaterial { tintNode: any = vec3(1); shiftNode: any = float(0); setupLightingModel(): any { return new (HairLight as any)(); } }
@@ -29,12 +29,13 @@ export function makeMaterials(t: CharacterTextures, tier: Tier): CharacterMateri
   // ---- skin
   const skinCol = Fn(() => {
     const m = texture(t.masks, uv()).rgb, base = tint(), blood = m.r.sub(.22), mel = m.g.sub(.5), light = dot(base, vec3(.3, .5, .2)).add(.12).clamp(0, 1), wet = aux.x; // aux.x: 1 = teeth and mouth
-    const flush = base.mul(mix(vec3(1), vec3(1.22, .62, .60), blood.mul(1.35).mul(light.mul(.6).add(.5)).clamp(-.25, 1))).mul(float(1).sub(mel.mul(1.1)));
+    const flush: any = base.mul(mix(vec3(1), vec3(1.22, .62, .60), blood.mul(1.35).mul(light.mul(.6).add(.5)).clamp(-.25, 1))).mul(float(1).sub(mel.mul(1.1))).toVar();
     const lip = aux.y, freck = aux.z; const f = smoothstep(.55, .9, sin(uv().x.mul(613).add(sin(uv().y.mul(211)).mul(1.7))).mul(sin(uv().y.mul(577).add(sin(uv().x.mul(193)).mul(1.7))))).mul(freck);
-    return mix(mix(flush, flush.mul(vec3(.94, .56, .56)), lip), flush.mul(vec3(.80, .66, .55)), f).mul(1).add(wet.mul(0));
+    const q = uv().mul(vec2(21, 23)), mott = sin(q.x.add(sin(q.y.mul(1.3)).mul(1.6))).mul(sin(q.y.sub(sin(q.x.mul(.9)).mul(1.4)))).mul(.5).add(sin(q.x.mul(3.1).add(q.y.mul(1.7))).mul(sin(q.y.mul(3.7).sub(q.x))).mul(.35)); flush.mulAssign(vec3(1).add(vec3(.020, -.026, -.040).mul(mott).mul(float(1).sub(aux.x))));
+    return mix(mix(flush, flush.mul(vec3(.92, .60, .60)), lip), flush.mul(vec3(.80, .66, .55)), f).mul(1).add(wet.mul(0));
   });
   const skin: any = hi ? new SkinMaterial() : new THREE.MeshStandardNodeMaterial(); skin.name = 'person skin'; const sc = skinCol().toVar(); skin.colorNode = sc; if (hi) skin.skinTone = tint();
-  const gloss = texture(t.masks, uv()).b; skin.roughnessNode = mix(float(.72), float(.30), gloss).sub(aux.y.mul(.06)).clamp(.2, .9); if (hi) skin.normalNode = normalMap(texture(t.normal, uv()), vec2(.85, .85)); skin.metalness = 0;
+  const gloss = texture(t.masks, uv()).b; skin.roughnessNode = mix(float(.76), float(.36), gloss).sub(aux.y.mul(.06)).clamp(.2, .9); if (hi) skin.normalNode = normalMap(texture(t.normal, uv()), vec2(.85, .85)); skin.metalness = 0;
   // ---- cloth. uv in metres; aux: x pattern, y roughness, z weave (0 smooth, .5 linen, 1 knit), w second tint zone strength
   const clothCol = Fn(() => {
     const c = tint(), p = floor(aux.x.mul(16).add(.5)), u = uv(), dark = c.mul(.55).add(.02), pale = mix(c, vec3(.86, .84, .79), .75);
@@ -44,15 +45,15 @@ export function makeMaterials(t: CharacterTextures, tier: Tier): CharacterMateri
   });
   const cloth: any = hi ? new THREE.MeshPhysicalNodeMaterial() : new THREE.MeshStandardNodeMaterial(); cloth.name = 'person cloth';
   if (hi) {
-    const a = texture(t.linen, uv().mul(6)), b = texture(t.knit, uv().mul(7)), k = smoothstep(.6, .9, aux.z), n = mix(a, b, k), amt = smoothstep(.1, .5, aux.z).mul(.55), fh = (p: any) => { const w = p.add(vec2(sin(p.y.mul(9).add(p.x.mul(4))), sin(p.x.mul(11).sub(p.y.mul(5)))).mul(.05)); return sin(w.y.mul(34).add(w.x.mul(21))).mul(.55).add(sin(w.y.mul(19).sub(w.x.mul(30)).add(1.7)).mul(.6)).mul(smoothstep(-.5, .9, sin(w.x.mul(7).add(w.y.mul(6))))); }, fu = uv(), f0 = fh(fu), fa = aux.w.mul(.42), ny = n.y.mul(2).sub(1).mul(amt).sub(fh(fu.add(vec2(0, .008))).sub(f0).mul(fa)), nx = n.x.mul(2).sub(1).mul(amt).sub(fh(fu.add(vec2(.008, 0))).sub(f0).mul(fa));
-    cloth.normalNode = normalMap(vec3(nx, ny.negate(), 1).normalize().mul(.5).add(.5)); cloth.colorNode = clothCol().mul(mix(float(1), n.b.mul(.6).add(.55), amt)); cloth.sheenNode = tint().mul(.25).add(.02).mul(aux.y); cloth.sheenRoughness = .55;
+    const a = texture(t.linen, uv().mul(6)), b = texture(t.knit, uv().mul(7)), k = smoothstep(.6, .9, aux.z), n = mix(a, b, k), amt = smoothstep(.1, .5, aux.z).mul(.55), fh = (p: any) => { const w = p.add(vec2(sin(p.y.mul(9).add(p.x.mul(4))), sin(p.x.mul(11).sub(p.y.mul(5)))).mul(.05)); return sin(w.y.mul(34).add(w.x.mul(21))).mul(.55).add(sin(w.y.mul(19).sub(w.x.mul(30)).add(1.7)).mul(.6)).mul(smoothstep(-.5, .9, sin(w.x.mul(7).add(w.y.mul(6))))); }, fu = uv(), f0 = fh(fu), fa = aux.w.mul(.60), ny = n.y.mul(2).sub(1).mul(amt).sub(fh(fu.add(vec2(0, .008))).sub(f0).mul(fa)), nx = n.x.mul(2).sub(1).mul(amt).sub(fh(fu.add(vec2(.008, 0))).sub(f0).mul(fa));
+    cloth.normalNode = normalMap(vec3(nx, ny.negate(), 1).normalize().mul(.5).add(.5)); cloth.colorNode = clothCol().mul(mix(float(1), n.b.mul(.6).add(.55), amt)).mul(float(1).add(f0.mul(aux.w).mul(.13))).mul(float(1).add(sin(fu.x.mul(5.3).add(sin(fu.y.mul(4.1)).mul(2))).mul(sin(fu.y.mul(6.7).add(fu.x.mul(2)))).mul(.035))); cloth.sheenNode = tint().mul(.25).add(.02).mul(aux.y); cloth.sheenRoughness = .55;
   } else cloth.colorNode = clothCol();
   cloth.roughnessNode = aux.y.clamp(.15, 1); cloth.metalness = 0; cloth.side = THREE.DoubleSide;
   // ---- hair: uv.x across the card, uv.y root to tip; aux.x strand id, aux.y opacity limit at the tip, aux.z shade (cavity), aux.w = 1: solid cap
   const hair: any = hi ? new HairMaterial() : new THREE.MeshStandardNodeMaterial(); hair.name = 'person hair';
-  { const u = uv(), id = aux.x, s = sin(u.x.mul(38).add(id.mul(90)).add(sin(u.y.mul(5).add(id.mul(40))).mul(1.2))).mul(.5).add(.5), s2 = sin(u.x.mul(97).add(id.mul(300)).add(u.y.mul(3))).mul(.5).add(.5), strand = s.mul(.6).add(s2.mul(.4)), col = tint().mul(mix(float(.62), float(1.18), strand)).mul(aux.z).mul(mix(float(.72), float(1.12), smoothstep(0, .6, u.y)));
-    const edge = smoothstep(0, .16, u.x.min(float(1).sub(u.x))), tip = float(1).sub(smoothstep(.72, 1.0, u.y.add(strand.sub(.5).mul(.22))).mul(aux.y)), al = max(edge.mul(tip).mul(mix(float(.55), float(1.3), strand)).mul(mix(float(1), strand.mul(1.5).add(.2).min(1.2), smoothstep(.25, .95, u.y).mul(aux.y))), aux.w);
-    hair.colorNode = col; hair.opacityNode = al; hair.alphaTest = .42; hair.side = THREE.DoubleSide; hair.roughnessNode = float(.52); if (hi) { hair.tintNode = col; hair.specularIntensityNode = float(.12); hair.shiftNode = strand.sub(.5).mul(.22).sub(.06); } }
+  { const u = uv(), id = aux.x, s = sin(u.x.mul(38).add(id.mul(90)).add(sin(u.y.mul(5).add(id.mul(40))).mul(1.2))).mul(.5).add(.5), s2 = sin(u.x.mul(97).add(id.mul(300)).add(u.y.mul(3))).mul(.5).add(.5), strand = s.mul(.45).add(s2.mul(.55)), base = tint(), lit = mix(base.mul(vec3(.50, .47, .45)), mix(base.mul(1.02), base.mul(1.12).add(base.mul(vec3(.10, .07, .03))), smoothstep(.5, 1, u.y)), smoothstep(0, .42, u.y)), col = mix(lit, base.mul(.62), aux.w).mul(mix(float(.86), float(1.10), mix(strand, float(.6), aux.w.mul(.55)))).mul(mix(aux.z, float(1), .25));
+    const edge = smoothstep(0, .16, u.x.min(float(1).sub(u.x))), tip = float(1).sub(smoothstep(.62, 1.0, u.y.add(strand.sub(.5).mul(.30))).mul(aux.y)), al = max(edge.mul(tip).mul(mix(float(.55), float(1.3), strand)).mul(mix(float(1), strand.mul(1.5).add(.2).min(1.2), smoothstep(.25, .95, u.y).mul(aux.y))), aux.w);
+    hair.colorNode = col; hair.opacityNode = al; hair.alphaTest = .42; hair.side = THREE.DoubleSide; hair.roughnessNode = float(.62); if (hi) { hair.tintNode = col; hair.specularIntensityNode = float(.12); hair.shiftNode = strand.sub(.5).mul(.22).sub(.06); } }
   // ---- eyes: uv is the direction seen from the eye's front, aux.x = 1 on the front half
   const iris = Fn(() => {
     const d = uv().sub(.5).mul(2), r = length(d), a = atan(d.y, d.x), R = float(.585), q = r.div(R), fib = sin(a.mul(31)).mul(.5).add(sin(a.mul(57).add(q.mul(4))).mul(.5)).mul(.5).add(.5), c = tint();

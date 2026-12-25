@@ -41,13 +41,14 @@ Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, tools/wasm_hash.mjs.
 
 ## Client
 Owner paths: client/** (not client/src/characters), root package.json, tools/start.mjs, tools/shots.
-- Run: `npm start` in the repo root (installs, compiles the wasm if older than crates/, serves on :5173). URL options: `?q=low|high|ultra`, `?mock` (canned house without the sim), `?webgl`, `?world=<name>`, `?set={"ao":false}` (override render/quality.ts).
-- Pictures: `node tools/shots/shot.mjs out.png --q=high --hour=19 --cam=x,z,dist,yaw,pitch,level --ui --js='...aw...'` (window.__aw, client/src/debug.ts). Headless Chromium crashes when WebGPU presents to a canvas, so `manual` mode renders off screen and lays the pixels over the view.
-- Map: sim/ (wasm bridge, fixed step + interpolation, mock) | render/ (materials, glb, objects, walls+cutaway, roof, field = room light on a 25 cm grid, ground, sky, shadow = soft sun shadows, view = renderer + post, camera, plants) | people/ (figures from snapshots, slots, posture transitions) | ui/ | build/ | world.ts ties it together.
-- Check: `node tools/shots/smoke.mjs [--shots=/tmp]` plays with a real mouse (orders, menus, notebook, every build tool, undo, saves).
-- State: rendering (low, high, ultra), live-mode UI, build and buy mode, saves, second floors, fire/smoke/steam/flies (render/effects.ts), blankets over sleepers, F3 numbers: all work with the real sim and characters. `npm run build` makes a static site in client/dist. Models that are missing are drawn as grown plants or plain wooden boxes (render/plants.ts).
+- Run: `npm start` in the repo root (installs, compiles the wasm if older than crates/, serves on :5173). URL options: `?q=low|high|ultra`, `?mock`, `?webgl`, `?world=<name>`, `?set={"ao":false}` (override render/quality.ts).
+- Pictures: `node tools/shots/shot.mjs out.png --q=high --hour=19 --cam=x,z,dist,yaw,pitch,level --ui --js='...aw...'` (window.__aw, client/src/debug.ts). `node tools/shots/seq.mjs` = a row of pictures of one person doing one thing (needs a running server, --port). `manual` mode renders off screen because headless Chromium crashes when WebGPU presents. q=low is fast here, q=high takes a second or more a frame.
+- To be safe from half-built sims of others: serve with `AW_NOHMR=1 AW_WASM=/tmp/copy.wasm AW_DATA=/tmp/copy_of_data npx vite --port 5300` in client/.
+- Map: sim/ (wasm bridge, loop, mock) | render/ (materials, glb, objects, walls+cutaway, roof, field = room light, ground, sky, shadow, screens = moving TV pictures, view = renderer + post, camera, studio = thumbnails) | people/ (figures from snapshots; `Shift` = sitting, lying, getting up) | creator/ (mirror room: stage = 3D studio, sliders, creator = pages) | ui/ (ui, panel, homes = households, voice = babble) | build/ | world.ts ties it together (`takeover` = something else draws the screen).
+- Check: `node tools/shots/smoke.mjs [--port=] [--shots=/tmp] [--only=live,build,saves,creator]` plays with a real mouse, parts in parallel.
+- State: 1 fixes done, 2 creator done (family ties are sent as `ties` in create_household; the sim refuses that field so far and the creator then goes on without them).
 - Seen only on a software renderer so far: frame rates on real graphics cards are unmeasured, and WebGPU presenting to a real canvas is untested.
-- Next: try it on a real GPU; lit screens on televisions and computers; dirt on surfaces; cutaway of furniture that hides people; missing models; the sim in a worker.
+- Exact next step: order in the client task: 3 build/buy level 3, 4 benchmark, 5 town drawing, 6 town UI, 7 accessibility, 8 ultra polish.
 
 ## Level 4 (sim)
 Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, tools/town/**.

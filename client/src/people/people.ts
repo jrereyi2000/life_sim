@@ -187,6 +187,7 @@ export class PeopleLayer {
       }
     }
     st.upperClip = s.up?.id ?? null; st.upperTime = s.up ? (now - s.up.t0) / 10 : 0;
+    if (st.clip === 'walk' && s.ms < 3 && a.info.appearance?.walk) st.clip = a.info.appearance.walk; // their own way of walking, unless a strong mood has a say
     st.mood = s.mood; st.moodStrength = s.ms; st.pos.copy(target); st.yaw = a.yaw; a.shown.copy(target); if (a.real) a.fig.object.scale.x = a.mirror ? -1 : 1;
     const [r, l] = s.hold ?? [null, null];
     if (a.held[0] !== r) { const o = r ? this.item(r) : null; if (!r || o) { a.held[0] = r; st.heldR = o; } }

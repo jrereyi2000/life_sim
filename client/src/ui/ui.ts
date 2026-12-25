@@ -8,7 +8,9 @@ import { icon } from './icons';
 import { Studio } from '../render/studio';
 import { Saves } from './saves';
 import { tips } from './tips';
+import { households } from './homes';
 import { panel } from './panel';
+import { Creator } from '../creator/creator';
 import { BuildMode } from '../build/build';
 import * as THREE from 'three/webgpu';
 
@@ -22,6 +24,7 @@ export class UI {
   readonly studio: Studio;
   readonly build: BuildMode;
   readonly saves: Saves;
+  readonly creator: Creator;
   person: PersonQ | null = null;
   private parts: Record<string, HTMLElement> = {};
   private bubbles: Bubble[] = [];
@@ -35,7 +38,7 @@ export class UI {
   private goal: THREE.Mesh;
 
   constructor(readonly root: HTMLElement, readonly world: World, readonly loop: SimLoop, readonly mod: SimModule | null, readonly bundle: Record<string, any>, readonly settings: Settings) {
-    this.studio = new Studio(world); this.saves = new Saves(this); this.build = new BuildMode(this);
+    this.studio = new Studio(world); this.saves = new Saves(this); this.build = new BuildMode(this); this.creator = new Creator(this);
     root.style.setProperty('--scale', String(settings.uiScale)); world.cam.edge = settings.edgeTurn;
     root.append(this.parts.bubbles = el('section.bubbles'), this.parts.day = el('section.day'), this.parts.house = el('section.house'), this.parts.doing = el('section.doing'), this.parts.panel = el('section.panel'), this.parts.view = el('section.viewbar'), this.parts.toasts = el('section.toasts', { role: 'log', 'aria-live': 'polite' }), this.hover = el('div.hover'), this.parts.tips = el('section.tips'));
     this.dayBar(); this.viewBar(); this.input();
@@ -63,6 +66,8 @@ export class UI {
   /** Faces of the household, made before the curtain opens. */
   async faces(ms: number) { const t = performance.now(); while (performance.now() - t < ms && this.home?.members.some(i => !this.portraits.get(i))) { await this.studio.pump(); await new Promise(r => setTimeout(r, 10)); } }
   private portraitsDue() { for (const id of this.home?.members ?? []) { const p = this.personInfo(id); if (p && !p.dead) void this.studio.portrait(p).then(u => { if (u) { this.portraits.set(id, u); this.house(); } }); } }
+  /** Somebody changed: their picture has to be taken again. */
+  forget(id: number) { this.portraits.delete(id); this.portraitsDue(); }
   portrait(id: number): string { const p = this.portraits.get(id); if (!p) { const q = this.personInfo(id); if (q && !q.dead) void this.studio.portrait(q).then(u => { if (u) { this.portraits.set(id, u); } }); } return p ?? ''; }
 
   // ---- top: the day
@@ -86,7 +91,7 @@ export class UI {
   // ---- right top: how the house is shown
   private viewBar() {
     const b = (id: string, ic: string, t: string) => `<button data-v="${id}" title="${t}" aria-label="${t}">${icon(ic)}</button>`;
-    this.parts.view.innerHTML = b('up', 'up', 'Up a floor (Page Up)') + '<span class="lvl"></span>' + b('down', 'down', 'Down a floor (Page Down)') + b('walls', 'wall', 'Walls: cut away, up, down (Home)') + b('roof', 'roof', 'Roof (R)') + '<hr>' + b('build', 'build', 'Build and buy (B)') + b('save', 'save', 'Saved games') + b('gear', 'gear', 'Settings');
+    this.parts.view.innerHTML = b('up', 'up', 'Up a floor (Page Up)') + '<span class="lvl"></span>' + b('down', 'down', 'Down a floor (Page Down)') + b('walls', 'wall', 'Walls: cut away, up, down (Home)') + b('roof', 'roof', 'Roof (R)') + '<hr>' + b('homes', 'people', 'Households (H)') + b('build', 'build', 'Build and buy (B)') + b('save', 'save', 'Saved games') + b('gear', 'gear', 'Settings');
     this.act('');
     this.parts.view.onclick = e => { const v = (e.target as HTMLElement).closest<HTMLElement>('[data-v]')?.dataset.v; if (v) this.act(v); };
   }
@@ -97,6 +102,7 @@ export class UI {
     else if (v === 'walls') { w.mode = w.mode === 'cut' ? 'up' : w.mode === 'up' ? 'down' : 'cut'; this.toast(`Walls: ${{ cut: 'cut away', up: 'up', down: 'down' }[w.mode]}`, 'wall', 1800); }
     else if (v === 'roof') w.showRoof = !w.showRoof;
     else if (v === 'build') this.build.toggle();
+    else if (v === 'homes') households(this);
     else if (v === 'save') this.saves.openDialog();
     else if (v === 'gear') this.settingsDialog();
     this.parts.view.querySelector('.lvl')!.textContent = w.showRoof ? 'roof' : w.cam.level ? `${w.cam.level + 1}nd` : '1st';
@@ -131,7 +137,7 @@ export class UI {
   }
 
   private panelClick(e: Event) {
-    const t = e.target as HTMLElement, d = t.closest<HTMLElement>('[data-tab],[data-pin],[data-drop],[data-goto],[data-auto],[data-jobs],[data-job],[data-quit],[data-close]')?.dataset; if (!d) return;
+    const t = e.target as HTMLElement, d = t.closest<HTMLElement>('[data-tab],[data-pin],[data-drop],[data-goto],[data-auto],[data-jobs],[data-job],[data-quit],[data-close],[data-looks]')?.dataset; if (!d) return;
     if (d.tab) { if (this.tab === d.tab && this.open) this.open = false; else { this.tab = d.tab; this.open = true; } }
     if (d.close !== undefined) this.open = false;
     if (d.pin) this.loop.command({ cmd: 'pin_want', person: this.selected, want: d.pin, pinned: d.on !== '1' });
@@ -139,7 +145,7 @@ export class UI {
     if (d.goto) this.select(Number(d.goto));
     if (d.auto) this.loop.command({ cmd: 'set_autonomy', person: this.selected, level: Number(d.auto) });
     if (d.quit !== undefined) { const r = this.loop.command({ cmd: 'quit_job', person: this.selected }); if (!r.ok) this.toast(r.error!, 'briefcase'); }
-    if (d.jobs !== undefined) this.jobs();
+    if (d.jobs !== undefined) this.jobs(); if (d.looks !== undefined) this.creator.open({ person: this.selected });
     this.refresh();
   }
   private jobs() {
@@ -165,12 +171,12 @@ export class UI {
       this.down.b = -1; this.click(e.clientX, e.clientY, e.shiftKey);
     });
     addEventListener('keydown', e => {
-      if ((e.target as HTMLElement).closest?.('input,textarea,select')) return;
+      if (this.creator.on || (e.target as HTMLElement).closest?.('input,textarea,select')) return;
       if (this.build.on && this.build.key(e)) { e.preventDefault(); return; }
       const k = e.code, w = this.world;
       if (k === 'Space') { e.preventDefault(); this.setSpeed(0); } else if (/^Digit[123]$/.test(k)) this.setSpeed(Number(k[5]));
       else if (k === 'Tab') { e.preventDefault(); const m = this.home.members.filter(i => !this.personInfo(i)?.dead); this.select(m[(m.indexOf(this.selected) + (e.shiftKey ? m.length - 1 : 1)) % m.length]); }
-      else if (k === 'PageUp') this.act('up'); else if (k === 'PageDown') this.act('down'); else if (k === 'Home') this.act('walls'); else if (k === 'KeyR') this.act('roof'); else if (k === 'KeyB') this.act('build');
+      else if (k === 'PageUp') this.act('up'); else if (k === 'PageDown') this.act('down'); else if (k === 'Home') this.act('walls'); else if (k === 'KeyR') this.act('roof'); else if (k === 'KeyB') this.act('build'); else if (k === 'KeyH') this.act('homes');
       else if (k === 'KeyF') { w.cam.follow = w.cam.follow ? null : () => w.people.at(this.selected); } else if (k === 'Escape') { if (!this.closeMenu() && !this.closeDialog()) w.cam.follow = null; } else if (k === 'F3') { this.numbers.hidden = !this.numbers.hidden; } else if (k === 'KeyN') { this.open = !this.open; this.refresh(); }
       else if (k === 'Period' || k === 'Comma') w.cam.turn((k === 'Comma' ? -1 : 1) * Math.PI / 4);
     });
@@ -197,6 +203,7 @@ export class UI {
     const soc = new Map<string, MenuLine[]>(); for (const s of q.socials) { const a = soc.get(s.tone ?? 'friendly'); if (a) a.push(s); else soc.set(s.tone ?? 'friendly', [s]); }
     const mine = kind === 'person' && this.home?.members.includes(id) && id !== this.selected;
     const run = (l: MenuLine, choice = '') => {
+      if (l.id === '_looks') { this.creator.open({ person: this.selected }); return; }
       const c = l.tone !== undefined ? { cmd: 'social', person: this.selected, target: id, social: l.id } : { cmd: 'queue', person: this.selected, interaction: l.id, choice, now, ...(kind === 'person' ? { target: id } : { [kind]: id }) };
       const r = this.loop.command(c); if (!r.ok) this.toast(r.error!, l.icon); this.closeMenu(); this.refresh();
     };
@@ -204,6 +211,8 @@ export class UI {
     const list = el('div.list');
     const fill = (ls: MenuLine[]) => { list.replaceChildren(...[...ls].sort((a, b) => Number(b.enabled) - Number(a.enabled)).map(line)); if (!ls.length) list.append(el('p.none', null, 'Nothing to do here just now.')); };
     const pickFrom = (l: MenuLine) => { list.replaceChildren(el('button.back', { onclick: (e: Event) => { e.stopPropagation(); fill(q.actions); }, html: `${icon('left', 16)} ${esc(l.name)}` }), ...[...l.choices!].sort((a, b) => Number(b.enabled) - Number(a.enabled)).map(c => el('button.line', { disabled: !c.enabled, onclick: () => run(l, c.id), html: `${icon('pot', 18)}<span><b>${esc(c.name)}</b><em>${esc(c.why ?? c.desc)}</em></span><small>${money(c.cost)}</small>` }))); };
+    const tags = kind === 'object' ? this.world.objects.placed.get(id)?.def.tags ?? [] : [];
+    if (tags.some(t => ['mirror', 'wardrobe', 'dresser', 'closet'].includes(t))) q.actions.unshift({ id: '_looks', name: 'Change looks and clothes', desc: 'Hair, face, outfits for every occasion.', icon: 'mirror', enabled: true, why: null });
     box.append(el('header', null, el('b', null, q.title), mine ? el('button.switch', { onclick: () => this.select(id) }, `Switch to ${this.personInfo(id)?.first}`) : null));
     if (soc.size) {
       const tabs = el('nav'), show = (k: string) => { tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); fill(k === 'do' ? q.actions : soc.get(k)!); };
@@ -263,7 +272,7 @@ export class UI {
       <label>Length of a life <select name="lifespan">${['short', 'normal', 'long', 'off'].map(x => opt(x, { short: 'Short', normal: 'Normal', long: 'Long', off: 'Nobody ages' }[x]!, w.lifespan)).join('')}</select></label>
       <label><input type="checkbox" name="death"${w.death ? ' checked' : ''}> People can die</label>
       <label><input type="checkbox" name="neighbours"${w.neighbours ? ' checked' : ''}> Neighbours' lives move on</label>
-      <h3>Keys</h3><dl class="keys">${[['W A S D, arrows', 'move the view'], ['Q E, right drag', 'turn the view'], ['Wheel', 'closer, further'], ['Space, 1 2 3', 'pause, speeds'], ['Tab', 'next person'], ['F', 'follow'], ['Page Up, Page Down', 'floors'], ['Home', 'walls'], ['R', 'roof'], ['B', 'build and buy'], ['N', 'notebook'], ['Shift + click', 'do it at once'], ['F3', 'drawing numbers']].map(([k, t]) => `<dt>${k}</dt><dd>${t}</dd>`).join('')}</dl>
+      <h3>Keys</h3><dl class="keys">${[['W A S D, arrows', 'move the view'], ['Q E, right drag', 'turn the view'], ['Wheel', 'closer, further'], ['Space, 1 2 3', 'pause, speeds'], ['Tab', 'next person'], ['F', 'follow'], ['Page Up, Page Down', 'floors'], ['Home', 'walls'], ['R', 'roof'], ['B', 'build and buy'], ['H', 'households'], ['N', 'notebook'], ['Shift + click', 'do it at once'], ['F3', 'drawing numbers']].map(([k, t]) => `<dt>${k}</dt><dd>${t}</dd>`).join('')}</dl>
       <p><button data-tutorial>Show the first steps again</button></p></div>`);
     b.onchange = e => {
       const i = e.target as HTMLInputElement, n = i.name as keyof Settings, v = i.type === 'checkbox' ? i.checked : i.type === 'range' ? Number(i.value) : i.value;
@@ -306,6 +315,6 @@ export class UI {
     const me = this.world.people.actors.get(this.selected); this.ring.visible = !!me && !me.hidden && !this.build.on;
     if (me) { this.ring.position.set(me.shown.x, me.shown.y + 0.025, me.shown.z); const s = me.state.posture === 'lie' ? 2.2 : 1 + Math.sin(n / 500) * (this.settings.reducedMotion ? 0 : 0.035); this.ring.scale.setScalar(s); ((this.ring.material as THREE.MeshBasicNodeMaterial).color as THREE.Color).set(this.moodColor(me.state.mood)).lerp(new THREE.Color('#fff4d8'), 0.45); }
     if (this.goal.visible) { this.goal.userData.t -= dt * 0.8; (this.goal.material as any).opacity = Math.max(0, this.goal.userData.t); this.goal.scale.setScalar(2 - this.goal.userData.t); if (this.goal.userData.t <= 0) this.goal.visible = false; }
-    this.build.frame(dt); this.saves.frame();
+    this.build.frame(dt); this.saves.frame(); this.creator.frame(dt);
   }
 }

@@ -220,7 +220,10 @@ export class World {
     return f ? { kind: 'floor', id: 0, at: f } : null;
   }
 
+  /** Something else has the screen (the mirror room, a loading picture). */
+  takeover: ((dt: number) => void) | null = null;
   frame(dt: number) {
+    if (this.takeover) { this.takeover(dt); return; }
     const { cam, view, loop } = this, minute = loop.b.min + (loop.now - loop.b.tick) / 10;
     cam.update(dt);
     view.sky.update(((minute % 1440) + 1440) % 1440);

@@ -10,7 +10,7 @@ export class Studio {
   private scene = new THREE.Scene();
   private cam = new THREE.PerspectiveCamera(24, 1, 0.05, 30);
   private rt: THREE.RenderTarget;
-  private jobs: (() => Promise<void>)[] = [];
+  private jobs: { key: string; run: () => Promise<void> }[] = [];
   private busy = false;
   private made = new Map<string, Promise<string>>();
   constructor(private world: World, readonly size = 160) {
@@ -22,12 +22,12 @@ export class Studio {
   }
   private queue(key: string, make: () => Promise<string>): Promise<string> {
     let p = this.made.get(key);
-    if (!p) this.made.set(key, p = new Promise(res => this.jobs.push(async () => { try { let u = ''; for (let i = 0; i < 4 && !u; i++) { if (i) await new Promise(r => setTimeout(r, 150)); u = await make(); } res(u); if (!u) this.made.delete(key); } catch (e) { console.warn('studio', key, e); res(''); } })));
+    if (!p) this.made.set(key, p = new Promise(res => this.jobs.push({ key, run: async () => { try { let u = ''; for (let i = 0; i < 4 && !u; i++) { if (i) await new Promise(r => setTimeout(r, 150)); u = await make(); } res(u); if (!u) this.made.delete(key); } catch (e) { console.warn('studio', key, e); res(''); } } })));
     return p;
   }
   forget(key: string) { this.made.delete(key); }
   /** Call between frames: does at most one picture. */
-  async pump() { if (this.busy || !this.jobs.length) return; this.busy = true; await this.jobs.shift()!(); this.busy = false; }
+  async pump() { if (this.busy || !this.jobs.length) return; this.busy = true; await this.jobs.shift()!.run(); this.busy = false; }
   get idle() { return !this.jobs.length && !this.busy; }
 
   private async shoot(o: THREE.Object3D): Promise<string> {
@@ -58,13 +58,18 @@ export class Studio {
     });
   }
 
-  portrait(p: WorldPerson, outfit = 'everyday'): Promise<string> {
-    return this.queue(`p:${p.id}:${p.stage}:${outfit}:${JSON.stringify(p.appearance)}`, async () => {
+  /** Drop pictures of people who were only tried on. */
+  clear() { this.jobs = this.jobs.filter(j => !j.key.startsWith('p:')); for (const k of this.made.keys()) if (k.startsWith('p:')) this.made.delete(k); }
+
+  portrait(p: WorldPerson, outfit = 'everyday', shot: 'face' | 'bust' | 'legs' | 'full' | 'head' = 'head'): Promise<string> {
+    return this.queue(`p:${p.id}:${p.stage}:${outfit}:${shot}:${JSON.stringify(p.appearance)}`, async () => {
       const f = this.world.people.make(p, outfit) as Figure & { forceLod?: number | null }, tall = p.stage === 'child' ? 1.25 : p.stage === 'toddler' ? 0.85 : p.stage === 'baby' ? 0.55 : 1.62;
       f.forceLod = 0; const s: AnimState = { pos: new THREE.Vector3(0, 0, 0), yaw: 0.25, speed: 0, clip: 'idle_happy', clipTime: 0.7, loop: true, upperClip: null, upperTime: 0, posture: 'stand', hips: null, hands: {}, look: null, mood: 'happy', moodStrength: 1, heldR: null, heldL: null };
       for (let i = 0; i < 20; i++) f.update(0.05, s);
       const box = new THREE.Box3(); f.object.updateMatrixWorld(true); box.setFromObject(f.object); const top = Number.isFinite(box.max.y) && box.max.y > 0.3 ? Math.min(box.max.y, 2.1) : tall, eye = top - 0.17;
-      this.cam.fov = 24; this.cam.position.set(0.12, eye + 0.03, 1.28); this.cam.lookAt(0, eye - 0.035, 0); this.cam.updateProjectionMatrix();
+      this.cam.fov = 24; this.cam.position.set(0.12, eye + 0.03, 1.28); this.cam.lookAt(0, eye - 0.035, 0);
+      if (shot === 'face') { this.cam.position.set(0.1, eye, 0.86); this.cam.lookAt(0, eye - 0.03, 0); } else if (shot === 'bust') { this.cam.position.set(0.2, eye - 0.12, 1.6); this.cam.lookAt(0, eye - 0.2 * top / 1.7, 0); } else if (shot === 'legs') { this.cam.position.set(0.6, top * 0.4, 2.5 * top / 1.7); this.cam.lookAt(0, top * 0.27, 0); } else if (shot === 'full') { this.cam.position.set(0.5, top * 0.55, top * 2.5); this.cam.lookAt(0, top * 0.5, 0); }
+      this.cam.updateProjectionMatrix();
       while (this.world.lib.loading) await new Promise(r => setTimeout(r, 40));
       const u = await this.shoot(f.object); f.dispose?.(); return u;
     });

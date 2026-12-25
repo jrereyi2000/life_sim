@@ -13,10 +13,12 @@ export const DEFAULT: Appearance = { body: 'f', skin: .35, height: .5, weight: .
 export const complete = (a: Partial<Appearance> | null | undefined): Appearance => ({ ...DEFAULT, ...(a ?? {}), face: { ...(a?.face ?? {}) } });
 
 const FACE = ['jawWidth', 'chinLength', 'chinWidth', 'chinForward', 'cheekbones', 'cheekFullness', 'faceLength', 'faceWidth', 'foreheadHeight', 'noseLength', 'noseWidth', 'noseBridge', 'noseTip', 'noseTipSize', 'noseHump', 'eyeSpacing', 'eyeTilt', 'eyeDepth', 'eyeRound', 'browHeight', 'lipUpper', 'lipLower', 'mouthWidth', 'mouthCorners', 'earSize'];
+/** features that turn into a caricature quickly vary less */
+const CALM: Record<string, number> = { noseLength: 1, noseWidth: 1, noseTipSize: .8, noseHump: .8, browHeight: .8, eyeSpacing: .9, eyeRound: .8, eyeTilt: 1.1, faceLength: 1, faceWidth: 1, chinLength: 1, chinForward: 1, earSize: 1, mouthCorners: 1 };
 type Rng = () => number;
 const pick = <T,>(r: Rng, l: readonly T[]) => l[Math.floor(r() * l.length) % l.length], bell = (r: Rng) => (r() + r() + r()) / 3, r2 = (x: number) => Math.round(x * 100) / 100;
 export function randomAppearance(rng: Rng, _stage: Stage | string = 'adult', body?: 'f' | 'm'): Appearance {
-  const f = body ? body === 'f' : rng() < .5, shape: Record<string, number> = {}; for (const k of FACE) shape[k] = r2((bell(rng) - .5) * 1.7);
+  const f = body ? body === 'f' : rng() < .5, shape: Record<string, number> = {}; for (const k of FACE) shape[k] = r2((bell(rng) - .5) * (CALM[k] ?? 1.35));
   shape.hips = r2((rng() - .5) * (f ? 1 : .5)); shape.shoulders = r2((rng() - .5) * .8); if (f) shape.chest = r2((bell(rng) - .5) * 1.4); shape.asymmetry = r2((rng() - .5) * .8);
   const skin = r2(rng()), dark = skin > .6;
   return { body: f ? 'f' : 'm', skin, height: r2(bell(rng)), weight: r2(bell(rng)), muscle: r2(bell(rng)), shape, face: {},
@@ -46,12 +48,12 @@ export const HEIGHT: Record<string, number> = { baby: .62, toddler: .88, child: 
 export function bodyHeight(a: Appearance, stage: string) { const g = ['teen', 'young_adult', 'adult', 'elder'].includes(stage); return (HEIGHT[stage] ?? 1.73) + (g ? (a.body === 'm' ? .045 : -.045) : 0) + ((a.height ?? .5) - .5) * (g ? .22 : .1) * (HEIGHT[stage] ?? 1.73) / 1.73; }
 /** relative size of each joint's region */
 export function proportion(name: string, stage: string, fem = false): number {
-  const T: Record<string, number[]> = { /* head neck spine arm hand leg foot */ toddler: [1.92, .56, 1.03, .80, .90, .74, .98], baby: [2.1, .45, 1.0, .6, .8, .10, .3], child: [1.44, .70, .98, .92, .94, .90, 1.0], teen: [1.17, .92, .98, .99, 1.02, 1, 1.02], elder: [1.13, .93, .985, 1, 1.02, .985, 1.01] }, t = T[stage] ?? [1.12, .92, 1, 1, 1.02, 1, 1];
+  const T: Record<string, number[]> = { /* head neck spine arm hand leg foot */ toddler: [1.90, .42, 1.03, .80, .90, .74, .98], baby: [2.16, .42, 1.0, .66, .86, .50, .82], child: [1.42, .62, .98, .92, .94, .90, 1.0], teen: [1.17, .92, .98, .99, 1.02, 1, 1.02], elder: [1.13, .93, .985, 1, 1.02, .985, 1.01] }, t = T[stage] ?? [1.12, .92, 1, 1, 1.02, 1, 1];
   if (name.startsWith('clavicle')) return t[2] * (fem && !['child', 'toddler', 'baby'].includes(stage) ? .87 : stage === 'toddler' || stage === 'baby' ? .70 : stage === 'child' ? .76 : .97); if (name === 'Head' || name.startsWith('eye')) return t[0]; if (name.startsWith('neck')) return t[1]; if (/^(hand|index|middle|ring|pinky|thumb|prop)/.test(name)) return t[4]; if (/arm/.test(name)) return t[3]; if (/^(thigh|calf)/.test(name)) return t[5]; if (/^(foot|ball)/.test(name)) return t[6]; return t[2];
 }
 const hex = (h: string | undefined, d = '#888888') => { const s = /^#[0-9a-f]{6}$/i.test(h ?? '') ? h! : d; return [1, 3, 5].map(i => { const v = parseInt(s.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); };
 export const linear = hex;
-const TONES = ['#f6d5c0', '#eec0a2', '#dda47f', '#c4875f', '#9f6842', '#744a2f', '#4a2d1f'].map(h => hex(h));
+const TONES = ['#f3cdb3', '#eab793', '#d89c74', '#bd7e55', '#97613b', '#6d4429', '#442819'].map(h => hex(h));
 export function skinColor(s: number): number[] { const x = clamp(s, 0, 1) * (TONES.length - 1), i = Math.min(TONES.length - 2, Math.floor(x)), t = x - i; return TONES[i].map((v, k) => v + (TONES[i + 1][k] - v) * t); }
 
 /** parts to wear for an outfit name */
@@ -60,7 +62,7 @@ export function outfit(a0: Appearance, name: string, stage: string): Worn[] {
   const o = a0.outfits?.[name] ?? {}, a = { ...a0, ...o } as Appearance, given = (k: string) => k in o, out: Worn[] = [], fem = a.body === 'f', dk = hex('#2c2f36'), wh = hex('#e9e4da');
   const put = (part: string | undefined, c: string | number[] | undefined, c2?: string | number[], pattern = 0) => { if (part && part !== 'none') { const color = Array.isArray(c) ? c : hex(c), color2 = c2 === undefined ? color.map(v => v * .55) : Array.isArray(c2) ? c2 : hex(c2); out.push({ part, color, color2, pattern }); } };
   const tc = a.top_color, bc = a.bottom_color;
-  if (stage === 'baby') { put('swaddle', hex(tc).map(v => v * .5 + .4), wh); return out; }
+  if (stage === 'baby') { const c = hex(tc).map(v => v * .5 + .4); if (name === 'swaddle') put('swaddle', c, wh); else { put('pyjama_bottom', c, wh, 3); put('pyjama_top', c, wh, 3); put('slippers', c, wh); } return out; }
   switch (name) {
     case 'bath': put(fem ? 'bikini' : 'trunks_brief', wh); break;
     case 'swim': if (fem) put('swimsuit', tc, wh); else put('swim_shorts', bc, wh, 0); break;
