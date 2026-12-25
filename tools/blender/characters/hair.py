@@ -123,7 +123,7 @@ def brows(name, thick, arch, n=36, dens=1.):
         out.append(ST(R0 * [s, 1, 1] + [0, 0, .08], g, .0042, segs=2, solid_=False, seed=2, curve=.05, tipw=.35, normal_mix=.7))
     for m in out: b, w = bindto(m.V); m.bind, m.bw = b, w; m.set(tip=.5, solid=0, shade=.9)
     m = join(*out); m.uv = np.concatenate([o.uv for o in out]); m.N = np.concatenate([o.N for o in out]); m.uv[:, 0] = .2 + m.uv[:, 0] * .6; m.cards = lambda t, r: t if r > .3 else t.reshape(-1, 4, 3)[::3].reshape(-1, 3); D.add(name, 'brows', m, weights=at(m, W), face=True, near=False)
-brows('brows_0', .0036, .0036); brows('brows_1', .0048, .0018)
+brows('brows_0', .0042, .0026); brows('brows_1', .0062, .0014)
 # --- lashes: a dark line on the lid margin plus fans of cards
 def lashes(name, length, n=26):
     if not on(name): return

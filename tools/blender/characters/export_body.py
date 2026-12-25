@@ -112,15 +112,26 @@ def skeleton_nodes(w):
     w.j['nodes'] = [{'name': j['name'], 'translation': [round(float(x), 6) for x in LT[i]], 'rotation': [round(float(x), 7) for x in LR[i]], **({'children': [k for k in range(NJ) if PAR[k] == i]} if (PAR == i).any() else {})} for i, j in enumerate(J)]
     ib = np.zeros((NJ, 4, 4)); R = qmat(BQ); ib[:, 3, 3] = 1; ib[:, :3, :3] = R.transpose(0, 2, 1); ib[:, :3, 3] = -np.einsum('jab,jb->ja', R.transpose(0, 2, 1), BP); w.j['skins'] = [{'joints': list(range(NJ)), 'skeleton': 0, 'inverseBindMatrices': w.acc(ib.transpose(0, 2, 1).reshape(-1, 16).astype(np.float32), 'MAT4')}]
 # art direction of the neutral face, in slider units: larger eyes, shorter lower face, smaller nose
-BASE_MIX = dict(eyeSize=1.8, faceLength=-1.0, noseSize=-.40, cheekFullness=.7, faceWidth=.4, neckWidth=-.8, jawWidth=-.15, mouthWidth=.35, lipUpper=.35, lipLower=.3, eyeSpacing=-.15, noseHump=-.5, chinLength=.2)
+BASE_MIX = dict(eyeSize=1.8, faceLength=-1.0, noseSize=-.12, noseWidth=-.18, cheekFullness=.7, faceWidth=.4, neckWidth=-.8, jawWidth=-.15, mouthWidth=.12, eyeOpen=.12, lipUpper=.35, lipLower=.3, eyeSpacing=-.15, noseHump=-.5, chinLength=.2)
 def styled(s):
     """base positions with BASE_MIX applied, morph deltas to match, eye centre, eye scale"""
     M = np.load(CD + '/morphs.npz'); ey = json.load(open(CD + '/eyes.json')); V = s.V.copy(); e = E0C.copy(); sc = 1.
     for k, v in BASE_MIX.items(): V += M['S_' + k] * v; e = e + np.array(ey[k][0]) * v; sc += ey[k][1] * v
     w = bridge_w(s.V) * (s.part == 0); T = s.F[(s.part[s.F] == 0).all(1)]; A = adjacency(T, len(V)); dg = np.asarray(A.sum(1)).ravel(); dg[dg == 0] = 1
     for _ in range(12): V = V + (A @ V / dg[:, None] - V) * w[:, None] * .6
+    keep = V.copy(); D = sculpt(s.V, normals(s.V, s.F)); D[s.part != 0] = 0; D = (D + D[s.mir] * [-1, 1, 1]) / 2; V = V + s.propagate(D); lids_ = np.isin(s.part, (1,)); V[lids_] = keep[lids_]
     X = np.abs(s.V[:, 0]); r = np.linalg.norm(np.stack([X, s.V[:, 1], s.V[:, 2]], 1) - E0C, axis=1); w = (1 + (sc - 1) * (1 - ss(.0175, .0340, r)))[:, None]
     return V, {k: M[k] * w if k[2:] in LIDS else M[k] for k in M.files}, ey, e, RE * sc
+def relief(s, src, tris, uv):
+    """adds the fine lines of sculpt.py to the baked normal map; starts from the untouched bake in the cache, so it can be repeated"""
+    base = CD + '/skin_normal_base.webp'
+    if not os.path.exists(base): print('relief: no untouched bake in the cache, the normal map is left as it is'); return
+    im = np.asarray(Image.open(base).convert('RGB')).astype(float) / 127.5 - 1; n = im.shape[0]; ids, bb = uvraster(uv, tris, n, n); on = ids >= 0; T = tris[ids[on]]; b = bb[on]; V = s.V[src]; k = (V[T][..., 1].mean(1) > 1.40) & (s.part[src][T[:, 0]] == 0); T, b = T[k], b[k]; on[on] = k
+    fl = np.where(V[T[:, 0], :1] < 0, -1., 1.) * [1, 0, 0] + [0, 1, 1]; Nm = normals(s.V, s.F)[src]; P = np.einsum('ij,ijk->ik', b, V[T]) * fl; N = np.einsum('ij,ijk->ik', b, Nm[T]) * fl; N /= np.linalg.norm(N, axis=1, keepdims=True); a, b2, c = [V[T[:, q]] * fl for q in range(3)]; ua, ub, uc = [uv[T[:, q]] * [1, -1] for q in range(3)]
+    e1, e2, d1, d2 = b2 - a, c - a, ub - ua, uc - ua; det = d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]; det = np.where(np.abs(det) < 1e-14, 1e-14, det)[:, None]; Tn = (e1 * d2[:, 1:] - e2 * d1[:, 1:]) / det; Bn = (e2 * d1[:, :1] - e1 * d2[:, :1]) / det
+    Tn -= N * (Tn * N).sum(1, keepdims=True); Tn /= np.linalg.norm(Tn, axis=1, keepdims=True) + 1e-12; Bn -= N * (Bn * N).sum(1, keepdims=True) + Tn * (Bn * Tn).sum(1, keepdims=True); Bn /= np.linalg.norm(Bn, axis=1, keepdims=True) + 1e-12
+    e = 2.5e-4; ab = lambda p: np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1); g = np.stack([(fine(ab(P + d)) - fine(ab(P - d))) / (2 * e) for d in np.eye(3) * e], 1); q = im[on]; q[:, 0] -= (g * Tn).sum(1) * q[:, 2]; q[:, 1] -= (g * Bn).sum(1) * q[:, 2]; q /= np.linalg.norm(q, axis=1, keepdims=True); im[on] = q
+    Image.fromarray(((np.clip(im, -1, 1) * .5 + .5) * 255 + .5).astype(np.uint8)).save(OUT + '/skin_normal.webp', quality=90)
 def bridge_w(P):
     """1 on the bridge of the nose between the eyes, where the sockets left a crease"""
     x = np.abs(P[:, 0]); return (1 - ss(.008, .020, x)) * ss(1.7095, 1.716, P[:, 1]) * (1 - ss(1.733, 1.741, P[:, 1])) * (P[:, 2] > .06)
@@ -129,10 +140,12 @@ def calm_bridge(s, src, tris, uv):
     p = OUT + '/skin_normal.webp'; im = np.asarray(Image.open(p).convert('RGB')).astype(float); n = im.shape[0]; ids, bb = uvraster(uv, tris, n, n); on = ids >= 0; w = np.zeros((n, n)); T = tris[ids[on]]; w[on] = np.einsum('ij,ij->i', bb[on], bridge_w(s.V[src])[T]) * (s.part[src][T[:, 0]] == 0)
     if np.abs(im - [128, 128, 255])[w > .9].max() < 14: return
     im = im * (1 - w[..., None]) + np.array([128, 128, 255]) * w[..., None]; Image.fromarray(im.round().astype(np.uint8)).save(p, quality=92)
+from sculpt import sculpt, fine
 LIDS = ('blink_l', 'blink_r', 'squint', 'eyeWide', 'eyeOpen', 'eyeRound')
 def main(tex=True):
     s = Base(); W = np.load(CD + '/weights.npz')['W']; tc, UV = charts(s, W); src, tris, uv = split(s.F, tc, UV); print('verts', len(src), 'tris', len(tris))
-    if tex: bake(s, s.F, src, tris, uv, tc)
+    if tex: bake(s, s.F, src, tris, uv, tc); os.replace(OUT + '/skin_normal.webp', CD + '/skin_normal_base.webp')
+    relief(s, src, tris, uv)
     calm_bridge(s, src, tris, uv); SV, M, ey, ec, er = styled(s); w = Writer(); skeleton_nodes(w); V = SV[src]; N = normals(SV, s.F)[src]; o = np.argsort(-W, 1)[:, :4]; ww = np.take_along_axis(W, o, 1); q = np.round(ww * 255).astype(int); q[:, 0] += 255 - q.sum(1)
     hw = np.where((s.part >= 2) & (s.part < 5), 0, np.where(s.V[:, 1] > 1.6, .55, .3)) + .25 * (np.abs(s.V[:, 0]) > .55); hw = np.where((s.V[:, 1] > 1.63) & (s.V[:, 2] > .055), .78, hw); drop = np.isin(s.part, (2, 3, 4, 1))
     fr = SV.copy(); L1 = lod(fr, s.F, 5200, src, tris, uv, hw, drop); L2 = lod(fr, s.F, 1500, src, tris, uv, hw * .8, drop); print('lods', len(L1), len(L2))
