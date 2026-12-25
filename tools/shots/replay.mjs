@@ -10,7 +10,7 @@ for (const s of names) {
   await p.goto(`${at}?manual=1&q=${A.q ?? 'low'}&replay=${s}`); await p.waitForFunction(() => window.__aw?.ready, null, { timeout: 180000 });
   await p.evaluate(() => { const aw = window.__aw; aw.world.instant = true; aw.world.view.still = true; const c = document.createElement('style'); c.textContent = '#ui>:not(.replaybar):not(.bubbles):not(.day){display:none!important}'; document.head.append(c); });
   for (let i = 0; i < n; i++) {
-    await p.evaluate(async f => { const aw = window.__aw, r = aw.ui.replay.scene, want = Math.round(r.start + r.length * f), k = want - aw.loop.b.tick; if (k > 0) aw.loop.advance(k); aw.loop.now = aw.loop.b.tick; aw.ui.replay.look(true); await aw.settled(8000); await aw.frames(4); await aw.photo(); }, (i + 1) / n);
+    await p.evaluate(async f => { const aw = window.__aw, r = aw.ui.replay.scene, want = Math.round(r.start + r.length * f), k = want - aw.loop.b.tick; if (k > 0) aw.loop.advance(k); aw.loop.now = aw.loop.b.tick; aw.ui.replay.look(true); aw.ui.refresh(); await aw.settled(8000); await aw.frames(4); await aw.photo(); }, (i + 1) / n);
     shots.push((await p.screenshot({ type: 'jpeg', quality: 85 })).toString('base64'));
   }
   const r = await p.evaluate(() => { const aw = window.__aw; return { hash: aw.loop.sim.hash().padStart(16, '0'), want: aw.ui.replay.scene.hash }; }), ok = r.hash === r.want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'BAD '} ${s} ends as ${r.hash}${ok ? '' : `, recorded ${r.want}`}`); await p.close();

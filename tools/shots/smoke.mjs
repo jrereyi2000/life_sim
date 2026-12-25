@@ -1,5 +1,5 @@
 // Plays the game with a real mouse and keyboard and checks that things happen. The parts run side by side, each in its own page.
-// Usage: node tools/shots/smoke.mjs [--port=5199] [--shots=/tmp] [--only=live,build,saves]
+// Usage: node tools/shots/smoke.mjs [--port=5199] [--shots=/tmp] [--only=live,build,build2,saves,creator,menu,phone,keys,town,replay,bench]
 import { createRequire } from 'node:module'; import { spawn, execSync } from 'node:child_process'; import path from 'node:path';
 const require = createRequire(import.meta.url); let chromium; try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(path.join(execSync('npm root -g').toString().trim(), 'playwright'))); }
 const A = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('='))), port = A.port ?? 5199, base = `http://127.0.0.1:${port}/`, dir = A.shots;
@@ -92,6 +92,57 @@ await go('[data-tab=traits]'); for (const t of await p.locator('.have').all()) {
 await go('[data-tab=family]'); await go('[data-do=add]'); await p.locator('[data-tie]').first().selectOption('married'); await draw(1); await go('[data-kin=child]'); const fam = await plan(); ok('a child of both', fam.people.length === 3 && fam.ties.filter(t => t.kind === 'parent').length === 2, fam.ties); await draw(14); await shot('family');
 await go('[data-do=finish]'); await go('.dialog [data-lot]'); await draw(2); const fox = await aw(() => { const A = window.__aw, h = A.ui.home; return { name: h.name, lot: h.lot, n: h.members.length, kids: A.q({ q: 'person', id: h.members[2] }).parents, near: A.loop.b.p.filter(p => h.members.includes(p.id) && p.lot === h.lot).length }; }); ok('the family lives in the house and is played', fox.name === 'Fox' && fox.n === 3 && fox.near === 3, fox); if (fox.kids?.length !== 2) console.log('note: the sim does not take family ties yet', fox.kids);
 await draw(12); await shot('moved'); const who = await aw(() => window.__aw.ui.selected); await p.locator('[data-looks]').click(); await draw(1); await go('[data-v="hair=bun"]'); await go('[data-do=finish]'); await draw(1); ok('the mirror changes a neighbour', await aw(i => window.__aw.loop.world.people.find(p => p.id === i).appearance.hair === 'bun', who)); await end();
+};
+
+parts.menu = async () => {
+const { p, ok, aw, draw, shot, end } = await game('menu', { query: 'q=low&manual=1&seed=3&menu=1' }), go = async s => { await p.locator(s).first().click(); await draw(1); };
+ok('the front page opens', await p.locator('.title nav button').count() >= 4 && await p.locator('.house').isHidden()); await go('[data-k=replay]'); ok('scenes are listed', await p.locator('[data-scene]').count() >= 5); await p.keyboard.press('Escape');
+await go('[data-k=load]'); ok('saved games open', await p.locator('.saves').count() === 1); await p.keyboard.press('Escape');
+await go('[data-k=new]'); const n = await p.locator('[data-play]').count(); ok('every household can be chosen', n >= 8, n); await shot('newgame'); await p.locator('[data-play]').nth(3).click(); await draw(3);
+const st = await aw(() => { const A = window.__aw; return { on: A.ui.title.on, active: A.loop.query({ q: 'world' }).settings.active, home: A.ui.home.id, sel: A.ui.home.members.includes(A.ui.selected) }; }); ok('the game begins with them', !st.on && st.active === st.home && st.sel, st);
+await aw(() => window.__aw.ui.act('gear')); await go('[data-menu]'); await p.waitForFunction(() => window.__aw.ui.title.on, null, { timeout: 8000 }); await p.locator('[data-k=go]').waitFor(); await go('[data-k=go]'); await p.waitForFunction(() => !window.__aw.ui.title.on, null, { timeout: 15000 }); ok('Continue goes back to them', await aw(h => window.__aw.ui.home.id === h, st.home));
+await aw(() => window.__aw.ui.title.open()); await draw(1); await go('[data-k=new]'); await go('[data-own]'); ok('one can make a family instead', await p.locator('.creator').count() === 1); await end();
+};
+
+parts.phone = async () => {
+const { p, ok, aw, draw, shot, toast, end } = await game('phone'), go = async s => { await p.locator(s).first().click(); await draw(1); };
+await aw(() => { const A = window.__aw; A.step((16 * 600 - A.loop.b.tick % 14400 + 14400) % 14400); }); await draw(2);
+await p.keyboard.press('p'); await draw(1); ok('P opens the telephone', await p.locator('.contacts li').count() > 3); await p.locator('[name=who]').fill('odi'); ok('search finds a name', await p.locator('.contacts li').count() === 1); await p.locator('[name=who]').fill(''); await go('[data-act=tree]'); ok('family tree', await p.locator('.tree [data-kin]').count() >= 2); await shot('tree');
+await aw(() => window.__aw.ui.phone.open('town')); await draw(1); await p.locator('.map [data-lot]').nth(5).click(); await draw(1); ok('the map tells about a place', (await p.locator('.place').innerText()).length > 20); await shot('map');
+for (const t of ['news', 'services']) { await go(`[data-page=${t}]`); ok(`page ${t}`, (await p.locator('.phone .page').innerText()).length > 30); }
+await go('[data-serve=jobs]'); ok('work on offer', await p.locator('.dialog .jobs').count() === 1); await aw(() => window.__aw.ui.phone.open('party')); await draw(1); await go('[data-kind=house_party]'); ok('no party without guests', await p.locator('[data-host]').isDisabled()); const g = Math.min(4, await p.locator('[data-guest]').count()); for (let i = 0; i < g; i++) await p.locator('[data-guest]').nth(i).click();
+await p.locator('[name=hours]').fill('0.5'); await go('[data-host]'); const party = await aw(() => window.__aw.q({ q: 'parties' }).list); ok('the party is planned', party.length === 1 && party[0].guests.length === g, [party, await toast()]);
+await aw(async () => { const A = window.__aw; for (let i = 0; i < 90 && !(A.q({ q: 'parties' }).list[0]?.came?.length >= 2); i++) A.step(20); await new Promise(r => setTimeout(r, 600)); }); await draw(2); ok('goals of the party on show', await p.locator('.partybox li').count() >= 4, await aw(() => window.__aw.q({ q: 'parties' }).list)); await shot('party');
+await p.keyboard.press('l'); ok('the log remembers', await p.locator('.log li').count() > 3); await p.keyboard.press('Escape');
+await aw(() => { const A = window.__aw, id = A.q({ q: 'parties' }).list[0]?.id; if (id) A.cmd({ cmd: 'cancel_party', party: id }); });
+const bell = await aw(() => { const A = window.__aw, u = A.ui; for (let day = 0; day < 3; day++) for (const c of A.q({ q: 'contacts', person: u.selected }).filter(c => c.can.invite)) { if (!A.cmd({ cmd: 'invite', person: u.selected, guest: c.id, lot: 0, stay: false }).ok) continue; for (let i = 0; i < 120; i++) { A.step(10); if (document.querySelector('.ask')) return true; } } return false; }); ok('the doorbell asks', bell); if (bell) { await shot('door'); await go('.ask button'); ok('and takes an answer', await p.locator('.ask [data-x]').count() === 0 && /door/i.test(JSON.stringify(await aw(() => window.__aw.ui.home.members.map(i => { const q = window.__aw.q({ q: 'person', id: i }); return [q.now, q.queue]; })))) || await aw(() => window.__aw.loop.b.p.some(x => x.guest === window.__aw.ui.home.lot)), await toast()); }
+await end();
+};
+
+parts.keys = async () => {
+const { p, ok, aw, draw, shot, end } = await game('keys', { size: [1024, 640] }), press = async k => { await p.keyboard.press(k); await draw(1); };
+const inside = () => aw(() => [...document.querySelectorAll('.dialog,.viewbar,.day,.panel,.house')].filter(e => e.offsetParent).filter(e => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1; }).map(e => e.className));
+await aw(() => window.__aw.ui.act('gear')); await p.locator('[data-key=homes]').click(); await press('j'); ok('a key can be moved', await p.locator('[data-key=homes]').innerText() === 'J'); await p.locator('[name=safeColours]').check(); ok('safe colours', await aw(() => document.getElementById('ui').classList.contains('safe')));
+await p.locator('[name=fires]').uncheck(); await p.locator('[name=ageing]').selectOption('2'); const w = await aw(() => window.__aw.q({ q: 'world' }).settings); ok('fires and ageing reach the town', w.fires === false && w.ageing === 2, w); await shot('settings'); await press('Escape');
+await press('h'); ok('the old key is free', await p.locator('.homes').count() === 0); await press('j'); ok('the new key works', await p.locator('.homes').count() === 1); ok('all fits into 1024 by 640', !(await inside()).length, await inside()); await press('Escape');
+await aw(() => window.__aw.ui.act('gear')); await p.locator('[name=uiScale]').fill('1.5'); await draw(1); ok('and with large panels', !(await inside()).length, await inside()); await shot('large'); await p.setViewportSize({ width: 2560, height: 1440 }); await draw(2); ok('and into 2560 by 1440', !(await inside()).length, await inside()); await p.locator('[data-reset]').click(); ok('keys as they were', await p.locator('[data-key=homes]').innerText() === 'H'); await end();
+};
+
+parts.town = async () => {
+const { ok, aw, draw, shot, end } = await game('town', { query: 'q=low&manual=1&seed=3&noui=1' });
+const see = async (d, h) => { await aw(([d, h]) => { const A = window.__aw; A.step((h * 600 - A.loop.b.tick % 14400 + 14400) % 14400 || 1); const l = A.loop.static.lots, x = l.reduce((a, b) => a + b.x + b.w / 2, 0) / l.length, z = l.reduce((a, b) => a + b.z + b.d / 2, 0) / l.length; A.cam(x, z, { dist: d, pitch: .8 }); }, [d, h]); await aw(() => window.__aw.settled(20000)); await draw(3); return aw(() => window.__aw.stats()); };
+for (const [d, h] of [[110, 12], [40, 12], [110, 22], [12, 22]]) { const s = await see(d, h); ok(`town from ${d} m at ${h}:00 within budget`, s.draws > 20 && s.draws <= 3000 && s.tris <= 12e6, s); await shot(`town${d}_${h}`); } await end();
+};
+
+parts.replay = async () => {
+const { p, ok, aw, draw, shot, end } = await game('replay', { query: 'q=low&manual=1&replay=breakup' });
+ok('the scene stands at its beginning', await aw(() => window.__aw.loop.b.tick === window.__aw.ui.replay.scene.start)); await aw(() => { const A = window.__aw, r = A.ui.replay.scene; while (A.loop.b.tick < r.start + r.length) A.loop.advance(Math.min(7, r.start + r.length - A.loop.b.tick)); }); await draw(2);
+const r = await aw(() => ({ got: window.__aw.loop.sim.hash().padStart(16, '0'), want: window.__aw.ui.replay.scene.hash })); ok('the world ends as recorded', r.got === r.want, r); ok('and stops there', await aw(() => window.__aw.loop.paused) && await p.locator('.replaybar').count() === 1); await shot('replay'); await end();
+};
+
+parts.bench = async () => {
+const p = await (await b.newContext({ viewport: { width: 320, height: 200 } })).newPage(), t = Date.now(); await p.goto(`${base}?manual=1&bench=1&short=1&tiers=low`); await p.waitForFunction(() => window.__bench, null, { timeout: 400000 }); const r = await p.evaluate(() => window.__bench), s = r.tiers[0].scenes;
+const good = s.length === 3 && s.every(x => x.frames > 0 && x.frameMs.p99 >= x.frameMs.p50 && x.draws.max > 0); if (!good) bad++; console.log(`${good ? 'ok  ' : 'FAIL'} bench : three scenes measured\n     bench: ${((Date.now() - t) / 1000).toFixed(0)} s`); await p.close();
 };
 
 const want = A.only ? A.only.split(',') : Object.keys(parts);

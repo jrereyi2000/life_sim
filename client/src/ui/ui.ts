@@ -185,7 +185,7 @@ export class UI {
       this.down.b = -1; this.click(e.clientX, e.clientY, e.shiftKey);
     });
     addEventListener('keydown', e => {
-      if (this.creator.on || (e.target as HTMLElement).closest?.('input,textarea,select')) return;
+      if (this.creator.on) return; const box = (e.target as HTMLElement).closest?.<HTMLInputElement>('input,textarea,select'); if (box && e.code !== 'Escape' && !['checkbox', 'button'].includes(box.type)) return; if (box && box.type === 'checkbox' && e.code === 'Space') return;
       if (this.build.on && this.build.key(e)) { e.preventDefault(); return; }
       const k = e.code, w = this.world;
       if (k === 'Escape') { if (!this.closeMenu() && !this.closeDialog()) w.cam.follow = null; return; } if (this.title.on) return; if (k === 'Period' || k === 'Comma') w.cam.turn((k === 'Comma' ? -1 : 1) * Math.PI / 4);

@@ -24,8 +24,10 @@ export class Replay {
   }
   begin() { const L = this.ui.loop; L.script = this.scene.commands.map(c => ({ tick: c.tick, cmd: c.cmd as Command })); while (L.b.tick < this.scene.start) L.advance(Math.min(600, this.scene.start - L.b.tick)); L.refreshStatic(); L.now = L.b.tick; L.paused = false; this.look(true); }
   look(now = false) {
-    const L = this.ui.loop, cam = this.ui.world.cam; let i = 0; while (i + 1 < this.scene.camera.length && this.scene.camera[i + 1].tick <= L.b.tick) i++; if (i === this.cut || this.free) return; this.cut = i; const c = this.scene.camera[i], lot = L.static.lots.find(l => l.id === c.lot), who = c.follow ? this.ui.world.people.at(c.follow) : null;
-    cam.follow = c.follow ? () => this.ui.world.people.at(c.follow) : null; const x = who?.x ?? (lot ? lot.x + lot.w / 2 : 0), z = who?.z ?? (lot ? lot.z + lot.d / 2 : 0); cam.goto(x, z, { dist: c.dist, yaw: c.yaw, pitch: c.pitch, level: c.level ?? 0, now }); if (c.follow) this.ui.select?.(c.follow, false);
+    const L = this.ui.loop, cam = this.ui.world.cam; let i = 0; while (i + 1 < this.scene.camera.length && this.scene.camera[i + 1].tick <= L.b.tick) i++; const c = this.scene.camera[i], him = L.b.p.find(p => p.id === c.follow), at = him && !him.out && (!c.lot || him.lot === c.lot), key = i * 2 + Number(!!at); if (key === this.cut || this.free) return; this.cut = key;
+    // whoever walks out of the scene is let go: the house stays in the picture
+    const lot = L.static.lots.find(l => l.id === c.lot), who = at ? this.ui.world.people.at(c.follow) : null, wide = c.follow && !at;
+    cam.follow = at ? () => this.ui.world.people.at(c.follow) : null; const x = who?.x ?? (lot ? lot.x + lot.w / 2 : 0), z = who?.z ?? (lot ? lot.z + lot.d / 2 : 0); cam.goto(x, z, { dist: wide ? Math.max(c.dist, (lot?.w ?? 14) * 1.35) : c.dist, yaw: c.yaw, pitch: c.pitch, level: c.level ?? 0, now }); if (at) this.ui.select?.(c.follow, false);
   }
   frame() { if (this.done) return; const L = this.ui.loop, t = (L.b.tick - this.scene.start) / this.scene.length; this.look(); const m = (this.scene.milestones ?? []).filter(x => x.tick <= L.b.tick && x.tick >= this.scene.start).pop(), cap = this.bar.querySelector('span')!; if (m && cap.textContent !== m.text) cap.textContent = m.text ?? ''; this.bar.querySelector<HTMLElement>('u')!.style.width = `${Math.min(100, t * 100)}%`; if (t >= 1) { this.done = true; L.paused = true; this.bar.classList.add('over'); } }
 }
