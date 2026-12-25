@@ -1,0 +1,6 @@
+[
+{"id": "tv_small", "name": "Box of Evenings", "category": "electronics", "room": "living", "price": 280, "desc": "Four channels, all of them weather.", "model": "tv_small", "size": [0.95, 0.62, 0.22], "place": "surface", "tags": ["tv", "electric"], "stats": {"fun": 4, "reliability": 4}, "swatches": ["black", "white"]},
+{"id": "tv_large", "name": "Wall of Evenings", "category": "electronics", "room": "living", "price": 1500, "desc": "You can count the pores.", "model": "tv_large", "size": [1.6, 0.95, 0.08], "place": "wall", "tags": ["tv", "electric"], "stats": {"fun": 8, "reliability": 7, "decor": 1}, "swatches": ["black"], "mount": 0.95},
+{"id": "computer", "name": "Tab Hoarder", "category": "electronics", "room": "study", "price": 850, "desc": "Forty-one tabs and counting.", "model": "computer", "size": [0.6, 0.5, 0.42], "place": "surface", "tags": ["computer", "electric"], "stats": {"fun": 6, "reliability": 5}, "swatches": ["black", "white"]},
+{"id": "stereo", "name": "Kitchen Dancer", "category": "electronics", "room": "living", "price": 190, "desc": "Plays one song you love and nine you tolerate.", "model": "stereo", "size": [0.5, 0.3, 0.22], "place": "surface", "tags": ["stereo", "electric"], "stats": {"fun": 5, "reliability": 5}, "swatches": ["oak", "black", "red"]}
+]
