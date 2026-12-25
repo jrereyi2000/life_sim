@@ -14,6 +14,7 @@ await p.evaluate(async hour => {
   w.view.sky.update(hour * 60); const cam = w.view.camera; let eye = null; const place = w.cam.update.bind(w.cam); w.cam.update = dt => { place(dt); if (eye) { cam.position.set(...eye.p); cam.lookAt(...eye.t); cam.updateMatrixWorld(); } };
   const rng = seed => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   window.__stage = async r => {
+    for (const q of r.who) for (const m of [...(q.hold ?? []), 'fork', 'spoon', 'knife', 'phone', 'mug']) if (m) for (let i = 0; i < 40 && !w.itemMesh(m); i++) await new Promise(f => setTimeout(f, 50));
     const o = r.obj ? [...w.objects.placed.values()].filter(x => x.s.def === r.obj)[r.n ?? 0] : null; if (r.obj && !o) return `no ${r.obj}`; const slot = o?.def.slots?.find(s => s.id === (r.slot ?? o.def.slots[0].id));
     let bx = r.base?.[0] ?? 56, bz = r.base?.[1] ?? 72, by = 0, yaw0 = 0; if (o) { const v = slot ? o.pos.clone().set(...slot.pos).applyMatrix4(o.matrix) : o.pos; bx = v.x; bz = v.z; by = o.level * 3; yaw0 = o.yaw + (slot?.yaw ?? 0) * Math.PI / 180; }
     const ppl = r.who.map((q, i) => ({ id: 90000 + i + (r.key ?? 0) * 10, first: 'P' + i, stage: q.stage ?? 'adult', dead: false, appearance: { ...w.cast.randomAppearance(rng(q.seed ?? i + 1), q.stage ?? 'adult', q.a?.body), ...q.a } }));
