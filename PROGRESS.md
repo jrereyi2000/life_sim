@@ -17,8 +17,8 @@ Level 1 (crates/simcore, simffi, simcli) and, in parallel, assets for level 2 (t
 ## Objects
 Owner: tools/blender/objects, assets/objects, assets/items, assets/town, assets/textures. How: one `cat_*.py` per category, `@model('id')` functions; `kit/` = mesh kernel.
 - Build: `~/venv/bin/python tools/blender/objects/build.py [ids|cat:hobby]`; check: `check.py [ids]`; contact sheet: `sheet.py out.jpg cat:hobby`; colours per swatch: `swatches.py` (run it after edits, writes assets/objects/swatches.json).
-- State: all categories done except outdoor, venue, mailbox, smoke_alarm.
-- Next: cat_outdoor.py, then cat_venue.py, missing items + crops in 3 stages, town dressing (assets/town), then characters polish.
+- State: all categories done except venue.
+- Next: cat_venue.py, missing items + crops in 3 stages, town dressing (assets/town), then characters polish.
 
 ## Characters
 Owner: tools/blender/characters, assets/characters, assets/anims, client/src/characters, client/charlab.html, docs/SKELETON.md (names, schema, API, how to test).

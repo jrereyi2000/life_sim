@@ -258,6 +258,7 @@ def corner_normals(V, F, S):
 class Part:
     def __init__(self, name, pivot=(0, 0, 0), extras=None, ao=None):
         self.name, self.pivot, self.extras, self.ao = name, np.array(pivot, float), extras or {}, ao
+        self.puff = None        # fn(V) -> normals: soft shading for leaf cards
         self.lods = [[], []]
 
     def add(self, *gs):

@@ -67,6 +67,9 @@ def bake(obj, use_ao=True):
                 pair.append(None)
                 continue
             N = corner_normals(g.V, g.F, g.S)
+            if p.puff:
+                N = p.puff(g.V)
+                N = (N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9))[g.F]
             C = g.C[g.F]
             if use_ao and p.ao is not False:
                 static = [q for n, q in all0.items() if len(q.F) and (n == name or (obj.parts[n].ao is None and not obj.parts[n].extras) or (name != 'body' and n == 'body'))]

@@ -83,6 +83,8 @@
     "plastic:grille": {"tex":"plastic","tint":"#3a3a3d"},
     "metal:street": {"tex":"metal_cast","tint":"#33403c","metal":0.4},
     "ceramic:lamp": {"tex":"ceramic","tint":"#5f7f86"},
+    "paint:core": {"tex":"lacquer","tint":"#26361c"},
+    "fabric:rope": {"tex":"knit","tint":"#c9b48c"},
     "rubber:belt": {"tex":"rubber","tint":"#1f2022"},
     "leather:pad": {"tex":"leather","tint":"#2d2b2b"},
     "fabric:felt": {"tex":"velvet","tint":"#a03030"},
@@ -657,6 +659,9 @@
     "mailbox": {
       "black": {
         "paint:body": {"tex":"lacquer","tint":"#2c2d30"}
+      },
+      "red": {
+        "paint:accent": {"tex":"lacquer","tint":"#e8d9b0"}
       }
     },
     "weight_bench": {
