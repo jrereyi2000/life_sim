@@ -154,7 +154,7 @@ def flow(dirf, length, step_grav=.0, lift=.006, wave=0., wfreq=3., jitter=.12, b
             for _ in range(3):   # stay outside head, neck and shoulders
                 h = head(x - 0 * x, dict(HB)); s = scalp(x - HC) ; rr = np.linalg.norm(x - HC, axis=1) - np.linalg.norm(s - HC, axis=1); need = lf * np.interp(u[k], [0, .25, 1], [.35, 1, 1]); hi = x[:, 1] > 1.625; push = np.where(hi, np.maximum(need - rr, 0) - hug * np.maximum(rr - need, 0) * (x[:, 1] > 1.69), 0); nr = (x - HC) / np.linalg.norm(x - HC, axis=1, keepdims=True); x = x + nr * push[:, None]
                 if bodycol: b = body(x); gd = grad(body, x, 1e-3); gd /= np.linalg.norm(gd, axis=1, keepdims=True) + 1e-9; x = x + gd * (np.maximum(.010 + lf * .5 - b, 0) * ~hi)[:, None]
-            if clear: lim = .061 * ss(1.785, 1.735, x[:, 1]) * ss(.0, .035, x[:, 2]) + .0 * lf; sg = np.where(np.abs(x[:, 0]) > .004, np.sign(x[:, 0]), np.sign(R0[:, 0] - .018)); x[:, 0] = np.where((x[:, 1] > 1.55) & (np.abs(x[:, 0]) < lim), sg * lim, x[:, 0])
+            if clear: x[:, 2] = np.where((x[:, 1] > 1.56) & (x[:, 1] < 1.745) & (np.abs(x[:, 0]) < .10), np.minimum(x[:, 2], .050), x[:, 2]); lim = .072 * ss(1.785, 1.735, x[:, 1]) * ss(.0, .035, x[:, 2]) + .0 * lf; sg = np.where(np.abs(x[:, 0]) > .004, np.sign(x[:, 0]), np.sign(R0[:, 0] - .018)); x[:, 0] = np.where((x[:, 1] > 1.55) & (np.abs(x[:, 0]) < lim), sg * lim, x[:, 0])
             P.append(x)
         G = np.stack(P, 1)
         if wave: T_ = np.gradient(G, axis=1); T_ /= np.linalg.norm(T_, axis=2, keepdims=True) + 1e-9; o = G - HC; sd = np.cross(T_, o / np.linalg.norm(o, axis=2, keepdims=True)); amp = wave * np.interp(u, [0, .25, 1], [0, .6, 1]); a = ph[:, None] * .35 + u[None] * 6.28 * wfreq; G = G + sd * (np.sin(a) * amp)[..., None] + (o / np.linalg.norm(o, axis=2, keepdims=True)) * ((np.cos(a) * .5 + .5) * amp)[..., None]
@@ -188,7 +188,7 @@ def cloth_lod(m, src, tris, uv, r):
     return np.concatenate(out)
 class Wardrobe:
     def __init__(s): s.w = Writer(); s.w.j['meshes'] = []; s.log = []
-    def add(s, name, slot, m, lods=(.55, .20), hide=None, weights=None, face=False, near=False, hung=False, lock=None, **meta):
+    def add(s, name, slot, m, lods=(.40, .17), hide=None, weights=None, face=False, near=False, hung=False, lock=None, **meta):
         """m: finished mesh. hide: body vertex mask. lock: joint name that gets all weight"""
         hairy = hasattr(m, 'uv') or 'shade' in m.a
         if hairy:

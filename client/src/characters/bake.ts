@@ -100,10 +100,10 @@ export function build(f: CharacterFactory, a: Appearance, stage: string, wear: s
   // ---- normals
   const addN = (ix: ArrayLike<number>) => { for (let t = 0; t < ix.length; t += 3) { const i = ix[t] * 3, j = ix[t + 1] * 3, k = ix[t + 2] * 3, ax = pos[j] - pos[i], ay = pos[j + 1] - pos[i + 1], az = pos[j + 2] - pos[i + 2], bx = pos[k] - pos[i], by = pos[k + 1] - pos[i + 1], bz = pos[k + 2] - pos[i + 2], x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; for (const v of [weld[ix[t]], weld[ix[t + 1]], weld[ix[t + 2]]]) { nor[v * 3] += x; nor[v * 3 + 1] += y; nor[v * 3 + 2] += z; } } };
   const fixN = (lo: number, hi: number) => { for (let i = lo; i < hi; i++) if (weld[i] !== i) for (let c = 0; c < 3; c++) nor[i * 3 + c] = nor[weld[i] * 3 + c]; for (let i = lo; i < hi; i++) { const l = 1 / (Math.hypot(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]) || 1); nor[i * 3] *= l; nor[i * 3 + 1] *= l; nor[i * 3 + 2] *= l; } };
-  addN(B.lods[0]); addN(eyeIx); for (let n = 0; n < worn.length; n++) if (!worn[n].p.nor) addN(Array.from(worn[n].p.lods[0], v => v + at[n]));
+  addN(B.full); addN(eyeIx); for (let n = 0; n < worn.length; n++) if (!worn[n].p.nor) addN(Array.from(worn[n].p.lods[0], v => v + at[n]));
   fixN(0, nv); worn.forEach((w, n) => { if (w.p.nor) nor.set(w.p.nor, at[n] * 3); });
   // ---- expressions: positions and normals
-  const baseNor = nor.slice(), basePos = pos.slice(), faceTris: number[] = []; { const near = new Uint8Array(nv); for (const D of raw) for (const i of D.keys()) near[i] = 1; const all = B.lods[0]; for (let t = 0; t < all.length; t += 3) if (near[all[t]] || near[all[t + 1]] || near[all[t + 2]]) faceTris.push(all[t], all[t + 1], all[t + 2]); }
+  const baseNor = nor.slice(), basePos = pos.slice(), faceTris: number[] = []; { const near = new Uint8Array(nv); for (const D of raw) for (const i of D.keys()) near[i] = 1; const all = B.full; for (let t = 0; t < all.length; t += 3) if (near[all[t]] || near[all[t + 1]] || near[all[t + 2]]) faceTris.push(all[t], all[t + 1], all[t + 2]); }
   const targets = raw.map(D => {
     const ids = [...D.keys()], d3 = [0, 0, 0]; for (const i of ids) { const v = D.get(i)!; xf(i, v[0], v[1], v[2], d3, 0, true); pos[i * 3] += d3[0]; pos[i * 3 + 1] += d3[1]; pos[i * 3 + 2] += d3[2]; }
     const N = new Map<number, number[]>(), hit = new Uint8Array(nv); for (const i of ids) hit[i] = 1;

@@ -50,7 +50,7 @@ AR = lambda m: isarm(m.V)[:, 0]
 armhole = lambda m: (at(m, AW) - .42) * .10
 def top(name, f, off, it=8, zones=(), slot='top', extra=(), hideall=True, rimd=.012, minoff=.006, seam=True, **attr):
     if not on(name): return
-    m = shell(f, off, it, minoff); m = bands(m, zones); m = groove(m, armhole) if seam else m; m = rim(m, rimd, .006); m.set(**({'rough': .85, 'weave': .5, 'fold': .5} | attr)); m = join(m, *[e() for e in extra]); D.add(name, slot, m, hide=cover(f))
+    m = shell(f, off, it, minoff); m = bands(m, zones); m = groove(m, armhole) if seam else m; m = rim(m, rimd, .006, fair=True); m.set(**({'rough': .85, 'weave': .5, 'fold': .5} | attr)); m = join(m, *[e() for e in extra]); D.add(name, slot, m, hide=cover(f))
 cuff = lambda a: (lambda m: np.where(at(m, AW) > .5, AR(m) - a, -1.)); hemz = lambda y: (lambda m: np.where(at(m, AW) < .5, y - m.V[:, 1], -1.)); placket = lambda w=.013, y1=1.6: (lambda m: np.where(m.V[:, 2] > 0, w - np.abs(m.V[:, 0]), -1.))
 def neckz(depth, width=.075, band=.016): f = neck(depth, width); return lambda m: band - at(m, f)
 def neckbase(th, front=1.474):
@@ -79,7 +79,7 @@ top('pyjama_top', bodice(.050, .70, .905, .050), top_off(.010, .013, .010), 10, 
 def hood():
     f = lambda P: smax(smin(blob(P, (0, 1.470, -.115), (.085, .055, .040), rotx(-25)), np.sqrt((np.sqrt((P[:, 0] / 1.0)**2 + ((P[:, 2] + .040) * 1.0)**2) - .083)**2 + ((P[:, 1] - 1.468 - .25 * (-.03 - P[:, 2])) * 1.0)**2) - .018, .03), P[:, 2] - .045, .02)
     return solid(f, (-.15, 1.36, -.2), (.15, 1.6, .1), .008, 900, sym=False).set(zone=0, rough=.95, weave=.7, fold=.4)
-top('hoodie', bodice(.012, .73, .905, .070), top_off(.015, .014, .012), 14, zones=[cuff(.675), hemz(.955)], extra=[hood], weave=.6, rough=.95, fold=.6)
+top('hoodie', bodice(.012, .73, .905, .070), top_off(.015, .014, .012), 14, zones=[cuff(.675), hemz(.955)], extra=[hood, pocket(0, 1.045, .092, .050, .0245)], weave=.6, rough=.95, fold=.6)
 behind = lambda w0, w1, y0, y1, f: np.minimum(f, np.where(Z > -.02, np.minimum(.025 + np.interp(Y, [y0, y1], [w0, w1]), .080) - X, np.minimum(Y - 1.40, .080 - X)))
 opening = lambda w0, w1, y0=.9, y1=1.45: np.where(Z > 0, X - np.interp(Y, [y0, y1], [w0, w1]), 1.)
 def layered(name, vneck, off, slv, bottom, zones, inner=None, slot='top', extra=(), grooves=(), **a):
@@ -102,7 +102,7 @@ def rollneck():
     m = grid(np.stack(P[::-1])); m.T = m.T[:, ::-1]; return m.set(zone=0, rough=.97, weave=1, fold=.3)
 top('jumper', bodice(.0, .728, .900, .072), top_off(.018, .014, .015), 16, zones=[cuff(.655), hemz(.955)], extra=[rollneck], weave=1, rough=.97, fold=.65)
 top('henley', bodice(.022, .718, .915, .074), top_off(.007, .009, .008), zones=[neckz(.022, .074, .012), cuff(.70)], extra=[buttons([1.432, 1.402, 1.372], r=.0048)], weave=.25, fold=.55)
-layered('denim_jacket', opening(.018, .040, .95, 1.42), top_off(.015, .010, .012), .712, .945, [], behind(.018, .040, .95, 1.42, bodice(.040, .30, .92, .075)), grooves=[lambda m: np.where(at(m, AW) < .5, m.V[:, 1] - .985, 1.), lambda m: np.where((at(m, AW) < .45) & (np.abs(m.V[:, 0]) > .02), m.V[:, 1] - 1.375, 1.), lambda m: np.where(at(m, AW) > .5, AR(m) - .672, 1.)], extra=[collar(.036, .34), pocket(.092, 1.345, .034, .030, .0215), pocket(-.092, 1.345, .034, .030, .0215)], rough=.92, weave=.75, fold=.45)
+layered('denim_jacket', opening(.018, .040, .95, 1.42), top_off(.015, .010, .012), .712, .945, [], behind(.018, .040, .95, 1.42, bodice(.040, .30, .92, .075)), grooves=[lambda m: np.where((at(m, AW) < .45) & (np.abs(m.V[:, 0]) > .02), m.V[:, 1] - 1.375, 1.)], extra=[collar(.036, .34), pocket(.092, 1.345, .034, .030, .0215), pocket(-.092, 1.345, .034, .030, .0215)], rough=.92, weave=.75, fold=.45)
 # ---------------- bottoms
 KN = BP[IX['calf_l']][1]
 def legs_(y0, y1, waist=1.045): f = np.minimum(waist - Y + .012 * np.where(Z > 0, -1, 1) * ss(0, .08, np.abs(Z)), Y - y1); return np.where(AW > .3, -1., f)
