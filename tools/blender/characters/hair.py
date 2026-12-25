@@ -13,7 +13,12 @@ def hairs(name, *ms, slot='hair', weights=None, lods=(.5, .16)):
     for m in ms:
         if m is not None and getattr(m, 'cap', False) and len(ms) > 1: m.T = simplify(m.V, m.T, 520, m.V)
     """join a cap and card layers; cards keep their own uv and normals"""
-    ms = [m for m in ms if m is not None]; V = join(*ms); n = [len(m.V) for m in ms]; uv, N = [], []
+    ms = [m for m in ms if m is not None]; big = sum(len(m.T) for m in ms) > 4200
+    for m in ms: # heavy styles: long locks make do with fewer rows
+        if not hasattr(m, 'cols'): continue
+        m.n0 = len(m.T) // m.per; C = m.cols; sg = m.per // (2 * (C - 1))
+        if big and sg >= 5: R = np.unique(np.round(sg * np.linspace(0, 1, int(np.ceil(sg * .72)) + 1)**1.35).astype(int)); q = [t for a, b in zip(R[:-1], R[1:]) for x in range(C - 1) for t in ([a * C + x, a * C + x + 1, b * C + x], [a * C + x + 1, b * C + x + 1, b * C + x])]; m.T = (np.array(q)[None] + np.arange(m.n0)[:, None, None] * (sg + 1) * C).reshape(-1, 3)
+    V = join(*ms); n = [len(m.V) for m in ms]; uv, N = [], []
     for m in ms:
         if hasattr(m, 'uv'): uv.append(m.uv); N.append(m.N)
         else: uv.append(np.stack([np.arctan2(m.V[:, 0], m.V[:, 2] + .02) * 2.2, .22 + (m.V[:, 1] - 1.7) * 14], 1)); q = m.V - HC; mm = mnormals(m); b = q / np.linalg.norm(q, axis=1, keepdims=True) * .4 + mm; N.append(b / np.linalg.norm(b, axis=1, keepdims=True))
@@ -24,7 +29,7 @@ def hairs(name, *ms, slot='hair', weights=None, lods=(.5, .16)):
         for m in ms:
             t = tris[k:k + len(m.T)]; k += len(m.T); lo = r < .3
             if hasattr(m, 'cols'):
-                C = m.cols; sg = m.per // (2 * (C - 1)); n = len(m.T) // m.per; rows = np.unique(np.round(np.linspace(0, sg, 3 if lo else max(3, sg // 2 + 1))).astype(int)); q = []; cs = (0, C - 1) if lo else range(C)
+                C = m.cols; sg = m.per // (2 * (C - 1)); n = m.n0; rows = np.unique(np.round(np.linspace(0, sg, 3 if lo else max(3, sg // 2 + 1))).astype(int)); q = []; cs = (0, C - 1) if lo else range(C)
                 for a, b in zip(rows[:-1], rows[1:]):
                     for x, y in zip(list(cs)[:-1], list(cs)[1:]): q += [a * C + x, a * C + y, b * C + x, a * C + y, b * C + y, b * C + x]
                 t = (np.array(q)[None] + np.arange(0, n, 1)[:, None] * (sg + 1) * C + c).reshape(-1, 3)
@@ -130,7 +135,7 @@ def brows(name, thick, arch, n=36, dens=1.):
         def g(r, u, rng2): P = R0[:, None] * (1 - u[None, :, None]) + E1[:, None] * u[None, :, None]; F_ = face_surface(P[..., 0].ravel(), P[..., 1].ravel()).reshape(P.shape); P[..., 2] = F_[..., 2] + .0009 + .0008 * np.sin(u * np.pi)[None]; return P * [s, 1, 1]
         out.append(ST(R0 * [s, 1, 1] + [0, 0, .08], g, .0042, segs=2, solid_=False, seed=2, curve=.05, tipw=.35, normal_mix=.7))
     for m in out: b, w = bindto(m.V); m.bind, m.bw = b, w; m.set(tip=.5, solid=0, shade=.9)
-    m = join(*out); m.uv = np.concatenate([o.uv for o in out]); m.N = np.concatenate([o.N for o in out]); m.uv[:, 0] = .2 + m.uv[:, 0] * .6; m.cards = lambda t, r: t if r > .3 else t.reshape(-1, 4, 3)[::3].reshape(-1, 3); D.add(name, 'brows', m, weights=at(m, W), face=True, near=False)
+    m = join(*out); m.uv = np.concatenate([o.uv for o in out]); m.N = np.concatenate([o.N for o in out]); m.uv[:, 0] = .2 + m.uv[:, 0] * .6; t = m.T.reshape(-1, 4, 3); m.T = t[np.arange(len(t)) % 3 != 2].reshape(-1, 3); m.cards = lambda t, r: t if r > .3 else t.reshape(-1, 4, 3)[::2].reshape(-1, 3); D.add(name, 'brows', m, weights=at(m, W), face=True, near=False)
 brows('brows_0', .0042, .0026); brows('brows_1', .0062, .0014)
 # --- lashes: a dark line on the lid margin plus fans of cards
 def lashes(name, length, n=26):
@@ -157,11 +162,12 @@ def beard(name, kind, length, n, w, off):
     f = beard_field(kind); m = shell(f, off, 1, .0005); m.set(tip=0, shade=.7, solid=1, id=.5); a, _ = cut(m, at(m, f) - .0022); P = m.V[np.random.default_rng(3).permutation(len(m.V))]; ed = []
     q = [P[0]]
     for p in P[1:]:
-        if np.min(np.linalg.norm(p - np.array(q), axis=1)) > .0105: q.append(p)
+        if np.min(np.linalg.norm(p - np.array(q), axis=1)) > (.0122 if kind == 'full' else .0105): q.append(p)
     tri = a.V[a.T] if a is not None else m.V[m.T]; rng = np.random.default_rng(5); ar = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1); i = rng.choice(len(tri), n, p=ar / ar.sum()); u = rng.dirichlet([1, 1, 1], n); R0 = np.concatenate([(tri[i] * u[..., None]).sum(1), np.array(q)])
     def g(r, u, rng2): o = r - np.array([0, 1.66, .01]); o /= np.linalg.norm(o, axis=1, keepdims=True); mo_ = (r[:, 1] > 1.6525) * (np.abs(r[:, 0]) < .030); d = np.stack([np.sign(r[:, 0]) * (.1 + .9 * mo_), -np.ones(len(r)) * (1 - .55 * mo_), .25 + 0 * r[:, 1]], 1) + rng2.normal(0, .15, (len(r), 3)); d /= np.linalg.norm(d, axis=1, keepdims=True); l = length * rng2.uniform(.7, 1.2, len(r)) * np.interp(r[:, 1], [1.60, 1.63, 1.70], [1.2, 1, .55]) * (1 - (.62 if length > .012 else .35) * mo_); return r[:, None] + (o[:, None] * (np.sin(u * 1.8) * .26)[None, :, None] + d[:, None] * u[None, :, None]) * l[:, None, None]
-    c = ST(R0, g, w * 1.3, segs=2, seed=4, normal_mix=.72, thick=.15); lay = [m, c] if off > .0006 or True else [c]; V = join(*lay); V.uv = np.concatenate([np.stack([m.V[:, 0] * 25, .4 + 0 * m.V[:, 0]], 1), c.uv]); V.N = np.concatenate([mnormals(m), c.N]); nt = len(m.T); sq = np.array([0, 1, 6, 1, 7, 6, 1, 2, 7, 2, 8, 7]); V.cards = lambda t, r: np.concatenate([simplify(m.V, m.T, int(nt * (.4 if r > .3 else .10)), m.V), (len(m.V) + np.arange(0, len(R0), 1 if r > .3 else 3)[:, None] * 9 + sq[:12 if r > .3 else 6]).reshape(-1, 3)]); D.add('beard_' + name, 'beard', V, weights=at(V, W), face=True)
-beard('short_beard', 'full', .0075, 170, .0066, .0010); beard('full_beard', 'full', .022, 170, .0105, .0035); beard('moustache', 'moustache', .011, 110, .0045, .0008)
+    nt = len(m.T); mn = mnormals(m); m.T = simplify(m.V, m.T, 700 if kind == 'full' else 260, m.V) # the locks hide the skin of it
+    c = ST(R0, g, w * 1.3, segs=2, seed=4, normal_mix=.72, thick=.15); lay = [m, c] if off > .0006 or True else [c]; V = join(*lay); V.uv = np.concatenate([np.stack([m.V[:, 0] * 25, .4 + 0 * m.V[:, 0]], 1), c.uv]); V.N = np.concatenate([mn, c.N]); sq = np.array([0, 1, 6, 1, 7, 6, 1, 2, 7, 2, 8, 7]); V.cards = lambda t, r: np.concatenate([simplify(m.V, m.T, int(nt * (.15 if r > .3 else .06)), m.V), (len(m.V) + np.arange(0, len(R0), 1 if r > .3 else 3)[:, None] * 9 + sq[:12 if r > .3 else 6]).reshape(-1, 3)]); D.add('beard_' + name, 'beard', V, weights=at(V, W), face=True)
+beard('short_beard', 'full', .0075, 110, .0076, .0010); beard('full_beard', 'full', .022, 110, .0120, .0035); beard('moustache', 'moustache', .011, 110, .0045, .0008)
 # stubble and the shade under a beard, and the lips, are masks on the body's vertices
 D.w.j['extras'] = {'beard': D.w.acc(np.round(255 * ss(-.004, .004, beard_field('full')) * (S.part <= 0)).astype(np.uint8), 'SCALAR'), 'lip': D.w.acc(np.round(255 * np.clip(masks_at(S, S.V, None)[1], 0, 1) * (S.part <= 0)).astype(np.uint8), 'SCALAR')}
 # --- glasses and hats follow the head
