@@ -103,7 +103,7 @@ export class Person3D {
       for (const j of ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head']) { const i = J[j] * 4; qdiv(q0, 0, R, i, O, i); qmul(q1, 0, L, i, q0, 0); nlerp(L, i, L, i, q1, 0, w); }
       for (const x of ['l', 'r']) { let a = 0; for (const j of ['upperarm_', 'lowerarm_']) { const i = J[j + x] * 4; a += Math.acos(Math.min(1, Math.abs(O[i] * R[i] + O[i + 1] * R[i + 1] + O[i + 2] * R[i + 2] + O[i + 3] * R[i + 3]))) * 2; } const u = w * ss(.10, .55, a); if (u > .001) this.blendArm(O, x, u); }
     }
-    for (const x of ['l', 'r'] as const) { const h = x === 'r' ? s.heldR : s.heldL, big = !!h && BIG.test(h.name || h.userData.model || ''), want = h && /^(idle|walk|jog|_)/.test(name) && name !== 'walk_carry' ? 1 : 0; this.carry[x] += (want - this.carry[x]) * (1 - Math.exp(-dt * 8)); if (this.carry[x] > .01) { bank.get(big || !h ? 'walk_carry' : 'phone_text').sample(0, O, this.oP); this.blendArm(O, x, this.carry[x]); } }
+    for (const x of ['l', 'r'] as const) { const h = x === 'r' ? s.heldR : s.heldL, big = twoHands(itemName(h)), want = h && /^(idle|walk|jog|_)/.test(name) && name !== 'walk_carry' ? 1 : 0; this.carry[x] += (want - this.carry[x]) * (1 - Math.exp(-dt * 8)); if (this.carry[x] > .01) { bank.get(big || !h ? 'walk_carry' : 'phone_text').sample(0, O, this.oP); this.blendArm(O, x, this.carry[x]); } }
   }
   private armJ: Record<string, number[]> = {};
   private blendArm(O: Float32Array, x: string, w: number) { const js = this.armJ[x] ??= this.rig.names.map((n, i) => (n.endsWith('_' + x) && /^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/.test(n) && !/twist|leaf/.test(n) ? i : -1)).filter(i => i >= 0); for (const i of js) nlerp(this.L, i * 4, this.L, i * 4, O, i * 4, w); }
