@@ -7,7 +7,7 @@ export interface Prop { model: string; dir: 'objects' | 'town'; x: number; y: nu
 
 const SIZES: Record<string, [number, number, number]> = {
   car_hatch: [1.95, 1.64, 3.75], car_estate: [2.05, 1.52, 4.45], bike: [0.57, 1.04, 1.79], bus_stop: [3.47, 2.79, 1.34], sign_street: [0.76, 2.66, 0.77], sign_crossing: [0.52, 2.6, 0.1], litter_bin: [0.52, 1.12, 0.52], planter_long: [1.49, 0.76, 0.7],
-  awning: [2.4, 0.74, 0.99], chimney: [0.68, 1.48, 0.56],
+  hedge: [1, 0.95, 0.5], awning: [2.4, 0.74, 0.99], chimney: [0.68, 1.48, 0.56],
 };
 /** Definitions for the models in assets/town, so that they can be drawn like any object. */
 export function townDef(model: string): ObjDef {
@@ -61,7 +61,7 @@ export function dress(st: StreetS, lots: LotS[], rooms: Map<number, Rooms>, defs
   // shop fronts
   for (const lot of lots) {
     const R = rooms.get(lot.id), f = R && facade(lot, R, defs); if (!f) continue; const yaw = Math.atan2(f.nx, f.nz), T = 0.07;
-    if (lot.kind === 'home') continue;
+    if (lot.kind === 'home') { garden(lot, f, objects, put, r); continue; }
     if (AWN[lot.kind] && lot.kind !== 'school' && lot.kind !== 'office') for (const [a, b] of f.groups) {
       const n = Math.max(1, Math.round((b - a + 0.5) / 2.4)), mid = (a + b) / 2, k = Math.max(1, Math.min(1.15, (b - a + 0.3) / (n * 2.4)));
       for (let i = 0; i < n; i++) { const u = mid + (i - (n - 1) / 2) * 2.38 * Math.min(1, k); const x = f.dir ? lot.x + f.at + f.nx * (T + 0.5) : lot.x + u, z = f.dir ? lot.z + u : lot.z + f.at + f.nz * (T + 0.5); put('town', 'awning', x, z, yaw, { y: 1.92, swatch: AWN[lot.kind] }); }
@@ -72,6 +72,17 @@ export function dress(st: StreetS, lots: LotS[], rooms: Map<number, Rooms>, defs
   // a bus stop by the park
   const park = lots.find(l => l.kind === 'park'); if (park) for (const x of [park.x + 8, park.x + 14, park.x + park.w - 12]) if (free(x, park.z + 0.8, 2.6)) { put('town', 'bus_stop', x, park.z + 0.75, Math.PI); break; }
   return out;
+}
+/** Shrubs and flowers along the front of a house, clipped hedges down the sides of a garden without a fence. */
+function garden(lot: LotS, f: Facade, objects: ObjS[], put: (dir: Prop['dir'], model: string, x: number, z: number, yaw?: number, o?: Partial<Prop>) => void, r: () => number) {
+  const mine = objects.filter(o => o.lot === lot.id && o.level === 0), clear = (x: number, z: number, q: number) => !mine.some(o => Math.abs(o.x - x) < q && Math.abs(o.z - z) < q), paved = (x: number, z: number) => { const a = Math.floor(x - lot.x), b = Math.floor(z - lot.z); return a < 0 || b < 0 || a >= lot.w || b >= lot.d || !!lot.floors[0]?.[b * lot.w + a]; };
+  const line = lot.walls.filter(w => w.l === 0 && w.dir === f.dir && (w.dir ? w.x : w.z) === f.at).map(w => (w.dir ? w.z : w.x)), lo = Math.min(...line) + 0.5, hi = Math.max(...line) + 0.5, door = f.dir ? f.z - lot.z : f.x - lot.x, yaw = Math.atan2(f.nx, f.nz);
+  for (let u = lo, i = 0; u <= hi; u += 0.82, i++) {
+    if (Math.abs(u - door) < 1.35) continue; const n = 0.07 + 0.42, x = f.dir ? lot.x + f.at + f.nx * n : lot.x + u, z = f.dir ? lot.z + u : lot.z + f.at + f.nz * n; if (paved(x, z) || !clear(x, z, 0.75)) continue;
+    if ((i + lot.id) % 3 === 0) put('objects', 'bush', x, z, yaw + (r() - 0.5) * 0.5, { scale: 0.62 + r() * 0.2 }); else put('objects', 'flower_patch', x, z, yaw + (r() - 0.5) * 0.4, { scale: 0.8 + r() * 0.15, swatch: ['coral', 'yellow', 'blue'][(i + lot.id) % 3] });
+  }
+  if (mine.some(o => o.def === 'fence_wood') || lot.id % 4 === 3) return;
+  const nz = f.nz || 0, front = nz > 0 ? lot.z + lot.d - 1.2 : lot.z + 1.2; for (const x of [lot.x + 0.35, lot.x + lot.w - 0.35]) for (let k = 0; k < lot.d - 3; k++) { const z = front - (nz || 1) * k; if (z < lot.z + 0.6 || z > lot.z + lot.d - 0.6 || !clear(x, z, 0.8) || paved(x, z)) continue; put('town', 'hedge', x, z, Math.PI / 2 + (k % 2 ? Math.PI : 0), { scale: 0.98 + r() * 0.06 }); }
 }
 /** Distance of a point from a stretch of road. */
 export function seg(a: number[], b: number[], x: number, z: number): number { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); }

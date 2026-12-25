@@ -44,7 +44,12 @@ export function grow(name: string, def?: ObjDef): Model {
   };
   if (name === 'tree_oak') tree(7, 2.7, 0.2, 'bark:oak', 'leaves:oak', 300, 1.05, 0.82);
   else if (name === 'tree_birch') tree(6, 1.45, 0.09, 'bark:birch', 'leaves:birch', 190, 0.8, 1.35);
-  else if (name === 'bush') {
+  else if (name === 'tree_far') { // seen from afar only
+    const l = new B(), w = new B(), mid = V(0, 4.6, 0); w.tube(V(0, 0, 0), V(0, 3, 0), 0.22, 0.12, 5); for (let i = 0; i < 26; i++) { const t = Math.acos(1 - 2 * (i + 0.5) / 26), p = i * 2.4, k = 0.75 + r() * 0.35, c = V(Math.sin(t) * Math.cos(p) * 2.3 * k, 4.6 + Math.cos(t) * 2.4 * k, Math.sin(t) * Math.sin(p) * 2.3 * k); l.clump(c, mid, 2.3 + r() * 0.7, r, 0.55 + 0.45 * Math.max(0, 0.5 + Math.cos(t) * 0.5)); } for (const q of lods) { q.set('bark:oak', w.prim()); q.set('leaves:oak', l.prim()); }
+  } else if (name === 'bush_far') { const l = new B(); for (let i = 0; i < 9; i++) l.clump(V((r() - 0.5) * 1.5, 0.25 + r() * 0.45, (r() - 0.5) * 0.8), V(0, 0, 0), 0.9, r, 0.55 + r() * 0.4); for (const q of lods) q.set('leaves:hedge', l.prim());
+  } else if (name === 'hedge') { // one clipped metre
+    for (const lod of [0, 1] as const) { const l = new B(), n = lod ? 22 : 64; for (let i = 0; i < n; i++) { const f = i % 4, a = ((i * 0.618) % 1 - 0.5) * 1.02, b = r(), c = f === 0 ? V(a, 0.86, (b - 0.5) * 0.34) : f === 3 ? V(a, 0.1 + b * 0.3, i % 8 < 4 ? 0.2 : -0.2) : V(a, 0.18 + b * 0.62, f === 1 ? 0.21 : -0.21); l.clump(c, V(c.x, 0.35, 0), lod ? 0.52 : 0.33, r, 0.42 + 0.58 * c.y); } lods[lod].set('leaves:hedge', l.prim()); }
+  } else if (name === 'bush') {
     for (const lod of [0, 1] as const) { const l = new B(), n = lod ? 26 : 60; for (let i = 0; i < n; i++) { const a = i * 2.4, k = Math.sqrt((i + 0.5) / n), t = r(); l.clump(V(Math.cos(a) * 0.42 * k, 0.12 + t * 0.62 * (1.1 - k * 0.5), Math.sin(a) * 0.26 * k), V(0, 0.2, 0), lod ? 0.5 : 0.36, r, 0.5 + 0.5 * t); } lods[lod].set('leaves:hedge', l.prim()); }
   } else {
     const [w, h, d] = def?.size ?? [0.5, 0.5, 0.5], b = new B(), leg = Math.min(0.05, w / 8);

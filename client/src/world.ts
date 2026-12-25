@@ -7,6 +7,9 @@ import { ModelStore, ObjectLayer, type Placed } from './render/objects';
 import { RoomField, roomAt } from './render/field';
 import { CutTable, LotView, surfaceEntry, type WallMode } from './render/walls';
 import { Ground } from './render/ground';
+import { fixSeason, setSeason } from './render/season';
+import { Mirror } from './render/mirror';
+import { grow } from './render/plants';
 import { View } from './render/view';
 import { CameraRig } from './render/camera';
 import { boards, dress, type Prop } from './render/town';
@@ -48,7 +51,7 @@ export class World {
   constructor(readonly canvas: HTMLCanvasElement, readonly q: Quality, readonly loop: SimLoop, bundle: Record<string, any>, assets: string) {
     for (const k in bundle) if (k.startsWith('objects/')) for (const d of bundle[k] as ObjDef[]) this.defs.set(d.id, d);
     for (const s of (bundle['surfaces.json'] ?? []) as SurfaceDef[]) this.surfaces.set(s.id, s);
-    this.field.corners = !q.ao; this.lib = new MaterialLibrary(assets, q); this.store = new ModelStore(assets);
+    this.field.corners = !q.ao; this.lib = new MaterialLibrary(assets, q); this.store = new ModelStore(assets); this.store.put('town', 'hedge', grow('hedge')); fixSeason(new URLSearchParams(location.search).get('season'));
     this.effects = new Effects(q); this.extras = new Extras(this); this.view = new View(canvas, q, this.field);
     this.objects = new ObjectLayer(this.store, this.lib, this.defs); this.objects.lodDist = q.lod;
     this.people = new PeopleLayer(this.objects); this.ghosts = new GhostLayer(q.ao);
@@ -64,6 +67,7 @@ export class World {
     progress('Mixing paint'); await this.lib.load(); this.field.paint = id => { let c = this.paints.get(id); if (!c) { const e = surfaceEntry(id, this.surfaces, this.lib.library), t = new THREE.Color(e.tint ?? '#ffffff'), m = this.lib.library[e.tex]?.mean ?? [0.6, 0.6, 0.6]; this.paints.set(id, c = [t.r * m[0], t.g * m[1], t.b * m[2]]); } return c; };
     progress('Opening the curtains'); await this.view.init();
     this.ground = new Ground(this.lib, this.q, this.defs);
+    if (this.q.mirrors) this.view.scene.add((this.mirror = new Mirror(this.store, this.objects.placed)).group);
     this.view.scene.add(this.ground.group, this.objects.group, this.people.group, this.ghosts.group, this.extras.group, this.loose, this.effects.mesh);
     this.loop.on({ static: (s, w) => this.setStatic(s, w), snapshot: s => this.snapshot(s), events: e => this.events(e) });
   }
@@ -98,6 +102,7 @@ export class World {
     this.fieldAt = -1e9; this.aimWalls(true); this.view.dirtyLamps();
   }
   private paints = new Map<string, number[]>();
+  private mirror: Mirror | null = null;
   home!: WorldQ; private layout = ''; private props: Prop[] = []; private boards = new THREE.Group();
   /** The character module (factory, sliders, wardrobe lists), once it is loaded. */
   cast: any = null;
@@ -250,7 +255,7 @@ export class World {
     if (this.takeover) { this.takeover(dt); return; }
     const { cam, view, loop } = this, minute = loop.b.min + (loop.now - loop.b.tick) / 10;
     cam.update(dt);
-    view.sky.update(((minute % 1440) + 1440) % 1440);
+    view.sky.update(((minute % 1440) + 1440) % 1440, loop.b.day + minute / 1440); setSeason(loop.b.day + minute / 1440);
     this.objects.night = view.sky.night; this.lib.glowGain.value = 0.55 + view.sky.night * 0.9;
     this.aimWalls();
     let moved = false; for (const l of this.lots.values()) if (l.view.animate(dt, this.instant || this.reducedMotion)) moved = true;
@@ -260,7 +265,7 @@ export class World {
     this.objects.update(dt, minute);
     if (!this.looseKey) this.placeItems(loop.b);
     this.people.perFrame = this.instant ? 99 : 1; this.people.pace = loop.pace; this.people.update(dt, loop.now, loop.people()); this.ghosts.update(loop.pace ? Math.min(0.1, dt * Math.min(3, loop.pace)) : 0, loop, this.people.make, this.instant);
-    this.extras.update(dt);
+    this.mirror?.update(view.camera.position); this.extras.update(dt);
     this.ground.update(view.camera.position, cam.target, cam.dist);
     // lamps and soft light
     this.effects.sources = [...this.objects.sources(), ...this.extras.smoke(view.camera.position)]; this.effects.update(this.reducedMotion ? dt * 0.4 : dt, view.camera);

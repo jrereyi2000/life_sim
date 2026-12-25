@@ -288,9 +288,9 @@ export class ObjectLayer {
     for (const p of this.placed.values()) {
       const L = p.def.light; if (!L || !this.lampOn(p)) continue;
       const v = new THREE.Vector3(...L.pos).applyMatrix4(p.matrix);
-      out.push({ id: p.s.id, x: v.x, y: v.y, z: v.z, level: p.level, color: new THREE.Color(L.color), power: L.lumens / 800 * 1.7, radius: L.radius * 1.25, spot: p.def.place === 'ceiling' });
+      out.push({ id: p.s.id, x: v.x, y: v.y, z: v.z, level: p.level, color: new THREE.Color(L.color), power: L.lumens / 800 * 1.7, radius: L.radius * 1.25, spot: p.def.place === 'ceiling', flick: p.def.tags.includes('fireplace') ? 'fire' : undefined });
     }
-    for (const p of this.placed.values()) if (p.def.tags.includes('tv') && Number(p.live?.st?.on ?? 0) > 0 && !p.live?.broken) out.push({ id: p.s.id, x: p.pos.x + Math.sin(p.yaw) * 0.5, y: p.pos.y + p.def.size[1] * 0.6, z: p.pos.z + Math.cos(p.yaw) * 0.5, level: p.level, color: new THREE.Color('#a9c4ff'), power: 0.55, radius: 3.6, spot: false });
+    for (const p of this.placed.values()) if (p.def.tags.includes('tv') && Number(p.live?.st?.on ?? 0) > 0 && !p.live?.broken) out.push({ id: p.s.id, x: p.pos.x + Math.sin(p.yaw) * 0.5, y: p.pos.y + p.def.size[1] * 0.6, z: p.pos.z + Math.cos(p.yaw) * 0.5, level: p.level, color: new THREE.Color('#a9c4ff'), power: 0.75, radius: 4, spot: false, flick: 'tv' });
     return out;
   }
 

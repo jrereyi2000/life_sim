@@ -21,7 +21,7 @@ export class Effects {
   }
 
   /** Light that fires give to their room. */
-  lamps(): Lamp[] { return this.sources.filter(s => s.kind === 'fire').map(s => ({ id: -1e6 - s.seed, x: s.x, y: s.y + 0.5, z: s.z, level: Math.floor(s.y / 3 + 0.01), color: new THREE.Color(1, 0.46, 0.14), power: 0.9 + s.power * 1.2, radius: 5, spot: false })); }
+  lamps(): Lamp[] { return this.sources.filter(s => s.kind === 'fire').map(s => ({ id: -1e6 - s.seed, x: s.x, y: s.y + 0.5, z: s.z, level: Math.floor(s.y / 3 + 0.01), color: new THREE.Color(1, 0.46, 0.14), power: 0.9 + s.power * 1.2, radius: 5, spot: false, flick: 'fire' as const })); }
 
   update(dt: number, camera: THREE.Camera) {
     this.t += dt; const M = new THREE.Matrix4(), q = camera.quaternion, p = new THREE.Vector3(), k = new THREE.Vector3(); let n = 0;

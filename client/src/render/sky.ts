@@ -6,17 +6,17 @@ import { RingShadow } from './shadow';
 const C = (h: string) => new THREE.Color(h);
 /** hour, zenith, horizon, sun colour, sun strength, ambient strength, exposure, fog */
 const KEYS: [number, string, string, string, number, number, number][] = [
-  [0, '#0d1a40', '#26365f', '#9db4e6', 0.85, 0.42, 1.22],
-  [4.8, '#101b40', '#33385c', '#9db4e6', 0.7, 0.42, 1.2],
+  [0, '#0d1a40', '#26365f', '#9db4e6', 0.85, 0.56, 1.22],
+  [4.8, '#101b40', '#33385c', '#9db4e6', 0.7, 0.56, 1.2],
   [6, '#3d5a94', '#e8a583', '#ff9d62', 0.9, 0.5, 1.2],
   [7.5, '#5b8fce', '#f2d9bd', '#ffcf9a', 3.9, 0.85, 1.02],
   [10, '#4a86cf', '#cfe2ee', '#fff0d8', 5.2, 1.0, 0.95],
   [14, '#4683cf', '#cfe4f0', '#fff3e0', 5.4, 1.02, 0.94],
   [17.5, '#5688c4', '#f0dcc0', '#ffd9a0', 4.6, 0.9, 1.0],
-  [19.4, '#465a94', '#f3a878', '#ff8f50', 2.4, 0.6, 1.14],
-  [20.6, '#27335f', '#a7788a', '#c98a9a', 0.35, 0.48, 1.18],
-  [21.8, '#0e1838', '#28325a', '#9db4e6', 0.75, 0.42, 1.22],
-  [24, '#0d1a40', '#26365f', '#9db4e6', 0.85, 0.42, 1.22],
+  [19.4, '#4a62a4', '#f0ab82', '#ff9458', 2.4, 0.72, 1.12],
+  [20.6, '#2f4588', '#9c86a8', '#c98a9a', 0.35, 0.72, 1.18],
+  [21.8, '#0e1838', '#28325a', '#9db4e6', 0.75, 0.56, 1.22],
+  [24, '#0d1a40', '#26365f', '#9db4e6', 0.85, 0.56, 1.22],
 ];
 
 /** Sun, moon, sky dome and the environment map that gloss reflects. Driven only by the game clock. */
@@ -30,7 +30,7 @@ export class Sky {
   south = 1;
   /** 0 by day, 1 at night: street lamps and windows. */
   night = 0;
-  private uZen = uniform(new THREE.Color()); private uHor = uniform(new THREE.Color()); private uSun = uniform(new THREE.Color()); private uDir = uniform(new THREE.Vector3(0, 1, 0)); private uNight = uniform(0);
+  private uZen = uniform(new THREE.Color()); private uHor = uniform(new THREE.Color()); private uSun = uniform(new THREE.Color()); private uDir = uniform(new THREE.Vector3(0, 1, 0)); private uNight = uniform(0); private uDay = uniform(0); private uCover = uniform(0.05);
   readonly fog = new THREE.Color();
   readonly rings: RingShadow;
   constructor(q: Quality, private uSky: { value: THREE.Color }) {
@@ -45,11 +45,12 @@ export class Sky {
     const base = mix(this.uHor, this.uZen, pow(y, 0.52));
     const c = max(dot(d, this.uDir), 0);
     const glow = this.uSun.mul(pow(c, 9).mul(0.18).add(pow(c, 900).mul(6)).add(pow(c, 90).mul(0.25))).mul(this.uNight.mul(0.75).oneMinus());
-    const q2 = d.xz.div(y.add(0.18)).mul(1.15).add(time.mul(0.0025));
-    const cl = smoothstep(0.02, 0.62, mx_fractal_noise_float(vec3(q2.x, q2.y, 0), 5, 2.1, 0.52)).mul(smoothstep(0.02, 0.22, y));
-    const cloud = mix(this.uHor.mul(1.06), this.uSun.mul(0.28).add(this.uHor.mul(0.72)), 0.5);
+    // heaped clouds: thick where the noise is high, bright on the side that faces the sun, grey below
+    const q2 = d.xz.div(y.add(0.16)).mul(0.95).add(time.mul(0.0025)), puff = (p: any, o: number) => mx_fractal_noise_float(vec3(p.x, p.y, this.uDay), o, 2.15, 0.54);
+    const thick = puff(q2, 6).add(this.uCover).toVar(), toward = thick.sub(puff(q2.add(this.uDir.xz.mul(0.16)), 3).add(this.uCover)), cl = smoothstep(0.0, 0.3, thick).mul(smoothstep(0.015, 0.16, y));
+    const lift = smoothstep(-0.28, 0.4, toward).mul(0.75).add(smoothstep(0.5, 0.05, thick).mul(0.35)), cloud = mix(this.uHor.mul(0.62).add(this.uZen.mul(0.22)), this.uSun.mul(0.5).add(this.uHor.mul(0.62)), lift.clamp(0, 1));
     const cell = floor(d.mul(210)), star = step(0.9985, hash(cell.x.add(cell.y.mul(57)).add(cell.z.mul(113)))).mul(this.uNight).mul(smoothstep(0.05, 0.4, y)).mul(0.9);
-    m.colorNode = mix(base.add(star), cloud, cl.mul(0.62)).add(glow);
+    m.colorNode = mix(base.add(star), cloud, cl.mul(0.9)).add(glow.mul(cl.mul(0.75).oneMinus()));
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), m);
     this.dome.frustumCulled = false; this.dome.renderOrder = -10;
   }
@@ -67,7 +68,8 @@ export class Sky {
     return rt.texture;
   }
 
-  update(minute: number) {
+  update(minute: number, date = 0) {
+    const d0 = Math.floor(date), w = (n: number) => { const s = Math.sin(n * 127.1 + 3.7) * 43758.5453; return s - Math.floor(s); }, u = date - d0; this.uDay.value = d0 % 64 * 3.7; this.uCover.value = -0.16 + 0.34 * (w(d0) * (1 - u) + w(d0 + 1) * u); // some days are clear, some heaped with clouds
     const h = minute / 60;
     let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1][0] <= h) i++;
     const a = KEYS[i], b = KEYS[i + 1], k = Math.min(1, Math.max(0, (h - a[0]) / (b[0] - a[0])));

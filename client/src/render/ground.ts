@@ -1,14 +1,19 @@
 import * as THREE from 'three/webgpu';
-import { attribute, clamp, cameraViewMatrix, normalize, float, floor, fract, hash, instanceIndex, int, ivec2, mix, mod, mx_noise_float, positionGeometry, positionWorld, sin, cos, smoothstep, step, texture, textureLoad, time, uniform, uv, vec2, vec3, vec4 } from './tsl';
+import { attribute, cameraPosition, Fn, max, select, clamp, cameraViewMatrix, normalize, float, floor, fract, hash, instanceIndex, int, ivec2, mix, mod, mx_noise_float, positionGeometry, positionWorld, sin, cos, smoothstep, step, texture, textureLoad, time, uniform, uv, vec2, vec3, vec4 } from './tsl';
 import type { LotS, ObjS, ObjDef, StreetS, V3 } from '../sim/types';
 import { seg } from './town';
 import { NAMED } from './walls';
 import type { MaterialLibrary } from './materials';
 import type { Quality } from './quality';
 import { Quads, QuadSet } from './geo';
+import { autumn, bare, bloom, snow, snowed } from './season';
 import { grow } from './plants';
 import { joinParts } from './glb';
 import { SHADOW_ONLY } from './objects';
+
+const FW = 86, FD = 52, FC = Math.cos(0.33), FS = Math.sin(0.33); // fields: size and turn of the grid
+/** How high the hills are, from the middle of the town. */
+const height = (x: number, z: number) => { const r = Math.hypot(x, z), a = Math.atan2(z, x), k = Math.min(1, Math.max(0, (r - 330) / 330)); return (k * k * (3 - 2 * k)) * (30 + 16 * Math.sin(a * 3 + 1) + 11 * Math.sin(a * 7 + r * 0.006) + 7 * Math.sin(a * 13 - r * 0.011)); };
 
 /** Lawn, streets, tufts of grass and the trees beyond the last garden. */
 export class Ground {
@@ -26,7 +31,10 @@ export class Ground {
     const m = lib.get({ tex: 'turf', tint: '#ffffff' }, { vertex: false, key: 'lawn', deform: x => {
       const p = positionWorld.xz, big = mx_noise_float(p.mul(0.07)).mul(0.5).add(0.5), mid = mx_noise_float(p.mul(0.45).add(9)).mul(0.5).add(0.5);
       const stripes = smoothstep(-0.25, 0.25, sin(p.x.mul(Math.PI / 1.1))).mul(0.07).add(0.965);
-      x.colorNode = x.colorNode!.mul(mix(vec3(0.82, 0.92, 0.72), vec3(1.16, 1.08, 0.86), big)).mul(mid.mul(0.22).add(0.9)).mul(stripes);
+      const own = float(1).sub(this.away(p)), spots = smoothstep(0.42, 0.56, mx_noise_float(p.mul(5.5))).mul(smoothstep(0.3, 0.75, mid)).mul(autumn), turf = x.colorNode as any, y = turf.g;
+      let c: any = turf.mul(mix(vec3(0.82, 0.92, 0.72), vec3(1.16, 1.08, 0.86), big)).mul(mid.mul(0.22).add(0.9)).mul(mix(float(1), stripes, own));
+      c = mix(c, y.mul(this.crop(p)), own.oneMinus()); c = mix(c, c.mul(vec3(1.28, 1.0, 0.75)), max(autumn, bare).mul(0.8)); c = mix(c, vec3(0.42, 0.17, 0.035), spots.mul(own).mul(0.85));
+      x.colorNode = snowed(mix(c, c.mul(vec3(0.96, 1.1, 0.9)), bloom), 0.95, 0.4);
       x.roughness = 1;
       const m2 = p.sub(this.uOrg).div(this.uDim), inside = step(0, m2.x).mul(step(0, m2.y)).mul(step(m2.x, 1)).mul(step(m2.y, 1));
       (x as any).maskNode = this.maskNode.sample(m2).level(0).g.mul(inside).lessThan(0.5); // roads and ponds lie lower than the lawn
@@ -38,14 +46,24 @@ export class Ground {
     this.hills(); if (q.grass) this.makeGrass(q.grass);
   }
 
+  /** Fields around the town: a patchwork of crops between hedges, laid out by the same sum in the shader and in `woods`. */
+  private uMid = uniform(new THREE.Vector2()); private uHalf = uniform(new THREE.Vector2(80, 60));
+  private away = (p: any) => { const q = p.sub(this.uMid).abs().sub(this.uHalf); return smoothstep(8, 13, max(q.x, q.y)); };
+  private crop = Fn(([p]: any) => {
+    const u = vec2(p.x.mul(FC).add(p.y.mul(FS)), p.y.mul(FC).sub(p.x.mul(FS))), row = floor(u.y.div(FD)), g = vec2(u.x.div(FW).add(hash(row.add(500)).mul(0.7)), u.y.div(FD)).toVar(), cell = floor(g), f = fract(g), h = hash(cell.x.add(100).mul(13).add(cell.y.add(100).mul(97))).toVar();
+    const far = float(1).sub(smoothstep(60, 260, cameraPosition.xz.sub(p).length())), rows = sin(select(h.greaterThan(0.5), u.x, u.y).mul(2.4)).mul(0.16).mul(far).add(1);
+    const wheat = mix(vec3(2.2, 1.5, 0.45), vec3(1.0, 1.1, 0.3), max(bloom, bare)), rape = mix(vec3(1.05, 1.1, 0.32), vec3(2.9, 2.3, 0.14), bloom), soil = vec3(0.75, 0.46, 0.27), meadow = vec3(0.6, 0.95, 0.2), pasture = vec3(0.85, 1.05, 0.26);
+    const c = select(h.lessThan(0.24), wheat.mul(rows), select(h.lessThan(0.4), rape.mul(rows), select(h.lessThan(0.52), soil.mul(rows), select(h.lessThan(0.78), meadow, pasture))));
+    const e = f.min(f.oneMinus()).mul(vec2(FW, FD)), d = e.x.min(e.y); return mix(vec3(0.2, 0.38, 0.09), c, smoothstep(0.7, 1.9, d));
+  });
   private land!: THREE.Mesh;
   /** Low hills with fields and hedges around the town, so that streets end in a landscape. */
   private hills() {
-    const nr = 14, na = 96, P: number[] = [], C: number[] = [], U: number[] = [], I: number[] = [], H = (x: number, z: number) => { const r = Math.hypot(x, z), a = Math.atan2(z, x), k = Math.min(1, Math.max(0, (r - 330) / 330)); return (k * k * (3 - 2 * k)) * (30 + 16 * Math.sin(a * 3 + 1) + 11 * Math.sin(a * 7 + r * 0.006) + 7 * Math.sin(a * 13 - r * 0.011)); };
+    const nr = 14, na = 96, P: number[] = [], C: number[] = [], U: number[] = [], I: number[] = [], H = height;
     for (let i = 0; i <= nr; i++) for (let j = 0; j <= na; j++) { const r = 320 + (i / nr) ** 1.2 * 560, a = j / na * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; P.push(x, H(x, z) - 0.1, z); U.push(x, z); const f = Math.sin(Math.floor(a * 9 + i * 0.4) * 12.9 + Math.floor(i / 2) * 78.2) * 0.5 + 0.5, wood = Math.sin(a * 11 + i * 1.3) > 0.55; const c = wood ? [0.36, 0.5, 0.3] : [0.85 + f * 0.35, 0.95 + f * 0.1, 0.6 + f * 0.2]; C.push(...c); }
     for (let i = 0; i < nr; i++) for (let j = 0; j < na; j++) { const a = i * (na + 1) + j, b = a + na + 1; I.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); if (g.attributes.normal.getY(5) < 0) { g.setIndex(I.map((_, k) => I[k % 3 === 1 ? k + 1 : k % 3 === 2 ? k - 1 : k])); g.computeVertexNormals(); }
-    this.land = new THREE.Mesh(g, this.lib.get({ tex: 'turf', scale: 0.05, normal: 0 })); this.land.name = 'hills'; this.group.add(this.land);
+    this.land = new THREE.Mesh(g, this.lib.get({ tex: 'turf', scale: 0.05, normal: 0 }, { vertex: false, key: 'hills', deform: x => { const p = positionWorld.xz, wood = smoothstep(0.1, 0.16, mx_noise_float(p.mul(0.011))), y = (x.colorNode as any).g; const c = y.mul(mix(this.crop(p), mix(vec3(0.2, 0.38, 0.1), vec3(1.0, 0.48, 0.09), autumn.mul(0.7)), wood)); x.colorNode = snowed(c, 0.9, 0.38); x.roughness = 1; } })); this.land.name = 'hills'; this.group.add(this.land);
   }
 
   private makeGrass(n: number) {
@@ -64,7 +82,7 @@ export class Ground {
       const d = at.sub(this.uEye).length().div(span / 2), k = free.select(smoothstep(1, 0.7, d), 0).mul(r1.mul(0.7).add(0.55)).mul(this.uLen);
       const a = r2.mul(6.28), P = positionGeometry, sway = sin(time.mul(1.5).add(at.x.mul(0.8)).add(at.y.mul(0.5))).mul(P.y).mul(0.16);
       x.positionNode = vec3(P.x.mul(cos(a)).sub(P.z.mul(sin(a))).mul(k).add(at.x).add(sway), P.y.mul(k).sub(0.02), P.x.mul(sin(a)).add(P.z.mul(cos(a))).mul(k).add(at.y));
-      const v = uv().y; x.colorNode = x.colorNode!.mul(mix(float(1.1), float(0.8), v)).mul(r2.mul(0.25).add(0.85));
+      const v = uv().y; const blade: any = (x.colorNode as any).mul(mix(float(1.1), float(0.8), v)).mul(r2.mul(0.25).add(0.85)); x.colorNode = mix(mix(blade, blade.mul(vec3(1.35, 1.0, 0.75)), max(autumn, bare).mul(0.8)), vec3(0.6, 0.64, 0.68), snow.mul(v.oneMinus()).mul(0.5));
       x.normalNode = normalize(cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz); x.roughness = 1; x.roughnessNode = float(1);
     } });
     this.grass = new THREE.Mesh(g, m); this.grass.frustumCulled = false; this.grass.receiveShadow = true;
@@ -93,7 +111,7 @@ export class Ground {
       }
       this.maskTex.dispose(); this.maskTex = new THREE.DataTexture(this.mask, W, D, THREE.RGBAFormat, THREE.UnsignedByteType); this.maskNode.value = this.maskTex;
       this.uOrg.value.set(x0, z0); this.uDim.value.set(x1 - x0, z1 - z0);
-      this.woods(x0, z0, x1, z1, street); this.land.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
+      this.uMid.value.set((x0 + x1) / 2, (z0 + z1) / 2); this.uHalf.value.set((x1 - x0) / 2, (z1 - z0) / 2); this.woods(x0, z0, x1, z1, street); this.land.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
     }
     this.mask.set(this.base);
     for (const l of lots) for (let i = 0; i < l.w * l.d; i++) if (l.floors[0]?.[i]) { const x = l.x + i % l.w, z = l.z + ((i / l.w) | 0); this.fill(this.mask, x, z, x + 1, z + 1); }
@@ -189,13 +207,21 @@ export class Ground {
   private woods(x0: number, z0: number, x1: number, z1: number, st: StreetS) {
     for (const c of [...this.far.children]) { (c as THREE.InstancedMesh).dispose(); c.removeFromParent(); }
     let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const put: Record<string, THREE.Matrix4[]> = { tree_oak: [], tree_birch: [], bush: [] }, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, count = this.q.tier === 'low' ? 90 : 260;
+    const put: Record<string, THREE.Matrix4[]> = { tree_oak: [], tree_birch: [], bush: [] }, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, count = this.q.tier === 'low' ? 40 : 110;
     for (let i = 0; i < count; i++) {
       const clump = i % 3 ? Math.floor(r() * 16) * 0.393 + (r() - 0.5) * 0.22 : r() * Math.PI * 2, a = clump, k = 1.05 + r() * r() * 2.1, x = cx + Math.cos(a) * ((x1 - x0) / 2 + 9) * k, z = cz + Math.sin(a) * ((z1 - z0) / 2 + 9) * k;
       if (x > x0 - 3 && x < x1 + 3 && z > z0 - 3 && z < z1 + 3) continue; if ((st.roads ?? []).some(o => o.points.slice(1).some((p, n) => { const a = o.points[n], l = Math.abs(a[1] - p[1]) < 0.01; return l ? Math.abs(z - a[1]) < 6 : false; }))) continue;
       const kind = r() < 0.55 ? 'tree_oak' : r() < 0.75 ? 'tree_birch' : 'bush', q = 0.8 + r() * 0.6;
       put[kind].push(new THREE.Matrix4().compose(new THREE.Vector3(x, -0.05, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 7), new THREE.Vector3(q, q * (0.9 + r() * 0.25), q)));
     }
+    // trees and bushes along the hedges between the fields, woods on the slopes
+    const low = this.q.tier === 'low', far: Record<string, THREE.Matrix4[]> = { tree_far: [], bush_far: [] }, UP = new THREE.Vector3(0, 1, 0), set1 = (k: string, x: number, z: number, y: number, q: number) => { far[k].push(new THREE.Matrix4().compose(new THREE.Vector3(x, y - 0.1, z), new THREE.Quaternion().setFromAxisAngle(UP, r() * 7), new THREE.Vector3(q, q * (0.85 + r() * 0.35), q))); };
+    const onRoad = (x: number, z: number) => (st.roads ?? []).some(o => o.points.slice(1).some((p, n) => { const a = o.points[n]; return Math.abs(a[1] - p[1]) < 0.01 ? Math.abs(z - a[1]) < 7 : false; }));
+    const R = low ? 190 : 330; for (let j = Math.floor(-(R + 160) / FD); j <= (R + 160) / FD; j++) { // hedges lie on whole rows; the cross hedges follow the shift of their row
+      for (let u = -R - 100; u < R + 100; u += low ? 13 : 6.5) { if (r() < 0.42) continue; const v = j * FD + (r() - 0.5), x = u * FC - v * FS, z = u * FS + v * FC; if (Math.hypot(x - cx, z - cz) > R || x > x0 - 11 && x < x1 + 11 && z > z0 - 11 && z < z1 + 11 || onRoad(x, z)) continue; if (r() < 0.36) set1('tree_far', x, z, 0, 0.8 + r() * 0.6); else set1('bush_far', x, z, 0, 1.6 + r() * 1.6); }
+    }
+    for (let i = 0; i < (low ? 220 : 900); i++) { const a = r() * Math.PI * 2, d = 335 + r() * 190, g = Math.sin(a * 5 + 1) + Math.sin(a * 11) * 0.6 + r() * 0.8; if (g < 0.5) continue; const x = Math.cos(a) * d, z = Math.sin(a) * d; set1('tree_far', cx + x, cz + z, height(x, z), 1 + r() * 0.8); }
+    for (const k in far) for (const [m, g] of joinParts(grow(k).parts, 1)) { const x = new THREE.InstancedMesh(g, this.lib.get(this.lib.resolve(k, '', m)), far[k].length); far[k].forEach((t, i) => x.setMatrixAt(i, t)); x.computeBoundingSphere(); this.far.add(x); }
     for (const k in put) {
       if (!put[k].length) continue;
       for (const [m, g] of joinParts(grow(k).parts, 1)) { const x = new THREE.InstancedMesh(g, this.lib.get(this.lib.resolve(k, '', m)), put[k].length); put[k].forEach((t, i) => x.setMatrixAt(i, t)); x.castShadow = this.q.tier !== 'low'; x.receiveShadow = false; x.computeBoundingSphere(); this.far.add(x); }
@@ -204,7 +230,7 @@ export class Ground {
 
   update(eye: THREE.Vector3, target: THREE.Vector3, height: number) {
     this.uEye.value.set(target.x * 0.75 + eye.x * 0.25, target.z * 0.75 + eye.z * 0.25);
-    this.uLen.value = THREE.MathUtils.clamp(1.25 - height / 60, 0, 1);
+    this.uLen.value = THREE.MathUtils.clamp(1.25 - height / 60, 0, 1) * (1 - 0.55 * snow.value);
     if (this.grass) this.grass.visible = height < 55;
   }
 }

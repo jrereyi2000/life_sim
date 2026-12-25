@@ -8,6 +8,7 @@ import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import type { Quality } from './quality';
 import type { RoomField, Lamp } from './field';
 import { Sky } from './sky';
+import { softLamp } from './shadow';
 
 /** Renderer, lights and the picture's finishing. Knows nothing about houses or people. */
 export class View {
@@ -16,7 +17,7 @@ export class View {
   readonly camera = new THREE.PerspectiveCamera(38, 1, 0.3, 1500);
   readonly sky: Sky;
   private pipe: THREE.RenderPipeline | null = null;
-  private pool: { light: THREE.SpotLight | THREE.PointLight; id: number; want: number }[] = [];
+  private pool: { light: THREE.SpotLight | THREE.PointLight; id: number; want: number; now: number; flick?: 'fire' | 'tv' }[] = [];
   private lampList: Lamp[] = [];
   adapt = 1; private uExposure = uniform(1); private uVignette = uniform(0.22);
   /** The eye takes part of the colour of lamp light for white. */
@@ -56,7 +57,7 @@ export class View {
       l.castShadow = i < this.q.lampShadows; l.shadow.mapSize.setScalar(spot ? this.q.lampMap : this.q.lampMap / 2); l.shadow.bias = -0.003; l.shadow.normalBias = 0.03; l.shadow.radius = 3;
       l.shadow.camera.near = 0.12; l.shadow.camera.far = 12; l.shadow.camera.layers.enable(1); l.shadow.autoUpdate = false;
       l.position.set(0, -50, 0); s.add(l); if (spot) s.add((l as THREE.SpotLight).target);
-      this.pool.push({ light: l, id: 0, want: 0 });
+      if (spot && this.q.lampSoft) (l.shadow as any).filterNode = softLamp; this.pool.push({ light: l, id: 0, want: 0, now: 0 });
     }
     this.resize();
     if (this.webgpu) this.buildPipe();
@@ -118,12 +119,12 @@ export class View {
       const free = slots.filter(s => !pick.some(l => l.id === s.id));
       for (const l of pick) {
         let s = slots.find(x => x.id === l.id);
-        if (!s) { s = free.pop()!; s.id = l.id; s.light.intensity = 0; s.light.shadow.needsUpdate = true; }
-        s.want = l.power * (spot ? 1.35 : 0.9);
+        if (!s) { s = free.pop()!; s.id = l.id; s.now = 0; s.light.shadow.needsUpdate = true; }
+        s.flick = l.flick; s.want = l.power * (spot ? 1.35 : 0.9);
         s.light.color.copy(l.color); s.light.position.set(l.x, l.y - (spot ? 0.05 : 0), l.z); s.light.distance = l.radius * 1.15;
         if (spot) (s.light as THREE.SpotLight).target.position.set(l.x, l.y - 1, l.z);
       }
-      for (const s of free) if (!pick.some(l => l.id === s.id)) { s.want = 0; if (s.light.intensity < 0.01) s.id = 0; }
+      for (const s of free) if (!pick.some(l => l.id === s.id)) { s.want = 0; if (s.now < 0.01) s.id = 0; }
     }
   }
   /** Something moved near a lamp, or everything did. */
@@ -131,7 +132,9 @@ export class View {
 
   render(dt: number, target: THREE.Vector3, dist: number) {
     const s = this.sky;
-    for (const p of this.pool) p.light.intensity += (p.want - p.light.intensity) * Math.min(1, dt * 5);
+    const T = this.still ? 0 : performance.now() / 1000; for (const p of this.pool) { // flames lick, pictures change
+      p.now += (p.want - p.now) * Math.min(1, this.still ? 1 : dt * 5); const k = this.reduced || !p.flick || !T ? 1 : p.flick === 'fire' ? 0.86 + 0.09 * Math.sin(T * 9.1) + 0.07 * Math.sin(T * 23.7 + 1) + 0.05 * Math.sin(T * 4.3) : 0.8 + 0.3 * Math.abs(Math.sin(Math.floor(T / 1.7) * 12.9)) + 0.05 * Math.sin(T * 6); p.light.intensity = p.now * k;
+    }
     s.dome.position.copy(this.camera.position).setY(0);
     (this.scene.fog as THREE.Fog).color.copy(s.fog); (this.scene.fog as THREE.Fog).near = 70 + dist * 1.5; (this.scene.fog as THREE.Fog).far = 900 + dist * 2;
     const nearZ = THREE.MathUtils.clamp(dist * 0.03, 0.25, 3); if (Math.abs(nearZ - this.camera.near) > 0.02 * nearZ) { this.camera.near = nearZ; this.camera.updateProjectionMatrix(); }

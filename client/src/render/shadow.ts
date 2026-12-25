@@ -29,6 +29,16 @@ export const softShadow: any = Fn(({ depthTexture, shadowCoord, shadow }: any) =
   return lit;
 });
 
+/** The same for lamps on the ceiling: a shade the size of a plate, so shadows are sharp at a table's foot and wide on the floor below its top. */
+export const softLamp: any = Fn(({ depthTexture, shadowCoord, shadow }: any) => {
+  const size = float(shadow.mapSize.x), phi = interleavedGradientNoise(screenCoordinate.xy).mul(6.2831853), near = 0.12, far = reference('camera.far', 'float', shadow), k = float(0.1715 * 0.085); // half the inverse view width times the size of the lamp
+  const metres = (d: any) => far.mul(near).div(far.sub(d.mul(far.sub(near)))), zr = metres(shadowCoord.z).toVar(), sum = float(0).toVar(), n = float(0).toVar();
+  for (let i = 0; i < 6; i++) { const c = shadowCoord.xy.add(vogelDiskSample(i, 6, phi).mul(0.022)), d = textureLoad(depthTexture, ivec2(clamp(c, 0, 0.9999).mul(size)), int(0)).r, hit = d.lessThan(shadowCoord.z.sub(0.0004)).select(1, 0); sum.addAssign(metres(d).mul(hit)); n.addAssign(hit); }
+  const lit = float(1).toVar();
+  If(n.greaterThan(0), () => { const zb = sum.div(n), r = clamp(zr.sub(zb).div(zb.mul(zr)).mul(k), float(1).div(size), 0.03), s = float(0).toVar(); for (let i = 0; i < 9; i++) s.addAssign(texture(depthTexture, shadowCoord.xy.add(vogelDiskSample(i, 9, phi).mul(r))).compare(shadowCoord.z)); lit.assign(s.div(9)); });
+  return lit;
+});
+
 class Ring extends THREE.Object3D { target = new THREE.Object3D(); shadow!: any; r = 10; age = 1e9; readonly at = uniform(new THREE.Vector3(0, 0, 10)); }
 
 /** Three nested squares of shadow around the point looked at: sharp in the middle, the whole town in the last. Suits a camera that circles a point better than slices of the view. */

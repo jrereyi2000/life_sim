@@ -5,7 +5,7 @@ import type { LotS, ObjDef } from '../sim/types';
 const RES = 4;            // cells per metre
 export const LEVELS = 3;
 
-export interface Lamp { id: number; x: number; y: number; z: number; level: number; color: THREE.Color; power: number; radius: number; spot: boolean }
+export interface Lamp { id: number; x: number; y: number; z: number; level: number; color: THREE.Color; power: number; radius: number; spot: boolean; /** burns or changes pictures */ flick?: 'fire' | 'tv' }
 
 /** Rooms of one lot and level: 0 = open air, 1.. = rooms. */
 export interface Rooms { w: number; d: number; id: Int16Array[]; count: number[] }
