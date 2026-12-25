@@ -44,7 +44,7 @@ export function makeMaterials(t: CharacterTextures, tier: Tier): CharacterMateri
   });
   const cloth: any = hi ? new THREE.MeshPhysicalNodeMaterial() : new THREE.MeshStandardNodeMaterial(); cloth.name = 'person cloth';
   if (hi) {
-    const a = texture(t.linen, uv().mul(6)), b = texture(t.knit, uv().mul(7)), k = smoothstep(.6, .9, aux.z), n = mix(a, b, k), amt = smoothstep(.1, .5, aux.z).mul(.55), nx = n.x.mul(2).sub(1).mul(amt), ny = n.y.mul(2).sub(1).mul(amt);
+    const a = texture(t.linen, uv().mul(6)), b = texture(t.knit, uv().mul(7)), k = smoothstep(.6, .9, aux.z), n = mix(a, b, k), amt = smoothstep(.1, .5, aux.z).mul(.55), fh = (p: any) => { const w = p.add(vec2(sin(p.y.mul(9).add(p.x.mul(4))), sin(p.x.mul(11).sub(p.y.mul(5)))).mul(.05)); return sin(w.y.mul(34).add(w.x.mul(21))).mul(.55).add(sin(w.y.mul(19).sub(w.x.mul(30)).add(1.7)).mul(.6)).mul(smoothstep(-.5, .9, sin(w.x.mul(7).add(w.y.mul(6))))); }, fu = uv(), f0 = fh(fu), fa = aux.w.mul(.42), ny = n.y.mul(2).sub(1).mul(amt).sub(fh(fu.add(vec2(0, .008))).sub(f0).mul(fa)), nx = n.x.mul(2).sub(1).mul(amt).sub(fh(fu.add(vec2(.008, 0))).sub(f0).mul(fa));
     cloth.normalNode = normalMap(vec3(nx, ny.negate(), 1).normalize().mul(.5).add(.5)); cloth.colorNode = clothCol().mul(mix(float(1), n.b.mul(.6).add(.55), amt)); cloth.sheenNode = tint().mul(.25).add(.02).mul(aux.y); cloth.sheenRoughness = .55;
   } else cloth.colorNode = clothCol();
   cloth.roughnessNode = aux.y.clamp(.15, 1); cloth.metalness = 0; cloth.side = THREE.DoubleSide;

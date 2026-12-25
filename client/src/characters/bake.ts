@@ -28,7 +28,7 @@ export function build(f: CharacterFactory, a: Appearance, stage: string, wear: s
   for (let i = 0; i < B.nsrc; i++) { const o = B.first[i] * 3; for (let c = 0; c < 3; c++) src[i * 3 + c] = mor[o + c] - B.pos[o + c]; }
   // ---- proportions
   const scale = new Float32Array(nj), P2 = new Float32Array(nj * 3), top = 1.8245; for (let j = 0; j < nj; j++) scale[j] = proportion(rig.names[j], stage, a.body === 'f');
-  const place = () => { for (let j = 0; j < nj; j++) { const p = rig.par[j]; if (p < 0) continue; for (let c = 0; c < 3; c++) P2[j * 3 + c] = P2[p * 3 + c] + scale[p] * (rig.bp[j * 3 + c] - rig.bp[p * 3 + c]); if (rig.names[j].startsWith('upperarm_') && !rig.names[j].includes('twist')) P2[j * 3 + 1] -= .015 * scale[j]; } };
+  const place = () => { for (let j = 0; j < nj; j++) { const p = rig.par[j]; if (p < 0) continue; for (let c = 0; c < 3; c++) P2[j * 3 + c] = P2[p * 3 + c] + scale[p] * (rig.bp[j * 3 + c] - rig.bp[p * 3 + c]); if (rig.names[j].startsWith('upperarm_') && !rig.names[j].includes('twist')) P2[j * 3 + 1] -= (a.body === 'f' ? .022 : .028) * scale[j]; } };
   place(); const J = rig.ix, foot = P2[J.foot_l * 3 + 1] - scale[J.foot_l] * rig.bp[J.foot_l * 3 + 1], hTop = P2[J.Head * 3 + 1] + scale[J.Head] * (top - rig.bp[J.Head * 3 + 1]) - foot, size = bodyHeight(a, stage) / hTop;
   for (let j = 0; j < nj; j++) scale[j] *= size; P2.fill(0); place(); const drop = P2[J.foot_l * 3 + 1] - scale[J.foot_l] * rig.bp[J.foot_l * 3 + 1]; for (let j = 1; j < nj; j++) P2[j * 3 + 1] -= drop; // soles on the floor
   for (const [s, x] of [['eye_l', 1], ['eye_r', -1]] as const) { const j = J[s], h = J.Head; for (let c = 0; c < 3; c++) P2[j * 3 + c] = P2[h * 3 + c] + scale[h] * ((c ? ec[c] : ec[0] * x) - rig.bp[h * 3 + c]); }

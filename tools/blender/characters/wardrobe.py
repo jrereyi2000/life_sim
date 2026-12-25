@@ -65,19 +65,26 @@ layered('blazer', opening(.006, .062, 1.10, 1.42), top_off(.015, .010, .009), .7
 # ---------------- bottoms
 KN = BP[IX['calf_l']][1]
 def legs_(y0, y1, waist=1.045): f = np.minimum(waist - Y + .012 * np.where(Z > 0, -1, 1) * ss(0, .08, np.abs(Z)), Y - y1); return np.where(AW > .3, -1., f)
-def bottom(name, f, off, it=8, zones=(), slot='bottom', minoff=.005, **a):
+def trouser(m, knee, calf, ankle, hemy=None, fold=.0025, start=.80):
+    """trouser legs fall straight: each height gets a least radius round the leg's axis; hemy = lowest height after stretching"""
+    J = [IX[n + '_l'] for n in ('thigh', 'calf', 'foot')]; A = BP[J][::-1]; s = np.where(m.V[:, 0] >= 0, 1, -1); x, y, z = np.abs(m.V[:, 0]), m.V[:, 1].copy(), m.V[:, 2]
+    cx, cz = np.interp(y, A[:, 1], A[:, 0]), np.interp(y, A[:, 1], A[:, 2] + [.006, -.012, 0]); dx, dz = x - cx, z - cz; r = np.hypot(dx, dz) + 1e-9; th = np.arctan2(dz, dx); R_ = np.interp(y, [.05, .12, .32, .50, .66, .80], [ankle, ankle, calf, knee, knee + .012, knee + .016]); t = ss(start, start - .20, y)
+    k = 90.; rr = np.log(np.exp(k * r) + np.exp(k * R_)) / k; rr = np.where(y < .16, np.minimum(rr, R_ + .006), rr); w = .7 * np.exp(-((y - .50) / .07)**2) + .9 * ss(.26, .12, y) + .35; rr = rr + fold * w * np.sin(y * 95 + 1.5 * np.sin(th + y * 9) + 1.3 * th); q = 1 + (rr / r - 1) * t; V = m.V.copy(); V[:, 0] = s * np.maximum(cx + dx * q, .003 * t); V[:, 2] = cz + dz * q
+    if hemy is not None: V[:, 1] = np.where(y < .30, np.interp(y, [y.min(), .30], [hemy, .30]), y)
+    m.V = V; return m
+def bottom(name, f, off, it=8, zones=(), slot='bottom', minoff=.005, leg=None, **a):
     if not on(name): return
-    m = shell(f, off, it, minoff); m = bands(m, zones); m = rim(m, .012, .005); m.set(**({'rough': .9, 'weave': .5, 'fold': .5} | a)); D.add(name, slot, m, hide=cover(f))
+    m = shell(f, off, it, minoff); m = trouser(m, *leg) if leg else m; m = bands(m, zones); m = rim(m, .012, .005); m.set(**({'rough': .9, 'weave': .5, 'fold': .5} | a)); D.add(name, slot, m, hide=cover(f))
 loose = lambda o, knee, ankle: (lambda P: np.where(LW + (P[:, 1] < .95) > .5, np.interp(P[:, 1], [.08, .25, .50, .78, .95, 1.05], [ankle, ankle * .9, knee, o + .003, o, o * .7]), o * .7))
 wb = lambda y=1.022: (lambda m: m.V[:, 1] - y); cuffl = lambda y: (lambda m: y - m.V[:, 1])
-bottom('jeans', legs_(0, .062), loose(.006, .011, .020), zones=[], weave=.8, rough=.92, fold=.6)
-bottom('chinos', legs_(0, .058), loose(.008, .013, .017), weave=.4, fold=.5)
-bottom('joggers', legs_(0, .085), loose(.012, .018, .020), 12, zones=[wb(), cuffl(.125)], weave=.6, rough=.97, fold=.7)
+bottom('jeans', legs_(0, .105), loose(.006, .011, .012), leg=(.070, .066, .064, .042, .0028), zones=[], weave=.8, rough=.92, fold=.6)
+bottom('chinos', legs_(0, .105), loose(.008, .013, .013), leg=(.074, .068, .060, .045, .0018), weave=.4, fold=.5)
+bottom('joggers', legs_(0, .098), loose(.012, .018, .010), 12, leg=(.080, .076, .050, None, .0035), zones=[wb(), cuffl(.125)], weave=.6, rough=.97, fold=.7)
 bottom('leggings', legs_(0, .10), lambda P: np.full(len(P), .0032), 1, zones=[wb()], minoff=.0025, weave=.15, rough=.6, fold=.1)
-bottom('shorts', legs_(0, .545), loose(.010, .026, .02), 10, zones=[wb()], weave=.4, fold=.5)
-bottom('scrubs_bottom', legs_(0, .060), loose(.011, .018, .024), 10, weave=.35, fold=.6)
-bottom('pyjama_bottom', legs_(0, .060), loose(.012, .020, .026), 12, zones=[wb()], weave=.2, rough=.7, fold=.8)
-bottom('swim_shorts', legs_(0, .60), loose(.009, .024, .02), 8, zones=[wb()], weave=.2, rough=.5, fold=.5)
+bottom('shorts', legs_(0, .545), loose(.010, .026, .02), 10, leg=(.098, .098, .098, None, .002, .92), zones=[wb()], weave=.4, fold=.5)
+bottom('scrubs_bottom', legs_(0, .105), loose(.011, .018, .015), 10, leg=(.084, .082, .080, .045, .003), weave=.35, fold=.6)
+bottom('pyjama_bottom', legs_(0, .105), loose(.012, .020, .015), 12, leg=(.088, .088, .088, .040, .0035), zones=[wb()], weave=.2, rough=.7, fold=.8)
+bottom('swim_shorts', legs_(0, .60), loose(.009, .024, .02), 8, leg=(.098, .098, .098, None, .002, .92), zones=[wb()], weave=.2, rough=.5, fold=.5)
 brief = lambda leg=.055, w=.985: np.where(AW > .3, -1., np.minimum(w - Y, Y - (.842 + np.maximum(X - .012, 0) * leg * 22 * np.where(Z > 0, 1.0, .55))))
 bottom('trunks_brief', np.where(AW > .3, -1, np.minimum(1.0 - Y, Y - .775)), lambda P: np.full(len(P), .0035), 1, zones=[wb(.982)], minoff=.0025, weave=.3, fold=.1)
 if on('bikini'):
