@@ -24,31 +24,31 @@ Status: `todo` not started, `part` works in part, `done` works and is tested. Pr
 | 16 | Money, wages, bills | Tomorrow's shift gives today purpose | Start 20,000; weekly bills by property value; unpaid = power, then water off; debt recovery so nobody is stuck | P0 | 1 | done |
 | 17 | Save and load | Trust | Versioned JSON, several slots, autosave with backup, file export | P0 | 2 | part |
 | 18 | Skills | Visible growth, new things to do | 14 skills, 10 levels; each level changes output or unlocks an action, recipe or line | P1 | 1 | done |
-| 19 | Careers | Clear ladder | 8+ jobs, 10 ranks, schedules, ideal mood, daily task, skill gates, promotions, firing; done in real buildings where the town has one | P1 | 1/4 | part |
+| 19 | Careers | Clear ladder | 8+ jobs, 10 ranks, schedules, ideal mood, daily task, skill gates, promotions, firing; done in real buildings where the town has one | P1 | 1/4 | done (sim) |
 | 20 | Doing two things at once | Efficiency joy | Talk while eating, watching, bathing nearby; phone while seated | P1 | 1 | done |
 | 21 | Wants (small wishes) | "What now?" | 3 wishes from mood, traits, job, people; pin, drop; pay sparks | P1 | 1 | done |
 | 22 | Life ambitions and perks | Long arc | Tiered goals; completion gives a permanent perk; sparks shop | P1 | 5 | todo |
 | 23 | Life stages and ageing | A clock on everything | Baby, toddler, child, teen, young adult, adult, elder; short / normal / long / off | P1 | 1/4 | done |
-| 24 | Pregnancy, children, genetics, family tree | Generations | 3-day pregnancy; looks and traits inherited; kinship by permanent ids; adoption | P1 | 4 | part |
+| 24 | Pregnancy, children, genetics, family tree | Generations | 3-day pregnancy; looks and traits inherited; kinship by permanent ids; adoption | P1 | 4 | done (sim) |
 | 25 | School and homework | Childhood stakes | School as a job with grades and homework | P1 | 4 | done |
 | 26 | Object quality, breakage, repair | Price tiers mean something | Reliability, wear, repair by skill, upgrades, replace | P1 | 1 | done |
 | 27 | Cooking | Food as reward | Recipes by skill, quality tiers, servings, leftovers, spoilage, burning | P1 | 1 | done |
 | 28 | Cleanliness and décor | Rooms change moods | Dirt, dishes, puddles; room score | P1 | 1 | part |
 | 29 | Upper floors, stairs, roofs | Real houses | Two storeys, stairs, generated roofs | P1 | 3 | part |
-| 30 | Neighbours who visit | New faces | Visitors, welcome, invite, ask to leave, overnight guests | P1 | 4 | part |
-| 31 | Phone | Hub | Call, invite, travel, jobs, bills, parties, services | P1 | 4 | part |
-| 32 | Household management | Many families | Switch household, move in/out, merge | P1 | 4 | part |
-| 33 | Death, grief, a plea | Weight, dark comedy | Age, hunger, fire, shock, over-exertion; warnings; one plea per death; grief; graves | P1 | 4 | part |
+| 30 | Neighbours who visit | New faces | Visitors, welcome, invite, ask to leave, overnight guests | P1 | 4 | done (sim) |
+| 31 | Phone | Hub | Call, invite, travel, jobs, bills, parties, services | P1 | 4 | done (sim) |
+| 32 | Household management | Many families | Switch household, move in/out, merge | P1 | 4 | done (sim) |
+| 33 | Death, grief, a plea | Weight, dark comedy | Age, hunger, fire, shock, over-exertion; warnings; one plea per death; grief; graves | P1 | 4 | done (sim) |
 | 34 | Tutorial, options, accessibility | Welcome | Short guided start; remap keys, UI scale, reduced motion, colour-blind safe meters, text log | P1 | 3+ | todo |
-| 35 | Town venues and travel | Go out | Cafe, shop, gym, library, clinic, school, office, park | P2 | 4 | todo |
-| 36 | Parties and dates | Time-boxed challenge | Host, guest list, scored goals, three tiers, reward | P2 | 4 | todo |
-| 37 | Lasting feelings, attraction, jealousy | Why, not just how much | Named feelings with causes ("betrayed: saw the kiss"), attraction by taste, jealousy | P2 | 4 | part |
+| 35 | Town venues and travel | Go out | Cafe, shop, gym, library, clinic, school, office, park | P2 | 4 | done (sim) |
+| 36 | Parties and dates | Time-boxed challenge | Host, guest list, scored goals, three tiers, reward | P2 | 4 | done (sim) |
+| 37 | Lasting feelings, attraction, jealousy | Why, not just how much | Named feelings with causes ("betrayed: saw the kiss"), attraction by taste, jealousy | P2 | 4 | part (sim: named feelings with causes, attraction, jealousy; more in Level 5) |
 | 38 | Painting, writing, music, code income | Creative living | Works with quality and mood; sell or keep; royalties | P2 | 5 | part |
 | 39 | Gardening, fishing, collecting | Calm loops | Plants grow, harvest, cook or sell; fishing spot; finds | P2 | 5 | part |
-| 40 | Neighbour life goes on | Town feels alive | Jobs, love, babies, moves, deaths for unplayed homes; toggles; town news | P2 | 4/5 | part |
+| 40 | Neighbour life goes on | Town feels alive | Jobs, love, babies, moves, deaths for unplayed homes; toggles; town news | P2 | 4/5 | done (sim) |
 | 41 | Garden and landscaping tools | Curb appeal | Outdoor objects, paths, fences, styled rooms; pools later | P2 | 5 | todo |
-| 42 | Fire and small emergencies | Enlivening disaster | Fire spreads slowly, alarm, extinguish, fire crew | P2 | 5 | todo |
+| 42 | Fire and small emergencies | Enlivening disaster | Fire spreads slowly, alarm, extinguish, fire crew | P2 | 5 | done (sim) |
 | 43 | Ghosts | Loss is not the end | Visit at night near graves, coloured by mood | P2 | 5 | todo |
 | 44 | Diaries and minds | Our own twist | Everyone keeps a diary; optional outside mind drives a person through the same actions | P1 | 1 | part |
-| 45 | Cast import, sharing files | Bring your own people | Cast files with people, histories, ties, models; household and lot export | P2 | 4 | todo |
+| 45 | Cast import, sharing files | Bring your own people | Cast files with people, histories, ties, models; household and lot export | P2 | 4 | done (sim) |
 | 46 | Fears, lot traits, clubs, burglars, secret places | Extras | Later | P3 | 5 | todo |

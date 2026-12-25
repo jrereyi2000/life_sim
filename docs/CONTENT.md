@@ -26,6 +26,11 @@ Every file is a list `[{"id": ...}, ...]` (except `tuning`, `names`, `texts`). I
 | `socials.json` | things to say, see below |
 | `interactions/*.json` | things to do, see below |
 | `objects/*.json` | things to place; format in docs/ARCHITECTURE.md |
+| `venues.json` | kind of public place: `hours`, `staff`, `private` tags (staff only), `stay` minutes, `offers`, `base`, `when` `[from, to, factor]`, `traits`, `stages`, `menu` (`item` or `recipe`, `price`) |
+| `parties.json` | kind of party: `cost`, `hours`, `guests`, `where`, `goals` (`hit` = what counts, see below), `boost` (activity → factor), `tones`, `tiers` |
+| `casts/*.json` | people to add to a town: `households` (as in worlds, without lots), `ties` across them by name, `news` |
+| `lots/*.json` | blueprints; written by `tools/town/make_town.py`, edit its .py files instead |
+| `replays/*.json` | recorded scenes, see docs/API.md |
 | `worlds/*.json` | lots with walls and furniture, households with people and ties |
 
 ## An interaction
@@ -74,7 +79,13 @@ Food: `meal_start` `meal_cook` `meal_plate` `call_table` `meal_make` `seat_for_f
  "bad":{"friend":-2,"me":"joke_died","react":"shrug","lines":["Was that the end?"]},
  "lines":["I used to be a {job}. Then I sat down."]}
 ```
+`own_when`: like `when`, but only for people deciding on their own; the player may always ask for it.
 Tones: friendly, funny, deep, mean, romantic, family, kid. `chance` is for a neutral stranger; tone of the talk, traits, moods, skill, friendship and feelings move it. `pair` plays a two-person clip. **Romantic socials must have `ages` and `to` of young_adult and older only**: a test checks the data, and the core refuses romance that involves anyone younger whatever the data says. Lines may use `{you} {me} {they} {them} {their} {who} {topic} {thing} {dish} {place} {animal} {job} {day}`. All writing is our own.
 
 ## A trait
 Give it at least one thing that shows from outside: an `activities` factor of 2.5 or more, a `during` or `after` moodlet, or another bedtime. The soak prints how well each trait can be told from behaviour; under 60 % it is only a word on a panel.
+
+Small habits (`interactions/self.json`: humming, straightening pictures, practising a wink) are the cheapest way: a short interaction on `"me"` with `base` near 0 and one or two traits at 10 or more. `simcli townsoak --towns 6 --days 14` prints the readability per trait in the town.
+
+## A party goal
+`{"id","text","hit","need","points"}`. `hit`: `arrive` `eat` `together` (most people at the table at once) `talk` (exchanges that went well) `tone:funny` `act:dance` (an activity or interaction) `candles` `gift` `kiss` `vows`. Points of all goals add to 100; `tiers` are chosen by `score`.

@@ -181,7 +181,7 @@ Households. `person` is the format of world files; everything but `stage` may be
 {"cmd":"create_person","home":113,"person":{"stage":"child"}}
 {"cmd":"move_in","home":150,"lot":2}   {"cmd":"move_out","home":150}   {"cmd":"move_person","person":114,"home":150}
 ```
-`random_person` answers a filled `person` to edit and send back; `create_household` answers `{"home":150,"people":[151]}`; `create_person` `{"person":152}`. Homes hold up to 8.
+`random_person` answers a filled `person` to edit and send back; `create_household` answers `{"home":150,"people":[151]}` and may carry `ties` between the people of the list: `"ties":[{"between":[0,1],"friend":60,"romance":70,"bond":"married","parent":false}]` (numbers = place in `people`; bond `none` `dating` `engaged` `married` `ex`; `parent` true = the first is a parent of the second); `create_person` `{"person":152}`. Homes hold up to 8.
 
 Building and buying (money comes off the household on the lot; every one of these can be undone):
 ```json
@@ -203,7 +203,7 @@ Building and buying (money comes off the household on the lot; every one of thes
 ```
 `place` answers `{"object":260}`. Walls go between tile corners in a straight line; `rect` = [x, z, width, depth] in tiles. Material ids are in `data/surfaces.json`.
 
-Cheats and tests: `{"cmd":"debug","what":"need","person":114,"key":"food","value":20}`; what = need, skill, funds (home), moodlet, birthday, die, due, friend, romance (key = other id), break (key = object id).
+Cheats and tests: `{"cmd":"debug","what":"need","person":114,"key":"food","value":20}`; what = need, skill, funds (home), moodlet, performance (job), birthday, dying, die, cake, fire (key = object id), due, friend, romance (key = other id), break (key = object id).
 
 ## Minds
 An outside mind (a language model or a script) may steer one person. `mind_attach` stops their own long-term choices (reflexes and urgent needs stay); ask `observe`, answer with one `mind` command; `mind_release` hands them back, optionally with a plan.
@@ -217,7 +217,7 @@ An outside mind (a language model or a script) may steer one person. `mind_attac
 `observe` gives: name, stage, pronoun, traits, needs, `mood:{is,strength,because}`, time, money, job, doing, queue, talking, `here` (who is around), `people` (ties), diary, `options:[{id,what,on,score}]` (the only acts allowed now) and `say` (socials open per person). A plan entry `what` is an interaction id, an activity id (`data/activities.json`) or `talk:116`; weight -1..3 makes it rarer or more likely for `hours`.
 Only listed ids work; anything else is refused with a reason.
 
-# Level 4: the town (planned; each line says **works** once it does)
+# Level 4: the town (everything below works)
 
 Start world: `worlds/alderwick.json`. Everything of level 1 stays as it is; fields below are additions.
 
@@ -237,7 +237,7 @@ Draw roads first, then crossings (zebra stripes across the road; `rot` 0 = one w
 Lots gain `kind` (`home`, `cafe`, `shop`, `clinic`, `school`, `gym`, `library`, `office`, `park`), `turn`, `open` (bool now), `hours` `[from,to]`, `blueprint`, `for_rent` (home nobody lives in).
 
 ## Snapshot additions
-People: `guest` (lot id they are visiting), `door` true (waiting at the front door), `party` (party id), `panic` true, `duty` true (working in a visible venue). Objects: `fire` 0..100. Top level: `parties:[{id,kind,lot,on}]` while one is planned or on.
+People: `guest` (lot id they are visiting), `door` true (waiting at the front door), `party` (party id), `panic` true, `duty` true (working in a visible venue). Objects: `fire` 0..100. Top level: `parties:[{id,kind,lot,on}]` while one is planned or on (`on` false = planned). `dying` true = can still be pleaded for. `bus` true (always with `out`) = riding between lots: do not draw them, `x`,`z` still move.
 
 ## New events
 | k | fields | use |
@@ -251,7 +251,7 @@ People: `guest` (lot id they are visiting), `door` true (waiting at the front do
 | `plea` | who, until, cause | a dying person may be pleaded for once |
 | `fire` / `alarm` / `fire_out` | object, lot / lot / object, lot, by | |
 | `news` | kind, text, who, home | town paper |
-| `moved_in` / `moved_out` | home, lot | rebuild people list |
+| `moved_in` / `moved_out` | home, lot, who? | rebuild people list. `who` without a new household = a lodger joined `home` |
 
 ## New queries
 - `{"q":"town"}` → `{name, clock, population, homes, empty_lots:[ids], venues:[{lot,kind,name,open,hours,days,staff:[ids],here:[ids]}]}`.
@@ -260,7 +260,7 @@ People: `guest` (lot id they are visiting), `door` true (waiting at the front do
 - `{"q":"parties"}` → `{kinds:[{id,name,desc,cost,hours,guests:[min,max],goals:[{id,text,points}],tiers,where:[lot kinds],needs}], list:[{id,kind,name,host,lot,guests,start,end,state,score,goals:[{id,text,got,need,done,points}],tier}]}`.
 - `{"q":"contacts","person":114}` → people this one can call: `[{id,name,label,friend,romance,where,can:{invite,date,stay,travel},why}]`.
 - `{"q":"casts"}`, `{"q":"blueprints"}` → what can be imported: `[{id,name,about,people|size}]`.
-- `person` gains `guest:{lot,host,until,stay}|null`, `party`, `birthday` (true: candles today), `dying` (tick it ends)|null, `exes:[ids]`, `retired`.
+- `person` gains `guest:{lot,host,until,stay}|null`, `party`, `birthday` (true: candles today), `dying` (tick it ends)|null, `exes:[ids]`, `retired` + `pension` (per day), `adopting` (tick the child comes, 0 = no), `gone` (moved away from town).
 - `home` gains `pantry` (groceries in stock, money worth), `guests:[ids]`.
 
 ## New commands
@@ -280,7 +280,23 @@ People: `guest` (lot id they are visiting), `door` true (waiting at the front do
 {"cmd":"retire","person":114}
 {"cmd":"settings","ageing":1.0,"neighbours":true,"fires":true}
 {"cmd":"import_cast","cast":"harbour_folk","file":null,"homes":{}}
-{"cmd":"import_household","file":{}}      {"cmd":"import_lot","file":{},"lot":5}
+{"cmd":"import_household","file":{},"lot":0}      {"cmd":"import_lot","file":{},"lot":5}
 {"cmd":"extinguish","person":114,"object":18}
 ```
 `invite` with `lot` 0 or left out = to my home; another lot = meet there; `stay` = until tomorrow. Dates are parties of kind `date` with one guest. `lot` 0 in `host_party` = at home. Queries `{"q":"export_household","home":113}` and `{"q":"export_lot","lot":1}` give files that the import commands take.
+
+Answers: `host_party` `{"party":300}`; `import_household` `{"home","lot","people"}` (`lot` 0 = the first free home); `import_cast` `{"homes":[...],"left_out":[names of households for which no home was free]}`; `homes` = household name → lot id for those who should live somewhere special. A cast file has the form of `data/casts/harbour_folk.json`. A refused file is refused whole, with a reason for the player.
+
+**Things in use.** A player order for an object somebody else is using waits in line for up to two hours. The menu shows it `enabled:true` with `hint` = "Dele is using it; they will wait". A chat ordered with a busy person waits up to 50 minutes. Lines asked for with `social` are not lost when the other one walks off: they are said at the next chance.
+
+## Replays
+`data/replays/*.json`: `normal_morning`, `dinner_party`, `breakup`, `promotion`, `crowded_kitchen`. For playing one, only the generated fields matter:
+```json
+{"id":"breakup","name":"It is over","desc":"...","world":"alderwick","seed":3,
+ "start":10800,"length":2100,
+ "commands":[{"tick":3600,"cmd":{"cmd":"settings","active":1137}}],
+ "camera":[{"tick":10800,"lot":662,"follow":1138,"yaw":0.8,"pitch":0.6,"dist":8}],
+ "milestones":[{"tick":11201,"text":"Priya starts it","event":{"k":"say","social":"argue","who":1138}}],
+ "hash":"1509004cf61c42f8"}
+```
+`world` = file in `data/worlds/` without ending; angles are radians; `hash` is hexadecimal. Load the world with `seed`, step to `start` unseen (commands before it included, each at its own tick), then show `length` ticks. `hash` = `aw_hash` at the end. `script`, `views`, `expect`, `from`, `to` are the source these come from: edit them, then `simcli replay breakup --record`. `simcli replay all` checks all of them. Any change of rules or data asks for a new recording.
