@@ -177,7 +177,7 @@ def _(o):
     if fine():
         q = [r[4] for r in rings]
         b.add(sweep(A(q) + [0, .002, 0], .006, 6, 'fabric:second'))
-    o.part('prop_seat').add(pillow(.36, .13, .26, 'fabric:second').rot(-72).at(.03, .49, .05))
+    o.part('prop_seat').add(pillow(.36, .13, .26, 'fabric:second').rot(-70).at(.03, .49, .11))
 
 
 def sofa(o, W, H, D, seats, armw, legs='wood:dark', bed=False):

@@ -1,0 +1,425 @@
+//! The long arc: birthdays, couples having children, adoption, death, grief, who inherits, who lives where.
+use crate::defs::*;
+use crate::keys::*;
+use crate::math::*;
+use crate::person::*;
+use crate::place::Object;
+use crate::state::*;
+use serde_json::{json, Value};
+
+impl World {
+    fn age_rate(&self) -> f32 {
+        match self.settings.lifespan.as_str() {
+            "short" => 2.0,
+            "long" => 0.35,
+            "off" => 0.0,
+            _ => 1.0,
+        }
+    }
+
+    /// Once a day: ageing, babies due, illness of old age.
+    pub fn day_life(&mut self, d: &Defs) {
+        let rate = self.age_rate();
+        for pid in self.people.iter().filter(|p| !p.dead).map(|p| p.id).collect::<Vec<_>>() {
+            let p = self.pm(pid);
+            p.age += rate;
+            let (stage, age, span) = (p.stage, p.age, p.lifespan);
+            if stage == Stage::Elder {
+                if age >= span && rate > 0.0 && self.settings.death {
+                    self.die(d, pid, "old age");
+                } else if age >= span - 1.0 && rate > 0.0 {
+                    let s = format!("{} is feeling very old and rather peaceful.", self.p(pid).first);
+                    self.notice("danger", pid, s);
+                }
+            } else if age >= d.stages[stage as usize].days {
+                self.birthday(d, pid);
+            }
+        }
+    }
+
+    /// Move on to the next stage of life.
+    pub fn birthday(&mut self, d: &Defs, pid: u32) {
+        let Some(next) = self.p(pid).stage.next() else { return };
+        let span = d.stages[Stage::Elder as usize].days + self.rng.range(-4.0, 8.0);
+        let p = self.pm(pid);
+        let was_baby = p.stage == Stage::Baby;
+        p.stage = next;
+        p.age = 0.0;
+        p.lifespan = span;
+        p.carrier = 0;
+        if was_baby {
+            p.next = 0;
+        }
+        // Growing up shapes character.
+        let want = d.stages[next as usize].traits;
+        while self.p(pid).traits.len() < want {
+            let Some(t) = self.random_trait(d, &self.p(pid).traits.clone()) else { break };
+            self.pm(pid).traits.push(t);
+        }
+        self.refresh_person(d, pid);
+        self.enrol(d, pid);
+        let name = d.stages[next as usize].name.to_lowercase();
+        let first = self.p(pid).first.clone();
+        self.notice("birthday", pid, format!("Happy birthday, {first}! Now a {name}."));
+        self.write_diary(pid, 4, format!("Birthday. I am a {name} now. I checked in the mirror and it seems to be true."));
+        self.buff(d, pid, d.buff("birthday"), 0, "");
+        self.event(json!({"t": self.tick, "k": "birthday", "who": pid, "stage": next.id()}));
+        self.mark_id(pid);
+    }
+
+    pub fn random_trait(&mut self, d: &Defs, have: &[TraitKey]) -> Option<TraitKey> {
+        for _ in 0..60 {
+            let k = TraitKey(self.rng.below(d.traits.len()) as u16);
+            if !have.contains(&k) && !have.iter().any(|h| d.traits[h.i()].excludes.contains(&k)) {
+                return Some(k);
+            }
+        }
+        None
+    }
+
+    /// Two grown-ups decide to have a child: a pregnancy if that is possible for them, else adoption.
+    pub fn try_for_baby(&mut self, d: &Defs, a: u32, b: u32) {
+        let home = self.p(a).home;
+        if self.p(b).home != home || self.homes.get(home).is_none_or(|h| h.members.len() >= 8) {
+            return;
+        }
+        if self.p(a).due != 0 || self.p(b).due != 0 {
+            return;
+        }
+        let (pa, pb) = (self.p(a).pronoun.clone(), self.p(b).pronoun.clone());
+        let carrier = match (pa.as_str(), pb.as_str()) {
+            ("she", "he") => a,
+            ("he", "she") => b,
+            _ => 0,
+        };
+        let days = d.tune("pregnancy_days", 3.0);
+        let who = if carrier != 0 { carrier } else { a };
+        if self.p(who).stage == Stage::Elder && carrier != 0 {
+            return;
+        }
+        let other = if who == a { b } else { a };
+        let due = self.tick + (days * 14_400.0) as u32;
+        let p = self.pm(who);
+        p.due = due;
+        p.other_parent = other;
+        let (n, m) = (self.p(who).first.clone(), self.p(other).first.clone());
+        let text = if carrier != 0 {
+            format!("{n} and {m} are expecting a baby!")
+        } else {
+            format!("{n} and {m} have been approved to adopt!")
+        };
+        self.notice("baby", who, text);
+        for x in [who, other] {
+            self.buff(d, x, d.buff("expecting"), if x == who { other } else { who }, "");
+            self.write_diary(x, 5, "We are going to be parents. I have bought a very small hat.".into());
+        }
+    }
+
+    /// Called every minute for people with a due date.
+    pub fn check_due(&mut self, d: &Defs, pid: u32) {
+        let p = self.p(pid);
+        if p.due == 0 || self.tick < p.due || p.out || p.asleep {
+            return;
+        }
+        let other = p.other_parent;
+        let q = self.pm(pid);
+        q.due = 0;
+        q.other_parent = 0;
+        let id = self.make_child(d, pid, other);
+        let (n, baby) = (self.p(pid).first.clone(), self.p(id).first.clone());
+        self.count.births += 1;
+        self.notice("baby", id, format!("{n}'s family has a new member: {baby}!"));
+        for x in [pid, other] {
+            if x != 0 && self.people.get(x).is_some_and(|p| !p.dead) {
+                self.buff(d, x, d.buff("new_baby"), id, "");
+                self.write_diary(x, 5, format!("{baby} is here. Seven pounds of opinions."));
+            }
+        }
+        self.event(json!({"t": self.tick, "k": "born", "who": id, "parents": [pid, other]}));
+    }
+
+    /// A baby with a face from both parents.
+    fn make_child(&mut self, d: &Defs, a: u32, b: u32) -> u32 {
+        let pro = if self.rng.chance(0.5) { "she" } else { "he" };
+        let list = if pro == "she" { &d.people_names.she } else { &d.people_names.he };
+        let first = self.rng.pick(list).cloned().unwrap_or("Sam".into());
+        let la = self.p(a).appearance.clone();
+        let lb = self.people.get(b).map(|p| p.appearance.clone()).unwrap_or(Value::Null);
+        let looks = self.blend(&la, &lb);
+        let id = self.new_id();
+        let pa = self.p(a);
+        let (lot, l, at, home, last) = (pa.lot, pa.l, pa.pos(), pa.home, pa.last.clone());
+        let mut p = Person {
+            id,
+            first,
+            last,
+            pronoun: pro.into(),
+            home,
+            stage: Stage::Baby,
+            appearance: looks,
+            outfit: "everyday".into(),
+            lot,
+            l,
+            x: at.x,
+            z: at.z,
+            needs: [70.0, 80.0, 90.0, 90.0, 80.0, 80.0],
+            autonomy: 255,
+            mood: d.k.fine,
+            parents: [a, b].iter().copied().filter(|x| *x != 0).collect(),
+            carrier: a,
+            next: self.tick + 10,
+            ..Default::default()
+        };
+        // One trait echoes a parent; the rest is theirs to find.
+        let from = if b != 0 && self.rng.chance(0.5) { b } else { a };
+        if let Some(t) = self.p(from).traits.clone().first() {
+            if !d.traits[t.i()].excludes.is_empty() || self.rng.chance(0.7) {
+                p.traits.push(*t);
+            }
+        }
+        p.likes = vec![if self.rng.chance(0.88) == (pro == "she") { "he".into() } else { "she".into() }];
+        self.add_person(d, p);
+        for x in [a, b] {
+            if let Some(q) = self.people.get_mut(x) {
+                q.children.push(id);
+            }
+            if x != 0 {
+                let r = self.rel_mut(x, id);
+                r.friend = 45.0;
+            }
+        }
+        let h = self.homes.get_mut(home);
+        if let Some(h) = h {
+            h.members.push(id);
+        }
+        self.lay_baby(d, a);
+        id
+    }
+
+    /// Mix two opaque appearance blocks: numbers between the parents, everything else from one of them.
+    fn blend(&mut self, a: &Value, b: &Value) -> Value {
+        match (a, b) {
+            (Value::Object(x), Value::Object(y)) => {
+                let mut out = serde_json::Map::new();
+                for (k, v) in x {
+                    let w = y.get(k).unwrap_or(v);
+                    out.insert(k.clone(), self.blend(v, w));
+                }
+                Value::Object(out)
+            }
+            (Value::Number(x), Value::Number(y)) => {
+                let (x, y) = (x.as_f64().unwrap_or(0.0) as f32, y.as_f64().unwrap_or(0.0) as f32);
+                let t = self.rng.range(0.15, 0.85);
+                let v = x + (y - x) * t + self.rng.range(-0.03, 0.03);
+                json!((v * 1000.0).floor() / 1000.0)
+            }
+            (Value::Null, y) => y.clone(),
+            (x, Value::Null) => x.clone(),
+            (x, y) => {
+                if self.rng.chance(0.5) {
+                    x.clone()
+                } else {
+                    y.clone()
+                }
+            }
+        }
+    }
+
+    /// Put a finished person record into the world.
+    pub fn add_person(&mut self, d: &Defs, mut p: Person) {
+        p.time_use = vec![0; d.activities.len()];
+        p.skills.resize(d.skills.len(), 0.0);
+        let id = p.id;
+        self.people.insert(p);
+        self.spots.clear();
+        for i in 0..self.people.0.len() {
+            self.spots.push(Whereabouts::default());
+            self.mark(i);
+        }
+        self.refresh_person(d, id);
+    }
+
+    pub fn die(&mut self, d: &Defs, pid: u32, cause: &str) {
+        let t = self.tick;
+        if self.p(pid).dead {
+            return;
+        }
+        self.end_action(d, pid, false);
+        self.leave_conv(d, pid);
+        self.release_slot(pid);
+        self.lay_baby(d, pid);
+        *self.count.deaths.entry(cause.to_string()).or_insert(0) += 1;
+        let (lot, at) = (self.home_lot(pid), self.p(pid).pos());
+        let p = self.pm(pid);
+        p.dead = true;
+        p.died = t;
+        p.cause = cause.into();
+        p.queue.clear();
+        p.walk = None;
+        p.shift = None;
+        p.out = false;
+        p.buffs.clear();
+        p.job = None;
+        p.due = 0;
+        let partner = std::mem::take(&mut p.partner);
+        let name = p.name();
+        let first = p.first.clone();
+        self.mark_id(pid);
+        self.event(json!({"t": t, "k": "died", "who": pid, "cause": cause}));
+        self.notice("death", pid, format!("{name} has died of {cause}."));
+        if partner != 0 {
+            self.pm(partner).partner = 0;
+        }
+        // Grief, by closeness.
+        let near: Vec<(u32, f32)> = self
+            .rels
+            .iter()
+            .filter(|r| r.a == pid || r.b == pid)
+            .map(|r| (if r.a == pid { r.b } else { r.a }, r.friend + r.romance.max(0.0)))
+            .collect();
+        for (q, love) in near {
+            if self.people.get(q).is_none_or(|p| p.dead) {
+                continue;
+            }
+            let kin = self.is_kin(q, pid) || q == partner;
+            if kin || love > 45.0 {
+                self.feel(d, q, pid, d.feeling("grieving"), "");
+                self.write_diary(q, 5, format!("{first} is gone. I keep setting one plate too many."));
+            } else if love > 10.0 {
+                self.buff(d, q, d.buff("sad_news"), pid, "");
+            }
+        }
+        self.bury(d, pid, lot, at);
+        // The household carries on; children without a grown-up go to the closest one there is.
+        let home = self.p(pid).home;
+        if let Some(h) = self.homes.get_mut(home) {
+            h.members.retain(|m| *m != pid);
+            let left = h.members.clone();
+            if !left.is_empty() && !left.iter().any(|m| self.p(*m).stage >= Stage::Teen) {
+                for kid in left {
+                    self.find_guardian(d, kid);
+                }
+            }
+        }
+        for o in self.objects.iter_mut() {
+            o.owners.retain(|w| *w != pid);
+        }
+    }
+
+    fn bury(&mut self, d: &Defs, pid: u32, lot: u32, at: V2) {
+        let Some(k) = ObjKey::find(&d.names, "gravestone") else { return };
+        let mut spot = None;
+        for _ in 0..30 {
+            if let Some(x) = self.random_spot(lot, Some(false)) {
+                let clear = self
+                    .objects
+                    .iter()
+                    .all(|o| o.lot != lot || o.level != 0 || o.dist_to(d, x.end) > 0.9 || d.obj(o.def).size[1] < 0.1);
+                if clear && x.l == 0 {
+                    spot = Some(x.end);
+                    break;
+                }
+            }
+        }
+        let Some(at) = spot.or((lot == 0).then_some(at)) else { return };
+        let id = self.new_id();
+        let label = self.p(pid).name();
+        self.objects.insert(Object {
+            id,
+            def: k,
+            lot,
+            x: at.x,
+            z: at.z,
+            swatch: "stone".into(),
+            used: vec![0; d.obj(k).slots.len()],
+            label,
+            ..Default::default()
+        });
+        self.set_state(id, "person", pid as f32);
+        self.rebuild_lot(d, lot);
+        self.rev += 1;
+    }
+
+    fn find_guardian(&mut self, d: &Defs, kid: u32) {
+        let from = self.p(kid).home;
+        let mut best: Option<(f32, u32)> = None;
+        for q in self.people.iter() {
+            if q.dead || !q.stage.grown() || q.home == from || q.home == 0 {
+                continue;
+            }
+            if self.homes.get(q.home).is_none_or(|h| h.members.len() >= 8 || h.lot == 0) {
+                continue;
+            }
+            let s = self.friend(kid, q.id) + if self.is_kin(kid, q.id) { 200.0 } else { 0.0 };
+            if best.is_none_or(|b| s > b.0) {
+                best = Some((s, q.home));
+            }
+        }
+        if let Some((_, h)) = best {
+            self.move_person(d, kid, h);
+            let s = format!("{} has gone to live with the {} household.", self.p(kid).first, self.homes.get(h).unwrap().name);
+            self.notice("family", kid, s);
+        }
+    }
+
+    /// Change household. The body walks over (or starts there, if away).
+    pub fn move_person(&mut self, d: &Defs, pid: u32, home: u32) {
+        let old = self.p(pid).home;
+        if old == home || self.homes.get(home).is_none() {
+            return;
+        }
+        if let Some(h) = self.homes.get_mut(old) {
+            h.members.retain(|m| *m != pid);
+        }
+        self.homes.get_mut(home).unwrap().members.push(pid);
+        self.pm(pid).home = home;
+        for o in self.objects.iter_mut() {
+            o.owners.retain(|w| *w != pid);
+        }
+        // Whoever moves out last brings the savings along.
+        let last = self.homes.get(old).is_some_and(|h| h.members.is_empty());
+        if last {
+            let funds = self.homes.get(old).unwrap().funds;
+            if funds > 0 {
+                self.homes.get_mut(old).unwrap().funds = 0;
+                self.money(home, funds, "savings brought along");
+            }
+        }
+        if self.p(pid).stage == Stage::Baby {
+            let lot = self.homes.get(home).unwrap().lot;
+            if let Some(x) = self.random_spot(lot, Some(true)) {
+                let p = self.pm(pid);
+                (p.lot, p.l, p.x, p.z, p.carrier) = (lot, x.l, x.end.x, x.end.z, 0);
+                self.mark_id(pid);
+            }
+        } else if self.p(pid).lot != self.home_lot(pid) && !self.p(pid).out {
+            self.send_home(d, pid);
+        }
+        self.event(json!({"t": self.tick, "k": "moved", "who": pid, "home": home}));
+    }
+
+    /// A couple shares a roof: the smaller household joins the bigger one, bringing its children.
+    pub fn move_together(&mut self, d: &Defs, a: u32, b: u32) {
+        let (ha, hb) = (self.p(a).home, self.p(b).home);
+        if ha == hb {
+            return;
+        }
+        let size = |w: &World, h: u32| w.homes.get(h).map(|h| h.members.len()).unwrap_or(0);
+        let (stay, go) = if size(self, ha) >= size(self, hb) { (a, b) } else { (b, a) };
+        let (to, from) = (self.p(stay).home, self.p(go).home);
+        let kids: Vec<u32> = self
+            .homes
+            .get(from)
+            .map(|h| h.members.iter().copied().filter(|m| self.p(*m).parents.contains(&go) && !self.p(*m).stage.grown()).collect())
+            .unwrap_or_default();
+        if size(self, to) + 1 + kids.len() > 8 {
+            return;
+        }
+        self.move_person(d, go, to);
+        for k in kids {
+            self.move_person(d, k, to);
+        }
+        let (n, m) = (self.p(go).first.clone(), self.p(stay).first.clone());
+        self.notice("family", go, format!("{n} has moved in with {m}."));
+    }
+}

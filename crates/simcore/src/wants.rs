@@ -1,0 +1,125 @@
+//! Small wishes: up to three per person, noticed as they come true, paid in sparks.
+use crate::defs::*;
+use crate::keys::*;
+use crate::person::*;
+use crate::state::World;
+use serde_json::json;
+
+const WANTS: usize = 3;
+
+impl World {
+    /// Fill empty wish places. Called now and then.
+    pub fn new_wants(&mut self, d: &Defs, pid: u32) {
+        let t = self.tick;
+        let p = self.p(pid);
+        if p.dead || p.out || p.asleep || p.stage <= Stage::Toddler {
+            return;
+        }
+        // Old unpinned wishes fade.
+        self.pm(pid).wants.retain(|w| w.pinned || t - w.since < 3 * 14_400);
+        if self.p(pid).wants.len() >= WANTS {
+            return;
+        }
+        let p = self.p(pid);
+        let mut w = vec![0.0; d.wants.len()];
+        for (i, def) in d.wants.iter().enumerate() {
+            let k = WantKey(i as u16);
+            if p.wants.iter().any(|x| x.def == k) || !self.all_met(d, pid, Target::None, &def.when) {
+                continue;
+            }
+            if let Goal::Promotion = def.goal {
+                if p.job.is_none() {
+                    continue;
+                }
+            }
+            let mut x = def.weight;
+            for tr in &p.traits {
+                x *= def.traits.get(tr).copied().unwrap_or(1.0);
+            }
+            w[i] = x;
+        }
+        if let Some(i) = self.rng.weighted(&w) {
+            self.pm(pid).wants.push(Want { def: WantKey(i as u16), got: 0, who: 0, pinned: false, since: t });
+            self.event(json!({"t": t, "k": "want", "who": pid, "id": d.wants[i].id, "text": d.wants[i].text}));
+        }
+    }
+
+    /// Add progress to every wish the test accepts.
+    fn advance(&mut self, d: &Defs, pid: u32, test: impl Fn(&Goal) -> Option<u32>) {
+        let Some(p) = self.people.get_mut(pid) else { return };
+        if p.wants.is_empty() {
+            return;
+        }
+        let mut won = vec![];
+        for w in &mut p.wants {
+            let def = &d.wants[w.def.i()];
+            if let Some(n) = test(&def.goal) {
+                w.got += n;
+                let need = match &def.goal {
+                    Goal::Do { times, .. } | Goal::Say { times, .. } => *times,
+                    Goal::Earn { amount } => *amount as u32,
+                    _ => 1,
+                };
+                if w.got >= need {
+                    won.push(w.def);
+                }
+            }
+        }
+        p.wants.retain(|w| !won.contains(&w.def));
+        for k in won {
+            let def = &d.wants[k.i()];
+            let pay = def.sparks.max(10);
+            self.pm(pid).sparks += pay;
+            self.event(json!({"t": self.tick, "k": "want_done", "who": pid, "id": def.id, "text": def.text, "sparks": pay}));
+            self.buff(d, pid, d.buff("wish_granted"), 0, &def.text.to_lowercase());
+        }
+    }
+
+    pub fn want_done(&mut self, d: &Defs, pid: u32, act: ActKey, activity: ActivityKey) {
+        self.advance(d, pid, |g| match g {
+            Goal::Do { interaction, activity: a, .. } => (*interaction == act || *a == activity).then_some(1),
+            _ => None,
+        });
+    }
+    pub fn want_said(&mut self, d: &Defs, pid: u32, s: SocialKey, tone: &str, landed: bool, _to: u32) {
+        if !landed {
+            return;
+        }
+        self.advance(d, pid, |g| match g {
+            Goal::Say { tone: t, social, .. } => (*social == s || (social.is_none() && t == tone)).then_some(1),
+            _ => None,
+        });
+    }
+    pub fn want_learn(&mut self, d: &Defs, pid: u32, s: SkillKey) {
+        self.advance(d, pid, |g| match g {
+            Goal::Learn { skill } => (skill.is_none() || *skill == s).then_some(1),
+            _ => None,
+        });
+    }
+    pub fn want_mood(&mut self, d: &Defs, pid: u32, m: MoodKey) {
+        self.advance(d, pid, |g| matches!(g, Goal::Mood { mood } if *mood == m).then_some(1));
+    }
+    pub fn want_friend(&mut self, d: &Defs, pid: u32, f: f32) {
+        self.advance(d, pid, |g| matches!(g, Goal::Befriend { value } if f >= *value).then_some(1));
+    }
+    pub fn want_earn(&mut self, d: &Defs, pid: u32, amount: i32) {
+        self.advance(d, pid, |g| matches!(g, Goal::Earn { .. }).then_some(amount.max(0) as u32));
+    }
+    pub fn want_promo(&mut self, d: &Defs, pid: u32) {
+        self.advance(d, pid, |g| matches!(g, Goal::Promotion).then_some(1));
+    }
+    pub fn want_own(&mut self, d: &Defs, home: u32, obj: ObjKey) {
+        let Some(h) = self.homes.get(home) else { return };
+        for m in h.members.clone() {
+            self.advance(d, m, |g| matches!(g, Goal::Own { tag } if d.obj(obj).has(*tag)).then_some(1));
+        }
+    }
+
+    /// Does a wish lean towards this interaction? Used by the wits.
+    pub fn wished(&self, d: &Defs, pid: u32, act: ActKey, activity: ActivityKey) -> bool {
+        self.p(pid).wants.iter().any(|w| match &d.wants[w.def.i()].goal {
+            Goal::Do { interaction, activity: a, .. } => *interaction == act || *a == activity,
+            _ => false,
+        })
+    }
+}

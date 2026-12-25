@@ -1,0 +1,481 @@
+//! Work and school: getting there, being there, performance, promotion, dismissal, homework.
+use crate::clock::*;
+use crate::defs::*;
+use crate::exec::Flow;
+use crate::keys::*;
+use crate::math::*;
+use crate::person::*;
+use crate::state::World;
+use serde_json::json;
+
+fn shift_minutes(h: [f32; 2]) -> u32 {
+    let span = if h[1] > h[0] { h[1] - h[0] } else { h[1] + 24.0 - h[0] };
+    (span * 60.0) as u32
+}
+
+impl World {
+    pub fn rank<'a>(&self, d: &'a Defs, j: &Job) -> &'a RankDef {
+        let c = &d.careers[j.career.i()];
+        &c.ranks[j.rank.min(c.ranks.len() - 1)]
+    }
+
+    pub fn hire(&mut self, d: &Defs, pid: u32, career: CareerKey) -> Result<(), String> {
+        let c = d.careers.get(career.i()).ok_or("There is no such job")?;
+        let p = self.p(pid);
+        let ok = match c.kind.as_str() {
+            "school" => matches!(p.stage, Stage::Child | Stage::Teen),
+            "teen" => p.stage >= Stage::Teen,
+            _ => p.stage.grown(),
+        };
+        if !ok {
+            return Err(format!("{} is the wrong age for that", p.first));
+        }
+        if p.job.as_ref().is_some_and(|j| j.career == career) {
+            return Err(format!("{} already works there", p.first));
+        }
+        let (t, today) = (self.tick, day(self.tick));
+        let start = c.ranks[0].hours[0];
+        // Starting tomorrow if today's shift has begun.
+        let last = if self.hour() + 1.5 > start { today } else { today.wrapping_sub(1) };
+        self.pm(pid).job = Some(Job {
+            career,
+            rank: 0,
+            performance: 45.0,
+            hired: t,
+            last_day: last,
+            warnings: 0,
+            task: 0.0,
+            until: 0,
+            came: 0,
+            leave: 2,
+            homework: 0.0,
+        });
+        self.event(json!({"t": t, "k": "hired", "who": pid, "career": c.id, "title": c.ranks[0].title}));
+        if c.kind != "school" {
+            let text = format!("{} starts as {} ({}).", self.p(pid).first, c.ranks[0].title, c.name);
+            self.notice("job", pid, text);
+            self.write_diary(pid, 3, format!("I have a job! {}. I practised saying it in the mirror.", c.ranks[0].title));
+        }
+        Ok(())
+    }
+
+    pub fn quit(&mut self, d: &Defs, pid: u32) -> Result<(), String> {
+        let j = self.p(pid).job.clone().ok_or("There is no job to quit")?;
+        let c = &d.careers[j.career.i()];
+        if c.kind == "school" {
+            return Err("School is not optional".into());
+        }
+        if j.until != 0 {
+            return Err("Not in the middle of a shift".into());
+        }
+        self.pm(pid).job = None;
+        self.write_diary(pid, 3, format!("I quit {}. The badge is still in my pocket.", c.name));
+        let text = format!("{} has left {}.", self.p(pid).first, c.name);
+        self.notice("job", pid, text);
+        Ok(())
+    }
+
+    /// The lot where this career works, if the town has one.
+    pub fn workplace(&self, d: &Defs, career: CareerKey) -> u32 {
+        let v = &d.careers[career.i()].venue;
+        self.lots.iter().find(|l| l.kind == *v).map(|l| l.id).unwrap_or(0)
+    }
+
+    /// Once a minute for everyone with a job: wake up, set off, or be marked absent.
+    pub fn job_minute(&mut self, d: &Defs, pid: u32) {
+        let t = self.tick;
+        let p = self.p(pid);
+        let j = p.job.as_ref().unwrap();
+        if j.until != 0 {
+            return;
+        }
+        let today = day(t);
+        if j.last_day == today {
+            return;
+        }
+        let r = self.rank(d, j);
+        if !r.days.contains(&weekday(t)) {
+            return;
+        }
+        let start = (r.hours[0] * 60.0) as i32;
+        let now = minute(t) as i32;
+        let school = d.careers[j.career.i()].kind == "school";
+        let lead = d.tune("commute_minutes", 25.0) as i32;
+        let away = p.out;
+        if away {
+            return;
+        }
+        // The alarm clock.
+        if p.asleep && now >= start - 80 && now < start && p.needs[1] > 30.0 {
+            self.interrupt(d, pid);
+            if self.p(pid).needs[1] < 55.0 {
+                self.buff(d, pid, d.buff("groggy"), 0, "");
+            }
+            return;
+        }
+        let act = d.act_named(if school { "go_to_school" } else { "go_to_work" });
+        let Some(act) = act else { return };
+        if now >= start - lead && now < start + 150 {
+            let p = self.p(pid);
+            if p.acting() == Some(act) || p.queue.iter().any(|o| o.act == act) {
+                return;
+            }
+            let id = self.new_id();
+            self.pm(pid).queue.insert(0, Order { id, act, source: Source::Duty, ..Default::default() });
+            // Drop what they chose themselves; finish what the player asked for.
+            if self.p(pid).mode() == Source::Auto && self.p(pid).pair == 0 {
+                self.interrupt(d, pid);
+            }
+        } else if now >= start + 150 {
+            let j = self.pm(pid).job.as_mut().unwrap();
+            j.last_day = today;
+            if j.leave > 0 && !school {
+                j.leave -= 1;
+                let s = format!("{} missed work and used a day off.", self.p(pid).first);
+                self.notice("job", pid, s);
+                return;
+            }
+            self.pm(pid).job.as_mut().unwrap().performance -= 14.0;
+            let place = if school { "school" } else { "work" };
+            let s = format!("{} did not turn up at {place}.", self.p(pid).first);
+            self.notice("job", pid, s);
+            self.buff(d, pid, d.buff("skipped_work"), 0, "");
+            self.judge(d, pid);
+        }
+    }
+
+    /// The step behind "go to work" and "go to school": commute, be away (or work at the venue), come home.
+    pub fn commute(&mut self, d: &Defs, pid: u32, phase: u8) -> Flow {
+        let t = self.tick;
+        let Some(j) = self.p(pid).job.clone() else { return Flow::Fail("there is no job to go to".into()) };
+        let venue = self.workplace(d, j.career);
+        match phase {
+            0 => {
+                if let Some(end) = self.rise(d, pid) {
+                    self.set_phase(pid, 1);
+                    return Flow::Wait(end);
+                }
+                self.commute(d, pid, 1)
+            }
+            1 => {
+                let dest = if venue != 0 {
+                    self.random_spot(venue, Some(true)).or_else(|| self.random_spot(venue, None))
+                } else {
+                    let lot = if self.p(pid).lot != 0 { self.p(pid).lot } else { self.home_lot(pid) };
+                    self.lot(lot).map(|l| l.gate_world()).and_then(|g| self.stand_by(pid, lot, 0, g, 1.2))
+                };
+                self.pm(pid).outfit = "work".into();
+                match dest {
+                    Some(x) if self.walk_to(d, pid, x) => {
+                        self.release_slot(pid);
+                        self.set_phase(pid, 2);
+                        Flow::Walk
+                    }
+                    // Walled in? They still have to go.
+                    _ => {
+                        self.set_phase(pid, 2);
+                        Flow::Wait(t + 5)
+                    }
+                }
+            }
+            2 => {
+                let r = self.rank(d, &j);
+                let mins = shift_minutes(r.hours);
+                let start = (r.hours[0] * 60.0) as u32;
+                let now = minute(t);
+                let late = now.saturating_sub(start).min(mins);
+                let left = if now < start { mins + (start - now) } else { mins - late };
+                let end = t + left * 10;
+                let today = day(t);
+                let p = self.pm(pid);
+                let j = p.job.as_mut().unwrap();
+                j.until = end;
+                j.came = t;
+                j.last_day = today;
+                if late > 12 {
+                    j.performance -= 3.0 + late as f32 * 0.03;
+                }
+                self.event(json!({"t": t, "k": "work_start", "who": pid}));
+                if venue != 0 {
+                    // Hand over to visible work; the shift ends through `shift_check`.
+                    return Flow::Next;
+                }
+                let p = self.pm(pid);
+                p.out = true;
+                self.mark_id(pid);
+                self.set_phase(pid, 3);
+                Flow::Wait(end)
+            }
+            _ => {
+                if t < j.until {
+                    return Flow::Wait(j.until);
+                }
+                self.come_back(d, pid);
+                self.end_shift(d, pid);
+                Flow::Next
+            }
+        }
+    }
+
+    /// Reappear at the gate of one's home.
+    pub fn come_back(&mut self, d: &Defs, pid: u32) {
+        let lot = self.home_lot(pid);
+        let p = self.pm(pid);
+        p.out = false;
+        p.outfit = "everyday".into();
+        if let Some(l) = self.lot(lot) {
+            let g = l.gate_world();
+            let spot = self.stand_by(0, lot, 0, g, 1.2).map(|x| x.end).unwrap_or(g);
+            let p = self.pm(pid);
+            (p.lot, p.l, p.x, p.z) = (lot, 0, spot.x, spot.z);
+        }
+        self.mark_id(pid);
+        let _ = d;
+    }
+
+    /// Needs while away: there is a canteen, a bathroom, and people.
+    pub fn out_minute(&mut self, _d: &Defs, pid: u32) {
+        let t = self.tick;
+        let p = self.pm(pid);
+        p.needs[2] = p.needs[2].max(45.0);
+        p.needs[5] = (p.needs[5] + 0.12).min(100.0);
+        let h = hour(t);
+        if (12.0..13.0).contains(&h) || (18.0..18.5).contains(&h) || p.needs[0] < 25.0 {
+            p.needs[0] = (p.needs[0] + 1.0).min(85.0);
+        }
+    }
+
+    /// At a visible workplace: end the shift when its time is up. True while still on duty.
+    pub fn on_shift(&mut self, d: &Defs, pid: u32) -> bool {
+        let t = self.tick;
+        let Some(j) = &self.p(pid).job else { return false };
+        if j.until == 0 {
+            return false;
+        }
+        if t < j.until {
+            return true;
+        }
+        self.pm(pid).outfit = "everyday".into();
+        self.end_shift(d, pid);
+        if let Some(k) = d.act_named("go_home") {
+            let id = self.new_id();
+            self.pm(pid).queue.push(Order { id, act: k, source: Source::Duty, ..Default::default() });
+        }
+        false
+    }
+
+    /// Pay, performance, a story to tell.
+    fn end_shift(&mut self, d: &Defs, pid: u32) {
+        let t = self.tick;
+        let p = self.p(pid);
+        let j = p.job.clone().unwrap();
+        let c = &d.careers[j.career.i()];
+        let r = self.rank(d, &j);
+        let hours = (t - j.came) as f32 / TICKS_PER_HOUR as f32;
+        let school = c.kind == "school";
+        let feel = d.moods[p.mood.i()].feel.as_str();
+        let mut perf = 3.5;
+        if p.mood == c.mood {
+            perf += 3.5 + 1.5 * p.ms as f32;
+        } else if feel == "good" {
+            perf += 2.0;
+        } else if feel == "bad" {
+            perf -= 2.5 + p.ms as f32;
+        }
+        if p.needs[1] < 25.0 {
+            perf -= 3.0;
+        }
+        let done = clamp01(j.task / c.task.minutes);
+        perf += 7.0 * done - 1.0;
+        for tr in &p.traits {
+            perf += d.traits[tr.i()].work;
+        }
+        if school && j.homework > 0.0 {
+            perf -= 6.0;
+        }
+        perf += self.rng.range(-2.5, 3.0);
+        // Skills asked for by the next step make the work go well.
+        for (s, l) in &r.needs {
+            perf += if p.skill(*s) >= *l { 1.2 } else { 0.0 };
+        }
+        let pay = (r.pay * hours + 0.5) as i32;
+        let p = self.pm(pid);
+        let job = p.job.as_mut().unwrap();
+        job.performance = (job.performance + perf).min(100.0);
+        job.until = 0;
+        job.task = 0.0;
+        if school {
+            job.homework = 45.0;
+        }
+        if !school && pay > 0 {
+            self.earn(d, pid, pay, "wages");
+        }
+        self.event(json!({"t": t, "k": "work_end", "who": pid, "pay": pay, "performance": self.p(pid).job.as_ref().unwrap().performance}));
+        let b = if perf >= 8.0 {
+            "good_shift"
+        } else if perf <= -1.0 {
+            "bad_shift"
+        } else {
+            "shift_done"
+        };
+        let what = if school { "school" } else { "work" };
+        self.buff(d, pid, d.buff(b), 0, what);
+        if let Some(a) = self.rng.pick(&c.anecdotes).cloned() {
+            let s = self.fill(d, pid, 0, &a);
+            self.write_diary(pid, 1, s);
+        }
+        if school {
+            self.practise(d, pid, d.skill("logic"), 22.0);
+            self.practise(d, pid, d.skill("writing"), 12.0);
+        } else if let Some(s) = r.needs.keys().next() {
+            self.practise(d, pid, *s, 14.0);
+        }
+        self.judge(d, pid);
+    }
+
+    /// Promotion, warning, demotion, dismissal.
+    fn judge(&mut self, d: &Defs, pid: u32) {
+        let p = self.p(pid);
+        let Some(j) = p.job.clone() else { return };
+        let c = &d.careers[j.career.i()];
+        let first = p.first.clone();
+        let school = c.kind == "school";
+        if j.performance >= 100.0 {
+            let ready = self.rank(d, &j).needs.iter().all(|(s, l)| p.skill(*s) >= *l);
+            if j.rank + 1 < c.ranks.len() && ready {
+                let next = &c.ranks[j.rank + 1];
+                let bonus = if school { 25 } else { (next.pay * 8.0) as i32 };
+                let job = self.pm(pid).job.as_mut().unwrap();
+                job.rank += 1;
+                job.performance = 40.0;
+                job.warnings = 0;
+                job.leave = (job.leave + 1).min(20);
+                self.count.promotions += 1;
+                self.earn(d, pid, bonus, if school { "good marks" } else { "promotion bonus" });
+                self.event(json!({"t": self.tick, "k": "promoted", "who": pid, "title": next.title, "bonus": bonus}));
+                self.notice("job", pid, format!("{first} is now {} in {}. Bonus: {bonus}.", next.title, c.name));
+                self.write_diary(pid, 4, format!("Promoted to {}. I told the mirror first.", next.title));
+                self.buff(d, pid, d.buff("promoted"), 0, &next.title);
+                self.want_promo(d, pid);
+            }
+            return;
+        }
+        if j.performance > 0.0 {
+            return;
+        }
+        let job = self.pm(pid).job.as_mut().unwrap();
+        job.warnings += 1;
+        let w = job.warnings;
+        job.performance = 22.0;
+        if school {
+            if job.rank > 0 {
+                job.rank -= 1;
+            }
+            self.notice("job", pid, format!("{first}'s marks are slipping."));
+            self.buff(d, pid, d.buff("told_off"), 0, "school");
+            return;
+        }
+        if w < 2 {
+            self.notice("job", pid, format!("{first} got a warning at work."));
+            self.buff(d, pid, d.buff("told_off"), 0, "work");
+            self.write_diary(pid, 2, "Had a Conversation with the boss. The capital C was audible.".into());
+        } else if j.rank > 0 {
+            job.rank -= 1;
+            job.warnings = 0;
+            job.performance = 35.0;
+            let title = c.ranks[j.rank - 1].title.clone();
+            self.notice("job", pid, format!("{first} was demoted to {title}."));
+            self.write_diary(pid, 3, format!("I am {title} again. I have kept the business cards for bookmarks."));
+            self.buff(d, pid, d.buff("demoted"), 0, "");
+        } else {
+            self.pm(pid).job = None;
+            self.count.fired += 1;
+            self.event(json!({"t": self.tick, "k": "fired", "who": pid, "career": c.id}));
+            self.notice("job", pid, format!("{first} was let go by {}.", c.name));
+            self.write_diary(pid, 4, format!("They let me go. {} will have to manage without my jokes.", c.name));
+            self.buff(d, pid, d.buff("fired"), 0, "");
+        }
+    }
+
+    /// Time spent on the daily task counts, and so does the kind of practice the next rank asks for.
+    pub fn job_task(&mut self, d: &Defs, pid: u32, act: ActKey, activity: ActivityKey, minutes: f32) {
+        let Some(j) = &self.p(pid).job else { return };
+        let task = &d.careers[j.career.i()].task;
+        if task.interactions.contains(&act) || task.activities.contains(&activity) {
+            self.pm(pid).job.as_mut().unwrap().task += minutes;
+        }
+    }
+
+    /// Jobs one could take, best suited first.
+    pub fn job_offers(&self, d: &Defs, pid: u32) -> Vec<(CareerKey, f32)> {
+        let p = self.p(pid);
+        let mut l: Vec<(CareerKey, f32)> = vec![];
+        for (i, c) in d.careers.iter().enumerate() {
+            let fits = match c.kind.as_str() {
+                "school" => false,
+                "teen" => p.stage == Stage::Teen || p.stage == Stage::Elder,
+                _ => p.stage.grown(),
+            };
+            if !fits || p.job.as_ref().is_some_and(|j| j.career.i() == i) {
+                continue;
+            }
+            let mut x = 1.0;
+            for t in &p.traits {
+                x *= c.likes.get(t).copied().unwrap_or(1.0);
+            }
+            for s in c.ranks.iter().flat_map(|r| r.needs.keys()).collect::<std::collections::BTreeSet<_>>() {
+                x += 0.15 * p.skill(*s) as f32;
+            }
+            l.push((CareerKey(i as u16), x));
+        }
+        l.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        l
+    }
+
+    /// Everybody of school age belongs to a school.
+    pub fn enrol(&mut self, d: &Defs, pid: u32) {
+        let st = self.p(pid).stage;
+        let school = d.careers.iter().position(|c| c.kind == "school").map(|i| CareerKey(i as u16));
+        let Some(k) = school else { return };
+        let in_school = self.p(pid).job.as_ref().is_some_and(|j| j.career == k);
+        match st {
+            Stage::Child | Stage::Teen if !in_school && self.p(pid).job.is_none() => {
+                let _ = self.hire(d, pid, k);
+            }
+            Stage::Child | Stage::Teen => {}
+            _ if in_school => self.pm(pid).job = None,
+            _ => {}
+        }
+    }
+
+    pub fn leave_shift(&mut self, pid: u32) {
+        if let Some(j) = &mut self.pm(pid).job {
+            if j.until != 0 {
+                j.until = 0;
+                j.performance -= 8.0;
+            }
+        }
+    }
+
+    pub fn work_spot(&mut self, d: &Defs, pid: u32) -> Option<Order> {
+        let p = self.p(pid);
+        let j = p.job.as_ref()?;
+        let c = &d.careers[j.career.i()];
+        let cache = self.cache(p.lot)?;
+        let mut l = vec![];
+        for (a, o) in &cache.offers {
+            let it = d.act(*a);
+            if it.activity == d.k.work && it.hidden && it.on.tags().iter().any(|t| c.stations.contains(t)) {
+                l.push((*a, *o));
+            }
+        }
+        for _ in 0..4 {
+            let (a, o) = *self.rng.pick(&l)?;
+            if self.available(d, pid, a, Target::Object(o)).is_ok() {
+                let id = self.new_id();
+                return Some(Order { id, act: a, target: Target::Object(o), source: Source::Duty, ..Default::default() });
+            }
+        }
+        None
+    }
+}

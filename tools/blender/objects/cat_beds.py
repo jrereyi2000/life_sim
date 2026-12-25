@@ -42,7 +42,7 @@ def duvet(o, W, top, zfoot, slots, zhead, drop, L=1.0, mat='fabric:duvet', thick
                 P = np.stack([x, y, z], 1)
                 # puffy quilting: soft pillows about 0.3 m wide, and loose folds
                 puff = .013 * (np.abs(np.sin((s - bx) * math.pi / .3)) ** .6 + np.abs(np.sin((t + .05) * math.pi / .3)) ** .6 - 1)
-                nz = wobble(np.stack([s, s * 0, t], 1), 7, 6, 3 + open_)
+                nz = wobble(np.stack([s, s * 0, t], 1), 7, 6, 3)
                 y = y + flat * (puff + .010 * nz)
                 # hanging folds
                 w = np.sin(t * 26 + 3 * np.sin(t * 5)) * .5 + np.sin(t * 13 + 1) * .5
@@ -60,7 +60,7 @@ def duvet(o, W, top, zfoot, slots, zhead, drop, L=1.0, mat='fabric:duvet', thick
                     ridge = np.sin(np.arctan2(dx, k + .15) * 14) * np.exp(-((np.abs(dx) - wid - .05) / .09) ** 2)
                     y = y + .009 * ridge * flat
                 # rolled edge at the chest
-                y = y + .018 * np.exp(-((t - zhead) / .05) ** 2) * flat * (1 if not open_ else 1.3)
+                y = y + .018 * np.exp(-((t - zhead) / .05) ** 2) * flat
                 y = y - np.clip((zhead + .03 - t) / .03, 0, 1) ** 2 * .03
                 return np.stack([x, y, z], 1)
             nu, nv = 40, max(14, int((sb - sa) / .045))
@@ -153,7 +153,7 @@ def _(o):
     """A little boat: hull sides, a prow at the foot, a moon headboard."""
     b = o.part('body')
     W, L = .92, 1.75
-    zs = np.linspace(-L / 2 + .02, L / 2, 15 if fine() else 8)
+    zs = np.concatenate([np.linspace(-L / 2 + .02, .35, 6 if fine() else 3), .35 + (L / 2 - .35) * np.sin(np.linspace(0, math.pi / 2, 13 if fine() else 6))[1:]])
 
     def hw(z):
         k = np.clip((z - .35) / (L / 2 - .35), 0, 1)

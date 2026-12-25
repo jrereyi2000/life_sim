@@ -1,0 +1,9 @@
+[package]
+name = "simcore"
+version.workspace = true
+edition.workspace = true
+description = "All the rules of Alderwick: deterministic, no I/O, no graphics."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }

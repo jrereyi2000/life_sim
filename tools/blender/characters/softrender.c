@@ -88,3 +88,9 @@ void render(const float* V, const float* N, const float* C, const float* UV, int
     for (int k = 0; k < 3; k++) { float q = col[k]; q *= .62f; q = q * (2.51f * q + .03f) / (q * (2.43f * q + .59f) + .14f); q = powf(mn(1, mx(0, q)), 1 / 2.2f); out[3 * i + k] = (unsigned char)(q * 255 + .5f); } }
   free(P); free(SP); free(sz); free(zb); free(id); free(bb); free(nb); free(pb);
 }
+// rasterise triangles in uv space: UV in pixels; writes tri id and barycentrics
+void uvraster(const float* UV, const int* T, int nt, int W, int H, int* id, float* bb) {
+  float* P = malloc(sizeof(float) * 9 * nt); int* I = malloc(sizeof(int) * 3 * nt); float* z = malloc(sizeof(float) * W * H); for (int i = 0; i < W * H; i++) { z[i] = 1e9; id[i] = -1; }
+  for (int t = 0; t < nt; t++) for (int k = 0; k < 3; k++) { P[9 * t + 3 * k] = UV[2 * T[3 * t + k]]; P[9 * t + 3 * k + 1] = UV[2 * T[3 * t + k] + 1]; P[9 * t + 3 * k + 2] = 1; I[3 * t + k] = 3 * t + k; }
+  raster(P, I, nt, W, H, z, id, bb, 0, 0, 0, 0, 0, 0); free(P); free(I); free(z);
+}

@@ -46,3 +46,14 @@ def sheet(imgs, cols, path, q=88):
     h, w = imgs[0].shape[:2]; rows = -(-len(imgs) // cols); S = np.zeros((rows * h, cols * w, 3), np.uint8) + 40
     for i, m in enumerate(imgs): S[i // cols * h:i // cols * h + h, i % cols * w:i % cols * w + w] = m
     Image.fromarray(S).save(path, quality=q)
+
+def uvraster(UV, T, W, H):
+    U = np.ascontiguousarray(UV * [W, H], np.float32); T = np.ascontiguousarray(T, np.int32); i = np.zeros((H, W), np.int32); b = np.zeros((H, W, 3), np.float32); _L.uvraster(_f(U), _f(T), len(T), W, H, _f(i), _f(b)); return i, b
+def dilate(img, mask, n=8):
+    """grow coloured texels outwards so that filtering does not pick up background"""
+    img = img.astype(np.float32); m = mask.astype(np.float32)
+    for _ in range(n):
+        a = np.zeros_like(img); w = np.zeros_like(m)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)): a += np.roll(img * m[..., None], (dy, dx), (0, 1)); w += np.roll(m, (dy, dx), (0, 1))
+        g = (m == 0) & (w > 0); img[g] = a[g] / w[g][:, None]; m = np.maximum(m, g)
+    return img

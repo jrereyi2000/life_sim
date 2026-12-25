@@ -1,0 +1,301 @@
+//! Start worlds (data/worlds/*.json): lots with walls and furniture, households with people.
+use crate::defs::*;
+use crate::keys::*;
+use crate::person::*;
+use crate::place::*;
+use crate::state::*;
+use serde::Deserialize;
+use serde_json::Value;
+use std::collections::BTreeMap;
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WorldFile {
+    pub id: String,
+    pub name: String,
+    pub about: String,
+    pub hour: f32,
+    pub street: Street,
+    pub lots: Vec<LotFile>,
+    pub households: Vec<HomeFile>,
+}
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LotFile {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub origin: [f32; 2],
+    pub size: [u16; 2],
+    pub levels: u8,
+    pub gate: [f32; 2],
+    pub land: i32,
+    pub walls: Vec<WallFile>,
+    pub openings: Vec<OpeningFile>,
+    pub floors: Vec<FloorFile>,
+    pub paint: Vec<PaintFile>,
+    pub objects: Vec<ObjectFile>,
+    pub roof: Value,
+}
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WallFile {
+    pub from: [i32; 2],
+    pub to: [i32; 2],
+    pub level: u8,
+    pub paint: Vec<SurfKey>,
+    pub note: String,
+}
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct OpeningFile {
+    pub at: [i32; 2],
+    /// "x" for a wall running along x, "z" for one running along z
+    pub along: String,
+    pub level: u8,
+    pub def: ObjKey,
+    pub swatch: String,
+    pub note: String,
+}
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FloorFile {
+    pub rect: [i32; 4],
+    pub level: u8,
+    pub mat: SurfKey,
+    pub note: String,
+}
+/// Paint every wall face of the room that contains a tile.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PaintFile {
+    pub room: [i32; 2],
+    pub level: u8,
+    pub mat: SurfKey,
+    pub note: String,
+}
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ObjectFile {
+    pub def: ObjKey,
+    pub at: [f32; 2],
+    pub rot: u8,
+    pub level: u8,
+    pub swatch: String,
+    pub state: BTreeMap<String, f32>,
+    pub note: String,
+}
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct HomeFile {
+    pub name: String,
+    pub lot: String,
+    pub funds: i32,
+    pub people: Vec<PersonFile>,
+    pub ties: Vec<TieFile>,
+}
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PersonFile {
+    pub first: String,
+    pub last: String,
+    pub pronoun: String,
+    pub stage: Stage,
+    pub age: f32,
+    pub about: String,
+    pub traits: Vec<TraitKey>,
+    pub skills: BTreeMap<SkillKey, u8>,
+    pub career: CareerKey,
+    pub rank: usize,
+    pub likes: Vec<String>,
+    pub turn_ons: Vec<TraitKey>,
+    pub turn_offs: Vec<TraitKey>,
+    pub appearance: Value,
+    pub needs: BTreeMap<Need, f32>,
+}
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TieFile {
+    /// Names or numbers within the household.
+    pub between: [usize; 2],
+    pub friend: f32,
+    pub romance: f32,
+    pub bond: Bond,
+    /// The first is a parent of the second.
+    pub parent: bool,
+}
+
+impl World {
+    pub fn from_file(d: &Defs, v: &Value, seed: u64) -> Result<World, String> {
+        take_missing();
+        let f: WorldFile = with_names(&d.names, || serde_json::from_value(v.clone())).map_err(|e| format!("world file: {e}"))?;
+        let miss = take_missing();
+        if !miss.is_empty() {
+            return Err(format!("world file: {}", miss.join("; ")));
+        }
+        let mut w = World {
+            version: SAVE_VERSION,
+            name: f.name.clone(),
+            rng: crate::rng::Rng::new(seed),
+            tick: (f.hour * 600.0) as u32,
+            street: f.street.clone(),
+            rev: 1,
+            ..Default::default()
+        };
+        let mut ids = BTreeMap::new();
+        for l in &f.lots {
+            let id = w.add_lot(d, l).map_err(|e| format!("lot \"{}\": {e}", l.id))?;
+            ids.insert(l.id.clone(), id);
+        }
+        w.rebuild(d);
+        for h in &f.households {
+            let lot = *ids.get(&h.lot).ok_or(format!("household \"{}\": there is no lot \"{}\"", h.name, h.lot))?;
+            let id = w.add_home(d, h, lot)?;
+            if w.settings.active == 0 {
+                w.settings.active = id;
+            }
+        }
+        Ok(w)
+    }
+
+    pub fn add_lot(&mut self, d: &Defs, f: &LotFile) -> Result<u32, String> {
+        let id = self.new_id();
+        let levels = f.levels.max(1);
+        let tiles = f.size[0] as usize * f.size[1] as usize;
+        if tiles == 0 {
+            return Err("\"size\" must be [width, depth] in metres".into());
+        }
+        self.lots.insert(Lot {
+            id,
+            name: f.name.clone(),
+            kind: if f.kind.is_empty() { "home".into() } else { f.kind.clone() },
+            x: f.origin[0],
+            z: f.origin[1],
+            w: f.size[0],
+            d: f.size[1],
+            levels,
+            gate: f.gate,
+            walls: vec![],
+            floors: vec![vec![0; tiles]; levels as usize],
+            palette: vec![SurfKey::NONE],
+            roof: f.roof.clone(),
+            land: f.land,
+        });
+        self.rebuild_lot(d, id);
+        for x in &f.floors {
+            self.lay_floor(d, id, x.level, x.rect, x.mat).map_err(|e| format!("floor {:?}: {e}", x.rect))?;
+        }
+        for x in &f.walls {
+            let p = [x.paint.first().copied().unwrap_or_default(), x.paint.get(1).or(x.paint.first()).copied().unwrap_or_default()];
+            self.build_wall(d, id, x.level, x.from, x.to, p).map_err(|e| format!("wall {:?}-{:?}: {e}", x.from, x.to))?;
+        }
+        for x in &f.openings {
+            let dir = if x.along == "z" { 1 } else { 0 };
+            self.open_wall(d, id, x.level, x.at, dir, x.def, &x.swatch).map_err(|e| format!("opening at {:?}: {e}", x.at))?;
+        }
+        self.rebuild_lot(d, id);
+        for x in &f.paint {
+            self.paint_room(d, id, x.level, x.room, x.mat).map_err(|e| format!("paint {:?}: {e}", x.room))?;
+        }
+        // Tables before what stands on them.
+        for small in [false, true] {
+            for x in f.objects.iter().filter(|x| (d.obj(x.def).place == Place::Surface) == small) {
+                let at = [x.at[0] + f.origin[0], x.at[1] + f.origin[1]];
+                let (_, ids) = self
+                    .place(d, id, x.def, x.level, at[0], at[1], x.rot, &x.swatch)
+                    .map_err(|e| format!("{} at {:?}: {e}", d.obj(x.def).id, x.at))?;
+                self.objects.get_mut(ids[0]).unwrap().state = x.state.clone();
+                if small {
+                    self.rebuild_lot(d, id);
+                }
+            }
+            self.rebuild_lot(d, id);
+        }
+        Ok(id)
+    }
+
+    pub fn add_home(&mut self, d: &Defs, h: &HomeFile, lot: u32) -> Result<u32, String> {
+        let id = self.new_id();
+        self.homes.insert(Household {
+            id,
+            name: h.name.clone(),
+            lot,
+            funds: h.funds,
+            power: true,
+            water: true,
+            autonomy: 255,
+            ..Default::default()
+        });
+        let mut ids = vec![];
+        for x in &h.people {
+            ids.push(self.add_from_file(d, x, id)?);
+        }
+        for t in &h.ties {
+            let (Some(a), Some(b)) = (ids.get(t.between[0]).copied(), ids.get(t.between[1]).copied()) else {
+                return Err(format!("household \"{}\": a tie names a person who is not there", h.name));
+            };
+            let r = self.rel_mut(a, b);
+            (r.friend, r.romance, r.bond) = (t.friend, t.romance, t.bond);
+            r.kissed = matches!(t.bond, Bond::Dating | Bond::Engaged | Bond::Married);
+            if r.kissed {
+                self.pm(a).partner = b;
+                self.pm(b).partner = a;
+            }
+            if t.parent {
+                self.pm(b).parents.push(a);
+                self.pm(a).children.push(b);
+            }
+        }
+        Ok(id)
+    }
+
+    pub fn add_from_file(&mut self, d: &Defs, x: &PersonFile, home: u32) -> Result<u32, String> {
+        if x.first.trim().is_empty() {
+            return Err("a person needs a first name".into());
+        }
+        let mut p = self.random_person(d, x.stage, &x.last);
+        p.first = x.first.clone();
+        if !x.pronoun.is_empty() {
+            p.pronoun = x.pronoun.clone();
+        }
+        if x.age > 0.0 {
+            p.age = x.age;
+        }
+        if !x.traits.is_empty() {
+            let max = d.stages[x.stage as usize].traits;
+            p.traits = x.traits.iter().copied().take(max).collect();
+        }
+        p.skills = vec![0.0; d.skills.len()];
+        for (k, l) in &x.skills {
+            if *l > 0 {
+                p.skills[k.i()] = LEVELS[(*l as usize).min(10) - 1] + 1.0;
+            }
+        }
+        if !x.likes.is_empty() {
+            p.likes = x.likes.clone();
+        }
+        if !x.turn_ons.is_empty() {
+            p.turn_ons = x.turn_ons.clone();
+        }
+        if !x.turn_offs.is_empty() {
+            p.turn_offs = x.turn_offs.clone();
+        }
+        if !x.appearance.is_null() {
+            p.appearance = x.appearance.clone();
+        }
+        for (n, v) in &x.needs {
+            p.needs[n.i()] = v.clamp(0.0, 100.0);
+        }
+        let id = self.settle_in(d, p, home);
+        if !x.career.is_none() {
+            self.hire(d, id, x.career)?;
+            let top = d.careers[x.career.i()].ranks.len() - 1;
+            let j = self.pm(id).job.as_mut().unwrap();
+            j.rank = x.rank.min(top);
+            self.pm(id).diary.clear();
+            // Joining the story does not count as news.
+            self.notices.clear();
+        }
+        Ok(id)
+    }
+}
