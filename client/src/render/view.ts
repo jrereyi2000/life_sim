@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { Fn, agxToneMapping, unpackRGBToNormal, packNormalToRGB, float, luminance, max, metalness, mix, mrt, normalView, output, pass, pmremTexture, pow, renderOutput, roughness, sample, saturation, screenUV, smoothstep, uniform, vec2, vec3, vec4, velocity } from './tsl';
+import { getViewPosition, diffuseColor, dot, normalize, Fn, agxToneMapping, unpackRGBToNormal, packNormalToRGB, float, luminance, max, mix, mrt, normalView, output, pass, pmremTexture, pow, renderOutput, roughness, sample, saturation, screenUV, smoothstep, uniform, vec3, vec4, velocity } from './tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { ssgi } from 'three/addons/tsl/display/SSGINode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import type { Quality } from './quality';
 import type { RoomField, Lamp } from './field';
@@ -18,6 +19,8 @@ export class View {
   private pool: { light: THREE.SpotLight | THREE.PointLight; id: number; want: number }[] = [];
   private lampList: Lamp[] = [];
   adapt = 1; private uExposure = uniform(1); private uVignette = uniform(0.22);
+  /** The eye takes part of the colour of lamp light for white. */
+  private uWhite = uniform(new THREE.Vector3(1, 1, 1));
   webgpu = false;
   env!: THREE.Texture;
   ready = false;
@@ -37,7 +40,7 @@ export class View {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.AgXToneMapping;
     if (!this.webgpu) { // no finishing passes here: the same colours come out of the tone curve itself
-      const grade = Fn(([c, e]: any) => { const g = saturation(agxToneMapping(c, e).max(0).pow(vec3(1 / 2.2)), 1.24), p = mix(g, g.mul(g).mul(g.mul(-2).add(3)), 0.36); return p.clamp(0, 1).mul(vec3(1.015, 1, 0.975)).min(1).pow(vec3(2.2)); });
+      const grade = Fn(([c, e]: any) => { const g = saturation(agxToneMapping(c.mul(this.uWhite), e).max(0).pow(vec3(1 / 2.2)), 1.13), p = mix(g, g.mul(g).mul(g.mul(-2).add(3)), 0.42); return p.clamp(0, 1).mul(vec3(1.015, 1, 0.975)).min(1).pow(vec3(2.2)); });
       (r as any).library.addToneMapping(grade, THREE.CustomToneMapping); r.toneMapping = THREE.CustomToneMapping;
     }
     r.info.autoReset = false;
@@ -64,27 +67,34 @@ export class View {
   private buildPipe() {
     const q = this.q, pipe = new THREE.RenderPipeline(this.renderer), sp: any = pass(this.scene, this.camera, { samples: 0 } as any);
     const outs: any = { output, normal: packNormalToRGB(normalView), velocity };
-    if (q.ssr) outs.gloss = vec2(metalness, roughness);
-    const targets: any = mrt(outs); targets.setBlendMode('normal', new (THREE as any).BlendMode(THREE.MaterialBlending)); sp.setMRT(targets);
-    for (const k of ['normal', ...(q.ssr ? ['gloss'] : [])]) sp.getTexture(k).type = THREE.UnsignedByteType;
+    const flat = q.ao; if (flat) outs.flat = vec4(diffuseColor.rgb, roughness); // surface colour and roughness: what light is divided by, and what mirrors
+    const targets: any = mrt(outs); for (const k of ['normal', ...(flat ? ['flat'] : [])]) targets.setBlendMode(k, new (THREE as any).BlendMode(THREE.MaterialBlending)); sp.setMRT(targets);
+    for (const k of ['normal', ...(flat ? ['flat'] : [])]) sp.getTexture(k).type = THREE.UnsignedByteType;
     const beauty = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), nrm = sample((u: any) => unpackRGBToNormal(sp.getTextureNode('normal').sample(u)));
     let col: any = beauty;
+    const albedo = flat ? sp.getTextureNode('flat').sample(screenUV) : null;
     if (q.ao) {
       const a: any = ao(depth, nrm, this.camera); a.resolutionScale = q.tier === 'ultra' ? 1 : 0.5; a.useTemporalFiltering = q.traa;
-      a.radius.value = 0.55; a.thickness.value = 1; a.scale.value = 1.25; a.samples.value = q.tier === 'ultra' ? 16 : 10;
-      const k = a.getTextureNode().sample(screenUV).r, sun = smoothstep(0.5, 1.8, luminance(beauty.rgb)); // direct sun fills creases, shade does not
-      col = vec4(beauty.rgb.mul(mix(k, float(1), sun.mul(0.65))), beauty.a);
+      a.radius.value = 0.6; a.thickness.value = 1; a.scale.value = 1.35; a.samples.value = q.tier === 'ultra' ? 16 : 10;
+      // light per surface colour tells full sun from shade: sun fills creases, shade does not
+      const k = a.getTextureNode().sample(screenUV).r, sun = smoothstep(1.1, 3.2, luminance(beauty.rgb).div(luminance(albedo.rgb).max(0.04)));
+      const dark = mix(k, float(1), sun.mul(0.6)), tinted = mix(albedo.rgb.mul(0.5).mul(dark.oneMinus()).add(dark), vec3(1), dark); // creases take the colour of what is around them
+      col = vec4(beauty.rgb.mul(tinted), beauty.a);
     }
-    if (q.ssr) {
-      const g = sp.getTextureNode('gloss'), r: any = ssr(beauty, depth, nrm, { metalnessNode: g.r, roughnessNode: g.g, reflectNonMetals: true, camera: this.camera } as any);
-      r.maxDistance.value = 3.5; r.thickness.value = 0.06;
-      if (r.quality) r.quality.value = 0.5;
-      col = vec4(col.rgb.add(r.rgb.mul(0.5)), col.a);
+    if (q.gi) { // one bounce of what the picture shows: a red sofa on the floor, a sunny patch on the ceiling
+      const g: any = ssgi(beauty, depth, nrm, this.camera as any); g.resolutionScale = 0.5; g.sliceCount.value = 2; g.stepCount.value = 8; g.useTemporalFiltering = q.traa; g.giIntensity.value = 5; g.radius.value = 9; g.thickness.value = 0.7; g.backfaceLighting.value = 0.15;
+      col = vec4(col.rgb.add(g.getGINode().sample(screenUV).rgb.min(3).mul(albedo.rgb)), col.a);
+    }
+    if (q.ssr) { // varnish, tiles, glass and water mirror their surroundings, most of all at a flat angle
+      const r: any = ssr(beauty, depth, nrm, { metalnessNode: float(1), roughnessNode: albedo.a, reflectNonMetals: true, camera: this.camera } as any);
+      r.maxDistance.value = 4; r.thickness.value = 0.05; r.quality.value = 0.4; r.resolutionScale = 0.5;
+      const N = nrm.sample(screenUV), P = getViewPosition(screenUV, depth.sample(screenUV).r, uniform(this.camera.projectionMatrixInverse)), nv = dot(N, normalize(P).negate()).clamp(0, 1), F = nv.oneMinus().pow(5).mul(0.9).add(0.045).mul(smoothstep(0.62, 0.12, albedo.a));
+      col = vec4(mix(col.rgb, r.rgb.min(4), F.mul(r.a.clamp(0, 1))), col.a);
     }
     if (q.traa) { const t: any = traa(col, depth, sp.getTextureNode('velocity'), this.camera); col = t; }
     if (q.bloom) col = col.add(bloom(col, 0.2, 0.55, 1.15));
-    const graded = saturation(renderOutput(col.mul(this.uExposure), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb, 1.22);
-    const punch = mix(graded, graded.mul(graded).mul(graded.mul(-2).add(3)), 0.3); // a little contrast
+    const graded = saturation(renderOutput(col.mul(this.uExposure).mul(vec4(this.uWhite, 1)), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb, 1.12);
+    const punch = mix(graded, graded.mul(graded).mul(graded.mul(-2).add(3)), 0.38); // a little contrast
     const d = screenUV.sub(0.5).length();
     pipe.outputColorTransform = false;
     pipe.outputNode = vec4(punch.mul(float(1).sub(smoothstep(0.45, 0.95, d).mul(this.uVignette))).mul(vec3(1.015, 1, 0.975)), 1);
@@ -129,6 +139,8 @@ export class View {
     // the eye gets used to a room: only near ones, only partly, within a second or two
     const close = 1 - THREE.MathUtils.smoothstep(dist, 14, 34), day = this.field.bright(1e6, 0, 0), here = this.field.bright(target.x, target.z, Math.round(target.y / 3)), want = 1 + (THREE.MathUtils.clamp((Math.max(day, 0.55) / Math.max(0.05, here)) ** 0.3, 0.85, 1.25) - 1) * close;
     this.adapt += (want - this.adapt) * (this.still || dt >= 1 ? 1 : 1 - Math.exp(-dt * 1.6));
+    const t = this.field.tone(target.x, target.z, Math.round(target.y / 3)), m = Math.max(0.02, t.r * 0.3 + t.g * 0.6 + t.b * 0.1), e = 0.5 * close, w = this.uWhite.value; // paper looks like paper by lamp light, but still cosy
+    const wr = Math.min(1.15, Math.max(0.6, (m / Math.max(0.01, t.r)) ** e)), wg = (m / Math.max(0.01, t.g)) ** e, wb = Math.min(1.6, (m / Math.max(0.01, t.b)) ** e), f = this.still || dt >= 1 ? 1 : 1 - Math.exp(-dt * 1.6); w.set(w.x + (wr - w.x) * f, w.y + (wg - w.y) * f, w.z + (wb - w.z) * f);
     this.uExposure.value = s.exposure * this.adapt; this.renderer.toneMappingExposure = s.exposure * this.adapt * 1.32;
     this.renderer.info.reset(); const t0 = performance.now();
     if (this.offscreen) this.renderer.setRenderTarget(this.offscreen);

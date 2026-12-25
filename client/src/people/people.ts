@@ -7,8 +7,12 @@ import type { ObjectLayer, Placed } from '../render/objects';
 export interface AnimState {
   pos: THREE.Vector3; yaw: number; speed: number; clip: string; clipTime: number; loop: boolean; upperClip: string | null; upperTime: number;
   posture: 'stand' | 'sit' | 'lie'; hips: THREE.Vector3 | null; hands: { l?: THREE.Vector3 | null; r?: THREE.Vector3 | null }; look: THREE.Vector3 | null; mood: string; moodStrength: number; heldR: THREE.Object3D | null; heldL: THREE.Object3D | null;
+  /** what they eat from or work on, lying in front of them; frontAt = where (none: on the lap) */ front?: THREE.Object3D | null; frontAt?: THREE.Vector3 | null;
+  small?: 'lie' | 'cradle' | 'hip' | null; frame?: Frame | null; carries?: 'baby' | 'toddler' | null; carryW?: number;
 }
-export interface Figure { object: THREE.Object3D; update(dt: number, s: AnimState): void; dispose?(): void; readonly height?: number; wear?(outfit: string): void }
+/** where somebody's hips are and how they are turned */
+export interface Frame { pos: THREE.Vector3; turn: THREE.Quaternion }
+export interface Figure { object: THREE.Object3D; update(dt: number, s: AnimState): void; dispose?(): void; readonly height?: number; readonly cradle?: Frame; readonly hipsAt?: Frame; wear?(outfit: string): void }
 export type FigureMaker = (p: WorldPerson, outfit: string) => Figure;
 
 /** Stand-in until the real characters are loaded: a peg doll. */
@@ -27,10 +31,32 @@ export function pegDoll(p: WorldPerson): Figure {
   }, dispose() { g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); } };
 }
 
+const FOOD = /^(meal_|plate_food|plate_burnt|bowl)/, SPOON = /soup|stew|curry|bowl/;
+/** What is really in the hands and in front of somebody, from what the sim says they carry: [right, left, in front]. */
+function tools(clip: string, [r, l]: [string | null, string | null], moving: boolean): [string | null, string | null, string | null] {
+  if (moving) return [r, l, null]; const thing = r ?? l, food = thing && FOOD.test(thing) ? thing : null, dirty = thing === 'plate_dirty';
+  switch (clip) {
+    case 'sit_eat': return food ? [/sandwich/.test(food) ? null : SPOON.test(food) ? 'spoon' : 'fork', null, food] : [r ?? 'fork', l, null];
+    case 'eat_stand': return food ? [/sandwich/.test(food) ? null : SPOON.test(food) ? 'spoon' : 'fork', food, null] : [r, l, null];
+    case 'chop': return ['knife', null, thing ?? 'board_veg'];
+    case 'stir': return [thing && !/^(board|pan|pot)/.test(thing) ? thing : 'spoon_wood', null, thing ? 'pot' : null];
+    case 'grill': return ['tongs', null, null];
+    case 'paint': return ['paintbrush', 'palette', null];
+    case 'sit_write': return ['pencil', null, thing ?? 'homework'];
+    case 'phone_text': case 'phone_talk': return [r ?? 'phone', l, null];
+    case 'sit_drink': case 'drink_stand': return [r ?? 'mug', l, null];
+    case 'sit_read': case 'read_stand': return [r ?? 'homework', l, null];
+    case 'wash_dishes': return ['cloth', dirty || !thing ? 'plate_dirty' : thing, null];
+    case 'hammer': return [r ?? 'hammer', l, null]; case 'repair': return [r ?? 'wrench', l, null]; case 'mop': return [r ?? 'mop', l, null]; case 'fish': return [r ?? 'fishing_rod', l, null];
+    case 'water_plants': return [r ?? 'watering_can', l, null]; case 'garden': return [r ?? 'trowel', l, null]; case 'brush_teeth': return [r ?? 'toothbrush', l, null]; case 'put_out_fire': return [r ?? 'extinguisher', l, null]; case 'wipe': return [r ?? 'cloth', l, null];
+  }
+  return [r, l, null];
+}
+
 /** Sitting down, lying down, getting up. The clips travel by themselves, so the figure stands still at the seat while one plays.
  *  The sim is a little quicker than that; the picture finishes the movement and then catches up. Seconds are seconds of play. */
 interface Shift { key: string; up: boolean; lie: boolean; t0: number; from: THREE.Vector3; yaw0: number; seat: THREE.Vector3; yaw: number; edge: THREE.Vector3; eyaw: number; mirror: boolean; step: number; slide: number; scoot: number; chair: number; extra: number; part: string; age: number; fade: number }
-interface Actor { id: number; fig: Figure; info: WorldPerson; outfit: string; shift: Shift | null; seatWas: { p: Placed; pos: THREE.Vector3; yaw: number; lie: boolean; mirror: boolean } | null; key: string; shown: THREE.Vector3; yaw: number; state: AnimState; held: [string | null, string | null]; chair: number; real: boolean; hidden: boolean; mirror: boolean; waits?: boolean; cover?: THREE.Mesh | null; tucked?: boolean; abed?: number; away?: number }
+interface Actor { id: number; fig: Figure; info: WorldPerson; outfit: string; shift: Shift | null; seatWas: { p: Placed; pos: THREE.Vector3; yaw: number; lie: boolean; mirror: boolean } | null; key: string; shown: THREE.Vector3; yaw: number; state: AnimState; held: (string | null)[]; chair: number; real: boolean; hidden: boolean; mirror: boolean; waits?: boolean; cover?: THREE.Mesh | null; tucked?: boolean; abed?: number; away?: number; /** how far the arms are closed on a small one */ load?: number; lap?: { mode: string; t: number; from: Frame; now: Frame } }
 
 const wrap = (d: number) => { d %= Math.PI * 2; return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d; };
 const ease = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
@@ -67,21 +93,22 @@ export class PeopleLayer {
 
   update(dt: number, now: number, list: LivePerson[]) {
     dt = Math.min(dt * this.pace, 0.1); this.last = list; const seen = new Set<number>(); let made = 0;
-    for (const L of list) {
+    this.hug.clear(); this.reachings(list, now); // who has whom in the arms
+    for (const L of [...list].sort((a, b) => +this.hug.has(a.b.id) - +this.hug.has(b.b.id))) {
       const s = L.b, info = this.info.get(s.id); if (!info) continue;
       seen.add(s.id);
       let a = this.actors.get(s.id); const vis = !s.out && this.visible(L.x, L.z, s.l);
       if (!a) {
         if (!vis || made >= this.perFrame) { seen.delete(s.id); continue; } made++; // bodies are only made for people in view, one at a time
-        const st: AnimState = { pos: new THREE.Vector3(L.x, L.y, L.z), yaw: L.yaw, speed: 0, clip: 'idle', clipTime: 0, loop: true, upperClip: null, upperTime: 0, posture: 'stand', hips: null, hands: {}, look: null, mood: s.mood, moodStrength: s.ms, heldR: null, heldL: null };
+        const st: AnimState = { pos: new THREE.Vector3(L.x, L.y, L.z), yaw: L.yaw, speed: 0, clip: 'idle', clipTime: 0, loop: true, upperClip: null, upperTime: 0, posture: 'stand', hips: null, hands: {}, look: null, mood: s.mood, moodStrength: s.ms, heldR: null, heldL: null, front: null, frontAt: null };
         const fig = this.make(info, s.outfit ?? 'everyday');
-        a = { id: s.id, fig, info, outfit: s.outfit ?? '', shift: null, seatWas: null, key: '', shown: st.pos.clone(), yaw: L.yaw, state: st, held: [null, null], chair: 0, real: this.make !== pegDoll, hidden: false, mirror: false };
+        a = { id: s.id, fig, info, outfit: s.outfit ?? '', shift: null, seatWas: null, key: '', shown: st.pos.clone(), yaw: L.yaw, state: st, held: [null, null, null], chair: 0, real: this.make !== pegDoll, hidden: false, mirror: false };
         this.actors.set(s.id, a); this.group.add(fig.object);
       }
       if ((s.outfit ?? '') !== a.outfit) { a.outfit = s.outfit ?? ''; a.fig.wear?.(a.outfit); }
       if (!vis) { a.fig.object.visible = false; a.hidden = true; if (a.cover) a.cover.visible = false; a.away = (a.away ?? 0) + dt; if (a.away > 40 && this.actors.size > 24) seen.delete(s.id); continue; } a.away = 0;
       this.pose(a, L, now, dt);
-      a.fig.object.visible = vis; a.hidden = !vis;
+      a.fig.object.visible = vis; a.hidden = !vis; this.small(a, s, info, dt);
       const bed = a.state.posture === 'lie' && a.state.clip === 'sleep' ? this.slot(s.slot)?.p : null;
       if (bed?.def.tags.includes('bed')) { // tucked in
         a.abed = (a.abed ?? 0) + dt; const settled = a.abed > 1.5;
@@ -94,6 +121,33 @@ export class PeopleLayer {
       a.fig.update(vis ? dt : 0, a.state);
     }
     for (const [id, a] of this.actors) if (!seen.has(id)) { this.drop(a); this.actors.delete(id); }
+  }
+
+  /** Small ones in somebody's arms, or on the way there or down: child -> carrier. k = 0 where the child lies, 1 in the arms. */
+  private readonly hug = new Map<number, { by: number; k: number; put: boolean; crib: boolean }>();
+  private reachings(list: LivePerson[], now: number) {
+    const tiny = (id: number) => /^(baby|toddler)$/.test(this.info.get(id)?.stage ?? ''), step = (x: number, a: number, b: number) => ease((x - a) / (b - a));
+    for (const { b: c } of list) if (c.held) { const m = list.find(q => q.b.id === c.held!.by)?.b, an = m?.anim, put = !!an && /^(put_down|pick_floor)$/.test(an.id), k = put ? 1 - step((now - an!.t0) / an!.dur, 0.42, 0.66) : 1; this.hug.set(c.id, { by: c.held.by, k, put, crib: an?.id === 'put_down' }); }
+    for (const { b: m } of list) { // about to be lifted: the hands have them from the middle of the clip on
+      const an = m.anim; if (!an || !/^(pick_up|pick_floor)$/.test(an.id) || (now - an.t0) / an.dur < 0.46 || [...this.hug.values()].some(h => h.by === m.id)) continue; let best = 0.95, who = 0;
+      for (const { b: c } of list) { if (c.id === m.id || !tiny(c.id) || c.held || c.l !== m.l || c.lot !== m.lot || c.v > 0.05) continue; const dx = c.x - m.x, dz = c.z - m.z, d = Math.hypot(dx, dz); if (d < best && Math.abs(wrap(Math.atan2(dx, dz) - m.yaw)) < 0.4) { best = d; who = c.id; } }
+      if (who) this.hug.set(who, { by: m.id, k: step((now - an.t0) / an.dur, 0.46, 0.62), put: false, crib: false });
+    }
+  }
+  /** Tells the figure whom it carries, or how it is carried; gives the small ones a pose of their own. */
+  private small(a: Actor, s: SnapPerson, info: WorldPerson, dt: number) {
+    const st = a.state, baby = info.stage === 'baby', tiny = baby || info.stage === 'toddler', up = new THREE.Vector3(0, 1, 0); st.carries = null; st.small = null; st.frame = null;
+    for (const [c, h] of this.hug) if (h.by === a.id) { st.carries = this.info.get(c)?.stage === 'baby' ? 'baby' : 'toddler'; if (st.clip === 'comfort_baby' && st.carries === 'toddler') st.clip = 'idle'; a.load = Math.min(1, (a.load ?? 0) + dt / 0.35); st.heldR = st.heldL = null; a.held[0] = a.held[1] = null; }
+    if (!st.carries) a.load = 0; st.carryW = ease(a.load ?? 0); if (!tiny || !a.real) return;
+    const h = this.hug.get(a.id), c = h && this.actors.get(h.by), lying = baby || !!s.held && !!h && h.crib; if (!h && !baby) { a.lap = undefined; return; }
+    // where they rest without the arms
+    const down: Frame = { pos: st.hips?.clone() ?? a.shown.clone(), turn: new THREE.Quaternion() }; let yaw = a.yaw + (s.slot?.[1] === 'baby' ? Math.PI : 0); // the pillow of the crib is at the other end
+    if (h?.put && c) { const crib = h.crib ? [...this.objects.placed.values()].find(p => p.pos.distanceTo(c.shown) < 1.6 && p.def.slots?.some(q => q.kind === 'lie')) : null, slot = crib?.def.slots?.find(q => q.kind === 'lie'); if (slot) { down.pos.set(...slot.pos).applyMatrix4(crib!.matrix); yaw = crib!.yaw + slot.yaw * Math.PI / 180 + (slot.id === 'baby' ? Math.PI : 0); } else { down.pos.set(c.shown.x + Math.sin(c.yaw) * 0.48, c.shown.y, c.shown.z + Math.cos(c.yaw) * 0.48); yaw = c.yaw + Math.PI / 2; } }
+    const f = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)); if (lying) { down.pos.y += baby ? 0.045 : 0.09; down.turn.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(f, up), f, up)); } else { down.pos.y += 0.36; down.turn.setFromAxisAngle(up, yaw); }
+    const k = h ? h.k : 0, arms = c?.fig.cradle; st.small = h && !baby ? 'hip' : h && k > 0.5 ? 'cradle' : 'lie'; const to: Frame = arms && !c!.hidden ? { pos: down.pos.clone().lerp(arms.pos, k), turn: down.turn.clone().slerp(arms.turn, k) } : down;
+    const was = a.lap, mode = h ? (h.put ? 'put' : h.k < 1 ? 'lift' : 'arms') + h.by : 'down'; // no jumps when one way ends and the next begins
+    if (!was) a.lap = { mode, t: 1, from: a.fig.hipsAt && h ? { pos: a.fig.hipsAt.pos.clone(), turn: a.fig.hipsAt.turn.clone() } : to, now: to }; else { if (was.mode !== mode) { was.from = was.now; was.t = 0; was.mode = mode; } was.t = Math.min(1, was.t + dt / 0.4); const e = ease(was.t); was.now = was.t < 1 ? { pos: was.from.pos.clone().lerp(to.pos, e), turn: was.from.turn.clone().slerp(to.turn, e) } : to; }
+    st.frame = a.lap!.now; if (s.anim?.id === 'sleep') st.clip = 'sleep'; else if (baby && st.clip === 'sleep') st.clip = 'idle'; if (h) { a.shown.set(st.frame.pos.x, a.shown.y, st.frame.pos.z); st.pos.copy(a.shown); }
   }
 
   /** Points of the posed body around a place, turned so that the feet are at +z. */
@@ -161,7 +215,7 @@ export class PeopleLayer {
     else if (h) { inTr = this.shiftPose(a, h, now, dt, target, L.l3); if (!inTr) a.shift = null; }
     if (!inTr) {
       const turn = wrap(L.yaw - a.yaw), rate = s.v > 0.05 ? 9 : 7; // the sim turns in an instant, people do not
-      a.yaw += turn * Math.min(1, dt * rate); st.posture = s.post; st.speed = s.v;
+      a.yaw += turn * Math.min(1, dt * rate); st.posture = s.post === 'held' ? 'stand' : s.post; st.speed = s.v;
       const an = s.anim;
       if (an) { st.clip = an.id; st.clipTime = (now - an.t0) / 10; st.loop = an.loop; } else { st.clip = s.post === 'sit' ? 'sit_idle' : s.post === 'lie' ? 'sleep' : s.v > 0.05 ? 'walk' : 'idle'; st.clipTime = now / 10 + a.id * 1.7; st.loop = true; }
       if (slot && s.post !== 'stand') { st.hips = slot.pos.clone(); a.yaw = slot.yaw; target.set(slot.pos.x, L.y, slot.pos.z); if (a.chair) { this.objects.nudge(a.chair, 0); a.chair = 0; } }
@@ -192,9 +246,19 @@ export class PeopleLayer {
     st.upperClip = s.up?.id ?? null; st.upperTime = s.up ? (now - s.up.t0) / 10 : 0;
     if (st.clip === 'walk' && s.ms < 3 && a.info.appearance?.walk) st.clip = a.info.appearance.walk; // their own way of walking, unless a strong mood has a say
     st.mood = s.mood; st.moodStrength = s.ms; st.pos.copy(target); st.yaw = a.yaw; a.shown.copy(target); if (a.real) a.fig.object.scale.x = a.mirror ? -1 : 1;
-    const [r, l] = s.hold ?? [null, null];
+    const [r, l, f] = tools(st.clip, s.hold ?? [null, null], inTr);
     if (a.held[0] !== r) { const o = r ? this.item(r) : null; if (!r || o) { a.held[0] = r; st.heldR = o; } }
     if (a.held[1] !== l) { const o = l ? this.item(l) : null; if (!l || o) { a.held[1] = l; st.heldL = o; } }
+    if (a.held[2] !== f) { const o = f ? this.item(f) : null; if (!f || o) { a.held[2] = f; st.front = o; st.frontAt = f ? this.table(a, s, target) : null; } }
+  }
+  /** The place on a table or counter in front of somebody; null = there is none. */
+  private table(a: Actor, s: SnapPerson, at: THREE.Vector3): THREE.Vector3 | null {
+    const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), v = new THREE.Vector3(); let best = 0.34, y = -1, far = 0.45;
+    for (const p of this.objects.placed.values()) {
+      if (p.level !== s.l || Math.abs(p.pos.x - at.x) > 2 || Math.abs(p.pos.z - at.z) > 2) continue;
+      for (const f of p.def.surfaces ?? []) for (const q of f.points) { v.set(...q).applyMatrix4(p.matrix); const h = v.y - at.y; if (h < 0.55 || h > 1.15) continue; const d = (v.x - at.x) * fx + (v.z - at.z) * fz, w = Math.abs((v.x - at.x) * fz - (v.z - at.z) * fx) * 0.8 + Math.abs(d - 0.46) * 0.8; if (w < best) { best = w; y = v.y; far = Math.min(0.52, Math.max(0.40, d)); } }
+    }
+    return y < 0 ? null : new THREE.Vector3(at.x + fx * far, y, at.z + fz * far);
   }
 
   /** Who is under this ray? People are taken as upright capsules. */

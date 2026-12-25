@@ -5,7 +5,7 @@ import type { AnimState, Appearance } from './types';
 import { build, type Built } from './bake';
 import { complete } from './looks';
 import { Face } from './face';
-import { Carried, holdThings, itemName, twoHands, type Posed } from './hold';
+import { Carried, carrySmall, fingers, holdThings, itemName, twoHands, type Posed } from './hold';
 import { arc, axis, clamp, ik2, nlerp, qdiv, qmul, qrot, ss, wrapPi, type Clip } from './rig';
 
 /** Skeleton whose matrices are written directly, without a tree of Bone objects. */
@@ -27,16 +27,17 @@ export class Person3D {
   /** expression weights that replace mood and talking (lab page, photo mode) */ expression: Record<string, number> | null = null;
   /** force a level of detail: 0, 1, 2; null = by distance */ forceLod: number | null = null;
   readonly held = { r: new Carried(), l: new Carried(), set: new Carried() };
+  /** where the hips of somebody carried belong, in the world; own hips in the world */ readonly cradle = { pos: new THREE.Vector3(), turn: new THREE.Quaternion() }; readonly hipsAt = { pos: new THREE.Vector3(), turn: new THREE.Quaternion() };
   appearance: Appearance; built!: Built;
   private rig; private skel: FastSkeleton; private meshes: { m: THREE.SkinnedMesh; lod: number }[] = []; private face!: Face;
   private L: Float32Array; private P: Float32Array; private Q: Float32Array; private pel = new Float32Array(3); private snap: Float32Array; private snapP = new Float32Array(3); private cur: Float32Array; private curP = new Float32Array(3); private O: Float32Array; private oP = new Float32Array(3); private T: Float32Array; private SP: Float32Array; private SQ: Float32Array; private ST: Float32Array;
   private clip: Clip | null = null; private age = 9; private fade = .25; private phase = Math.random(); private upW = 0; private up: Clip | null = null; private hipW = 0; private hipD = new Float32Array(3); private handW = { l: 0, r: 0 }; private carry = { l: 0, r: 0 };
   private feet: Record<'l' | 'r', Foot> = { l: { x: 0, z: 0, yaw: 0, on: false, k: 1, fx: 0, fz: 0, fyaw: 0 }, r: { x: 0, z: 0, yaw: 0, on: false, k: 1, fx: 0, fz: 0, fyaw: 0 } };
-  private ly = 0; private lp = 0; private t = Math.random() * 50; private dist = 0; private grab = 0; private posed!: Posed; private rest: Float32Array;
+  private ly = 0; private lp = 0; private t = Math.random() * 50; private dist = 0; private grab = 0; private posed!: Posed; private rest1 = .9; private rest: Float32Array;
 
   constructor(readonly factory: CharacterFactory, appearance: Partial<Appearance>, readonly stage: string = 'adult', private outfitName = 'everyday') {
     const r = this.rig = factory.rig, n = r.n; this.appearance = complete(appearance); this.skel = new FastSkeleton(n); this.L = r.lr.slice(); this.cur = r.lr.slice(); this.snap = r.lr.slice(); this.O = r.lr.slice(); this.P = new Float32Array(n * 3); this.Q = new Float32Array(n * 4); this.SP = new Float32Array(n * 3); this.SQ = new Float32Array(n * 4); this.T = r.lt.slice(); this.ST = r.lt.slice();
-    this.rest = r.lr.slice(); factory.bank.get('idle').sample(0, this.rest, v0); this.object.add(this.held.r.group, this.held.l.group, this.held.set.group); this.rebuild(); LIVE.add(this);
+    this.rest = r.lr.slice(); factory.bank.get('idle').sample(0, this.rest, v0); this.rest1 = v0[1]; this.object.add(this.held.r.group, this.held.l.group, this.held.set.group); this.rebuild(); LIVE.add(this);
   }
   setAppearance(a: Partial<Appearance>) { this.appearance = complete(a); this.rebuild(); }
   wear(outfitName: string) { if (outfitName !== this.outfitName) { this.outfitName = outfitName; this.rebuild(); } }
@@ -61,6 +62,7 @@ export class Person3D {
   update(dt: number, s: AnimState) {
     const { rig, factory: { bank } } = this, J = rig.ix, b = this.built, L = this.L, P = this.P, Q = this.Q, n = rig.n; dt = Math.min(dt, .1); this.t += dt;
     this.object.position.copy(s.pos); this.object.rotation.set(0, s.yaw, 0); const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), toLocal = (w: THREE.Vector3, o: Float32Array | number[]) => { const x = w.x - s.pos.x, z = w.z - s.pos.z; o[0] = cy * x - sy * z; o[1] = w.y - s.pos.y; o[2] = sy * x + cy * z; };
+    if (s.small && s.frame) { this.infant(dt, s); return; }
     // ---- clip and crossfade
     const name = this.choose(s), c = bank.get(name), m = c.meta;
     if (c !== this.clip) { if (this.clip) { this.snap.set(this.cur); this.snapP.set(this.curP); this.age = 0; this.fade = m.distance ? .18 : m.group === 'move' || this.clip.meta.group === 'move' ? .24 : .34; } else this.age = 9; this.clip = c; this.playing = name; }
@@ -73,6 +75,7 @@ export class Person3D {
     if (w < 1) { for (let i = 0; i < n; i++) nlerp(L, i * 4, this.snap, i * 4, L, i * 4, w); for (let i = 0; i < 3; i++) this.pel[i] = this.snapP[i] * (1 - w) + this.pel[i] * w; }
     this.cur.set(L); this.curP.set(this.pel);
     this.arms(dt, s, name); if (this.stage === 'elder' && m.group !== 'lie') { this.lean('spine_02', .07); this.lean('spine_03', .10); this.lean('neck_01', -.10); }
+    if (name === 'sit_read' && s.heldR) { this.lean('spine_01', -.16); this.lean('spine_02', -.12); this.lean('spine_03', -.08); this.lean('neck_01', .10); this.lean('Head', .16); } // no table to lean over
     // ---- hips to the seat
     this.hipW += ((s.hips && s.posture !== 'stand' ? 1 : 0) - this.hipW) * (1 - Math.exp(-dt * 14)); if (this.age > 8) this.hipW = s.hips && s.posture !== 'stand' ? 1 : 0;
     if (s.hips && s.posture !== 'stand') { toLocal(s.hips, v0); const under = .092 * b.scale[J.pelvis]; this.hipD[0] = v0[0] - (m.hips ? 0 : this.pel[0]); this.hipD[1] = m.hips ? v0[1] - hy : v0[1] + under - this.pel[1]; this.hipD[2] = v0[2] - (m.hips ? 0 : this.pel[2]); if (name === 'lie_down' || name === 'get_up' || sit) { /* the clip itself travels to the seat */ } }
@@ -86,10 +89,27 @@ export class Person3D {
     for (const x of ['l', 'r'] as const) { const g = hands ? s.hands?.[x] : null; let on = 0; if (g) { toLocal(g, v0); const o = x === 'l' ? 0 : 3, mean = bank.palms(c), dx = v0[0] - mean[o] * k, dy = v0[1] - mean[o + 1] * (m.surface !== undefined ? 1 : k), dz = v0[2] - mean[o + 2] * k; on = 1 - ss(.32, .5, Math.hypot(dx, dy, dz)); if (on > 0) { const h = J['hand_' + x] * 3; const u = this.handW[x] * w; ik2(rig, L, P, Q, J['upperarm_' + x], J['lowerarm_' + x], J['hand_' + x], P[h] + dx, P[h + 1] + dy, P[h + 2] + dz, u); } } this.handW[x] += (on - this.handW[x]) * (1 - Math.exp(-dt * 9)); }
     // ---- feet
     if (!deep && s.posture !== 'lie') this.legs(dt, s, c, tm, sit, footDrop, cy, sy, toLocal);
-    this.twist(); T[J.eye_l * 3] = b.lt[J.eye_l * 3]; { const any = s.heldR || s.heldL || s.front; this.grab = any ? Math.min(1, this.grab + dt / .22) : 0; if (any || this.held.r.object || this.held.l.object || this.held.set.object) holdThings(this.posed, s, name, dt, this.held, ss(0, 1, this.grab), Math.max(0, (this.appearance.weight ?? .5) - .5) * .12); } this.twist(); rig.fk(L, T, P, Q); this.write();
+    const belly = Math.max(0, (this.appearance.weight ?? .5) - .5) * .12; if (s.carries) { carrySmall(this.posed, s.carries, name, (s.carryW ?? 1) * w, belly, this.cradle.pos, this.cradle.turn); this.object.updateMatrix(); this.cradle.pos.applyMatrix4(this.object.matrix); this.cradle.turn.premultiply(this.object.quaternion); }
+    this.twist(); T[J.eye_l * 3] = b.lt[J.eye_l * 3]; { const any = s.heldR || s.heldL || s.front; this.grab = any ? Math.min(1, this.grab + dt / .22) : 0; if (any || this.held.r.object || this.held.l.object || this.held.set.object) holdThings(this.posed, s, name, dt, this.held, ss(0, 1, this.grab), belly); } this.twist(); rig.fk(L, T, P, Q); this.write(); this.hipsAt.pos.set(P[3], P[4], P[5]).applyQuaternion(this.object.quaternion).add(this.object.position); this.hipsAt.turn.copy(this.object.quaternion);
     // ---- level of detail and face
     const cam = this.factory.camera; if (cam) this.dist = cam.position.distanceTo(s.pos) * ((cam as any).fov ? Math.tan((cam as any).fov * Math.PI / 360) / .4 : 1); const low = this.factory.tier === 'low', lod = this.forceLod ?? (this.dist < (low ? 1.2 : 5) ? 0 : this.dist < (low ? 10 : 18) ? 1 : 2); this.showLod(lod);
     const talk = s.talking ?? (!!s.upperClip && s.upperClip.startsWith('talk')) ; { const P = this.P, J = rig.ix, bend = (s: string) => { const t = J['thigh_' + s] * 3, k = J['calf_' + s] * 3; return 1 - (P[t + 1] - P[k + 1]) / (Math.hypot(P[t] - P[k], P[t + 1] - P[k + 1], P[t + 2] - P[k + 2]) || 1); }; this.face.sit = ss(.25, .8, (bend('l') + bend('r')) / 2); } this.face.update(dt, s.mood, s.moodStrength, name, s.upperClip, talk || name.startsWith('talk'), asleep, this.expression, lod === 0, tm);
+  }
+  /** Somebody small, lying or carried: limbs of their own, no clip. */
+  private infant(dt: number, s: AnimState) {
+    const { rig, L, P, Q, T } = this, J = rig.ix, t = this.t, asleep = s.clip === 'sleep', cry = !asleep && (s.clip === 'cry' || /sad|angry|tense/.test(s.mood) && s.moodStrength >= 1), hip = s.small === 'hip', a = asleep ? .12 : cry ? 1.9 : 1, sp = asleep ? .5 : cry ? 2.6 : 1;
+    if (this.playing !== '_small') { this.snap.set(this.cur); this.snapP.set(this.curP); this.age = 0; this.playing = '_small'; this.clip = null; } this.age += dt; const w = ss(0, .35, this.age), wave = (f: number, p: number) => (Math.sin(t * f * sp + p) + .5 * Math.sin(t * f * 1.7 * sp + p * 2.3)) * a, D = Math.PI / 180;
+    L.set(this.rest); const r = (j: string, ax: number, d: number) => { axis(q0, ax === 0 ? 1 : 0, ax === 1 ? 1 : 0, ax === 2 ? 1 : 0, d * D); this.turnLocal(J[j], q0); };
+    for (const [x, u, p] of [['_l', 1, 0], ['_r', -1, 1.9]] as const) {
+      if (hip) { r('thigh' + x, 0, -72 + wave(1.1, p) * 2); r('thigh' + x, 1, u * 46); r('calf' + x, 0, 62 + wave(1.3, p + 1) * 4); r('upperarm' + x, 0, -78); r('upperarm' + x, 1, -u * (x === '_l' ? 4 : 12)); r('lowerarm' + x, 1, -u * 40); r('foot' + x, 0, 18); }
+      else { r('thigh' + x, 0, -62 + wave(1.5, p) * 13); r('thigh' + x, 1, u * (34 + wave(.9, p + 2) * 5)); r('calf' + x, 0, 78 + wave(1.9, p + 1) * 17); r('foot' + x, 0, 20 + wave(1.2, p) * 8); const up = asleep ? 1 : 0; r('lowerarm' + x, 1, -u * (72 - up * 10 + wave(1.7, p + 3) * 16)); r('upperarm' + x, 0, -46 - up * 46 + wave(1.3, p + 4) * 15); r('upperarm' + x, 1, u * (26 + up * 30 + wave(1.1, p) * 10)); }
+    }
+    r('spine_02', 0, hip ? 8 : 6); r('Head', 1, hip ? -34 : wave(.45, .5) * 12); r('neck_01', 0, hip ? 10 : 8); if (hip) r('Head', 2, 10);
+    if (w < 1) for (let i = 0; i < rig.n; i++) nlerp(L, i * 4, this.snap, i * 4, L, i * 4, w); this.cur.set(L); this.curP.set(this.oP); this.hipW = 0;
+    for (let i = 0; i < 3; i++) T[3 + i] = i === 1 ? this.rest1 * this.built.legScale : 0; rig.fk(L, T, P, Q); for (const x of ['l', 'r'] as const) fingers(this.posed, x, cry ? 'grip' : 'cup', .85); this.curP.set([T[3], T[4], T[5]]); this.twist(); rig.fk(L, T, P, Q); this.write();
+    const o = this.object, f = s.frame!; o.quaternion.copy(f.turn); o.position.set(-P[3], -P[4], -P[5]).applyQuaternion(f.turn).add(f.pos); this.hipsAt.pos.copy(f.pos); this.hipsAt.turn.copy(f.turn);
+    const cam = this.factory.camera; if (cam) this.dist = cam.position.distanceTo(f.pos); const lod = this.forceLod ?? (this.dist < (this.factory.tier === 'low' ? 1.2 : 5) ? 0 : this.dist < 12 ? 1 : 2); this.showLod(lod); this.face.sit = 0;
+    this.face.update(dt, s.mood, s.moodStrength, cry ? 'howl' : /happy|lively|playful/.test(s.mood) && Math.sin(t * .8) > .2 ? 'laugh' : '_small', null, false, asleep, this.expression, lod === 0, t);
   }
   private lean(j: string, a: number) { axis(q0, 1, 0, 0, a); const i = this.rig.ix[j]; this.turnLocal(i, q0); }
   /** rotate a joint about a character-space axis using rest orientations (good for small angles) */

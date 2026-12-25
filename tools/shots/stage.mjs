@@ -1,5 +1,5 @@
 // People put on real furniture by hand, seen from close by (WebGL, quick): judge poses, hands, held things, any age and size. Usage:
-//   node tools/shots/stage.mjs out.jpg rows.json [--port=5310] [--w=300 --h=300] [--q=low] [--hour=12]
+//   node tools/shots/stage.mjs out.jpg rows.json [--port=5310] [--w=300 --h=300] [--q=low] [--hour=12] [--flow --cols=3 = pictures one after the other]
 // A row = one scene, drawn at the times t (seconds): {"obj":"sofa_three","slot":"mid","who":[{"stage":"child","seed":3,"a":{},"clip":"sit_read","hold":["book",null],"tr":null}],
 //   "t":[0.5,2],"cam":{"yaw":60,"pitch":10,"dist":2.2,"h":0.9}}. Without obj people stand on open ground; "at":[x,z,yawdeg] moves a person, "held":n = carried by person n of the row; "look":n looks at person n.
 import { createRequire } from 'node:module'; import { execSync } from 'node:child_process'; import path from 'node:path'; import fs from 'node:fs';
@@ -10,12 +10,12 @@ const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] }), p = 
 const seen = new Set(); p.on('pageerror', e => { const t = String(e.stack).slice(0, 500); if (!seen.has(t)) { seen.add(t); console.log('ERR', t); } }); p.on('console', m => { const t = m.text().slice(0, 300); if (m.type() === 'error' && !seen.has(t)) { seen.add(t); console.log(t); } });
 await p.goto(`http://127.0.0.1:${A.port ?? 5310}/?manual=1&noui=1&q=${A.q ?? 'low'}&seed=3`); await p.waitForFunction(() => window.__aw?.ready, null, { timeout: 120000 });
 await p.evaluate(async hour => {
-  const aw = window.__aw, L = aw.loop, w = aw.world; w.instant = true; w.mode = 'down'; const real = L.world.people, tick = L.b.tick - L.b.tick % 14400 + hour * 600; let list = []; L.people = () => list; L.now = tick; L.b = { ...L.b, tick, min: tick / 10 };
+  const aw = window.__aw, L = aw.loop, w = aw.world; w.instant = true; w.mode = 'down'; const real = L.world.people, tick = L.b.tick - L.b.tick % 14400 + hour * 600; let list = []; L.people = () => list; Object.defineProperty(L, 'pace', { get: () => 1 }); L.now = tick; L.b = { ...L.b, tick, min: tick / 10 };
   w.view.sky.update(hour * 60); const cam = w.view.camera; let eye = null; const place = w.cam.update.bind(w.cam); w.cam.update = dt => { place(dt); if (eye) { cam.position.set(...eye.p); cam.lookAt(...eye.t); cam.updateMatrixWorld(); } };
   const rng = seed => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   window.__stage = async r => {
     const o = r.obj ? [...w.objects.placed.values()].filter(x => x.s.def === r.obj)[r.n ?? 0] : null; if (r.obj && !o) return `no ${r.obj}`; const slot = o?.def.slots?.find(s => s.id === (r.slot ?? o.def.slots[0].id));
-    let bx = r.base?.[0] ?? 62, bz = r.base?.[1] ?? 60, by = 0, yaw0 = 0; if (o) { const v = slot ? o.pos.clone().set(...slot.pos).applyMatrix4(o.matrix) : o.pos; bx = v.x; bz = v.z; by = o.level * 3; yaw0 = o.yaw + (slot?.yaw ?? 0) * Math.PI / 180; }
+    let bx = r.base?.[0] ?? 56, bz = r.base?.[1] ?? 72, by = 0, yaw0 = 0; if (o) { const v = slot ? o.pos.clone().set(...slot.pos).applyMatrix4(o.matrix) : o.pos; bx = v.x; bz = v.z; by = o.level * 3; yaw0 = o.yaw + (slot?.yaw ?? 0) * Math.PI / 180; }
     const ppl = r.who.map((q, i) => ({ id: 90000 + i + (r.key ?? 0) * 10, first: 'P' + i, stage: q.stage ?? 'adult', dead: false, appearance: { ...w.cast.randomAppearance(rng(q.seed ?? i + 1), q.stage ?? 'adult', q.a?.body), ...q.a } }));
     for (const a of w.people.actors.values()) w.people.drop(a); w.people.actors.clear(); w.people.sync([...real, ...ppl]);
     const c = Math.cos(yaw0), s = Math.sin(yaw0);
@@ -28,9 +28,10 @@ await p.evaluate(async hour => {
     const k = r.cam ?? {}, yw = yaw0 + (k.yaw ?? 50) * Math.PI / 180, pt = (k.pitch ?? 12) * Math.PI / 180, d = k.dist ?? 2.6, tx = bx + c * (k.x ?? 0) + s * (k.z ?? 0), tz = bz - s * (k.x ?? 0) + c * (k.z ?? 0), ty = by + (k.h ?? 1); eye = { t: [tx, ty, tz], p: [tx + Math.sin(yw) * Math.cos(pt) * d, ty + Math.sin(pt) * d, tz + Math.cos(yw) * Math.cos(pt) * d] };
     L.now = tick; cam.near = 0.05; cam.fov = k.fov ?? 34; cam.updateProjectionMatrix(); w.frame(0.02); await aw.settled(8000); window.__t = 0; w.frame(0.02); return 'ok';
   };
-  window.__to = (t, r) => { while (window.__t < t - 1e-6) { const d = Math.min(0.1, t - window.__t); window.__t += d; L.now = tick + window.__t * 10; for (const [i, q] of r.who.entries()) { const e = list[i]; if (q.trT !== undefined || q.tr) { const live = window.__t >= (q.trT ?? 0) && window.__t < (q.trT ?? 0) + (q.dur ?? 14) / 10; if (!live) { if (e.b.tr) e.b.post = q.tr; delete e.b.tr; } } if (q.v) { e.x += Math.sin(e.yaw) * q.v * d; e.z += Math.cos(e.yaw) * q.v * d; } } w.frame(d); } for (let i = 0; i < 3; i++) w.frame(1e-4); return aw.world.people.actors.size; };
+  window.__to = async (t, r) => { while (window.__t < t - 1e-6) { const d = Math.min(0.1, t - window.__t); window.__t += d; L.now = tick + window.__t * 10; for (const [i, q] of r.who.entries()) { const e = list[i]; if (q.trT !== undefined || q.tr) { const live = window.__t >= (q.trT ?? 0) && window.__t < (q.trT ?? 0) + (q.dur ?? 14) / 10; if (!live) { if (e.b.tr) e.b.post = q.tr; delete e.b.tr; } } if (q.v) { e.x += Math.sin(e.yaw) * q.v * d; e.z += Math.cos(e.yaw) * q.v * d; } } w.frame(d); } for (let i = 0; i < 3; i++) { await new Promise(requestAnimationFrame); w.frame(1e-4); } return aw.world.people.actors.size; };
 }, Number(A.hour ?? 12));
 const shots = [], cols = Number(A.cols ?? Math.max(...rows.map(r => (r.t ?? [1]).length)));
-for (const [i, r] of rows.entries()) { const m = await p.evaluate(r => window.__stage(r), { ...r, key: i }); if (m !== 'ok') console.log(m); for (const t of r.t ?? [1]) { await p.evaluate(([t, r]) => window.__to(t, r), [t, r]); shots.push((await p.screenshot({ type: 'jpeg', quality: 90 })).toString('base64')); } while (shots.length % cols) shots.push(''); }
+for (const [i, r] of rows.entries()) { const m = await p.evaluate(r => window.__stage(r), { ...r, key: i }); if (m !== 'ok') console.log(m); for (const t of r.t ?? [1]) { await p.evaluate(([t, r]) => window.__to(t, r), [t, r]); shots.push((await p.screenshot({ type: 'jpeg', quality: 90 })).toString('base64')); } while (!A.flow && shots.length % cols) shots.push(''); }
 if (A.js) console.log(JSON.stringify(await p.evaluate(j => new Function('aw', j)(window.__aw), A.js)));
+while (shots.length % cols) shots.push('');
 const s = await b.newPage({ viewport: { width: cols * W, height: shots.length / cols * H } }); await s.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(${cols},${W}px);background:#333">${shots.map(x => x ? `<img style="display:block" src="data:image/jpeg;base64,${x}">` : '<i></i>').join('')}`); await s.screenshot({ path: out, type: 'jpeg', quality: 85 }); await b.close();

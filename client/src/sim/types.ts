@@ -28,7 +28,8 @@ export interface WorldQ { name: string; tick: number; day: number; weekday: stri
 
 export interface PlayingS { id: string; t0: number; dur: number; loop: boolean; obj?: number; slot?: string }
 export interface SnapPerson {
-  id: number; x: number; z: number; l: number; y?: number; yaw: number; lot?: number; v: number; post: 'stand' | 'sit' | 'lie';
+  id: number; x: number; z: number; l: number; y?: number; yaw: number; lot?: number; v: number; post: 'stand' | 'sit' | 'lie' | 'held';
+  /** a small one in somebody's arms */ held?: { by: number };
   slot?: [number, string]; tr?: { to: string; t0: number; dur: number }; anim?: PlayingS; up?: PlayingS;
   look?: V3; hold?: [string | null, string | null]; pair?: { id: number; role: 'a' | 'b'; with: number; t0: number };
   conv?: number; by?: number; mood: string; ms: number; out?: boolean; outfit?: string; ghost?: boolean;

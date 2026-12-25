@@ -5,7 +5,7 @@ import { Effects } from './render/effects';
 import { MaterialLibrary } from './render/materials';
 import { ModelStore, ObjectLayer, type Placed } from './render/objects';
 import { RoomField, roomAt } from './render/field';
-import { CutTable, LotView, type WallMode } from './render/walls';
+import { CutTable, LotView, surfaceEntry, type WallMode } from './render/walls';
 import { Ground } from './render/ground';
 import { View } from './render/view';
 import { CameraRig } from './render/camera';
@@ -61,7 +61,7 @@ export class World {
   }
 
   async init(progress: (s: string) => void) {
-    progress('Mixing paint'); await this.lib.load();
+    progress('Mixing paint'); await this.lib.load(); this.field.paint = id => { let c = this.paints.get(id); if (!c) { const e = surfaceEntry(id, this.surfaces, this.lib.library), t = new THREE.Color(e.tint ?? '#ffffff'), m = this.lib.library[e.tex]?.mean ?? [0.6, 0.6, 0.6]; this.paints.set(id, c = [t.r * m[0], t.g * m[1], t.b * m[2]]); } return c; };
     progress('Opening the curtains'); await this.view.init();
     this.ground = new Ground(this.lib, this.q, this.defs);
     this.view.scene.add(this.ground.group, this.objects.group, this.people.group, this.ghosts.group, this.extras.group, this.loose, this.effects.mesh);
@@ -97,6 +97,7 @@ export class World {
     this.people.sync(w.people); this.home = w; this.extras.still();
     this.fieldAt = -1e9; this.aimWalls(true); this.view.dirtyLamps();
   }
+  private paints = new Map<string, number[]>();
   home!: WorldQ; private layout = ''; private props: Prop[] = []; private boards = new THREE.Group();
   /** The character module (factory, sliders, wardrobe lists), once it is loaded. */
   cast: any = null;
@@ -149,13 +150,13 @@ export class World {
     }
   }
   private itemGeo = new Map<string, Map<string, THREE.BufferGeometry>>();
-  /** A held item. Its grip (or handle) is moved to the origin; null while the file is loading. */
+  /** A held item as it lies in its file (extras.grip = where a hand takes it); null while the file is loading. */
   itemMesh(model: string): THREE.Object3D | null {
+    if (model === 'pencil') { const g = new THREE.Group(), x = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.0015, 0.17, 6), new THREE.MeshStandardNodeMaterial({ color: '#c98a2b', roughness: 0.6 })); x.position.y = -0.03; x.rotation.x = Math.PI; g.add(x); g.name = model; return g; }
     const m = this.store.peek('items', model);
     if (!m) { if (m === undefined) void this.store.load('items', model); return null; }
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     for (const [mat, geo] of joinParts(m.parts, 0)) { const x = new THREE.Mesh(geo, this.lib.get(this.lib.resolve(model, '', mat))); x.castShadow = x.receiveShadow = true; body.add(x); }
-    if (m.extras.grip) body.position.set(-m.extras.grip[0], -m.extras.grip[1], -m.extras.grip[2]);
     g.userData.extras = m.extras; g.name = model;
     return g;
   }

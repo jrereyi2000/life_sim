@@ -71,7 +71,7 @@ export class RoomField {
 
   private alloc(w: number, d: number, S: number, n: number) {
     this.w = w; this.d = d; this.S = S; this.n = n;
-    const C = S * RES; this.cols = Math.ceil(w / (C - 1)); this.rows = Math.ceil(d / (C - 1)); const depth = n * LEVELS * 2 + this.cols * this.rows;
+    const C = S * RES; this.cols = Math.ceil(w / (C - 1)); this.rows = Math.ceil(d / (C - 1)); const depth = n * LEVELS * 3 + this.cols * this.rows;
     this.L = new Uint16Array(C * C * depth * 4); this.B = new Uint8Array(w * d * LEVELS * 4); this.uDir.value = n * LEVELS; this.uCols.value = this.cols;
     const one = THREE.DataUtils.toHalfFloat(1); for (let i = 3; i < C * C * n * LEVELS * 4; i += 4) this.L[i] = one;
     this.light?.dispose(); this.map?.dispose();
@@ -158,7 +158,7 @@ export class RoomField {
     }
     const C = this.S * RES; // a metre is a texel; neighbouring pictures share a row so that light runs on across the seam
     for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
-      const k = this.n * LEVELS * 2 + r * this.cols + c; for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) { const i = (Math.min(this.d - 1, r * (C - 1) + z) * this.w + Math.min(this.w - 1, c * (C - 1) + x)) * 3, o = ((k * C + z) * C + x) * 4; for (let j = 0; j < 3; j++) this.L[o + j] = h(Math.min(60, F[i + j])); }
+      const k = this.n * LEVELS * 3 + r * this.cols + c; for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) { const i = (Math.min(this.d - 1, r * (C - 1) + z) * this.w + Math.min(this.w - 1, c * (C - 1) + x)) * 3, o = ((k * C + z) * C + x) * 4; for (let j = 0; j < 3; j++) this.L[o + j] = h(Math.min(60, F[i + j])); }
       this.light.addLayerUpdate(k);
     }
     this.light.needsUpdate = true;
@@ -171,8 +171,8 @@ export class RoomField {
     for (let l = 0; l < LEVELS; l++) {
       const base = (n * LEVELS + l) * C * C;
       if (l >= levels) { for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const i = (base + z * C + x) * 4; if (this.L[i] || this.L[i + 1]) { this.L[i] = this.L[i + 1] = this.L[i + 2] = 0; } } continue; }
-      const N = W * D, F = new Float32Array(N * 3), V = new Float32Array(N * 3), S = new Float32Array(N), room = new Int16Array(N), rooms: { n: number; r: number; g: number; b: number; s: number; add: number[] }[] = [];
-      for (let i = 0; i <= R.count[l]; i++) rooms.push({ n: 0, r: 0, g: 0, b: 0, s: 0, add: [0, 0, 0] });
+      const N = W * D, F = new Float32Array(N * 3), V = new Float32Array(N * 3), S = new Float32Array(N), SX = new Float32Array(N), SZ = new Float32Array(N), room = new Int16Array(N), rooms: { n: number; r: number; g: number; b: number; s: number; add: number[]; tint: number[] }[] = [];
+      for (let i = 0; i <= R.count[l]; i++) rooms.push({ n: 0, r: 0, g: 0, b: 0, s: 0, add: [0, 0, 0], tint: this.bounce(lot, R, l, i) });
       for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const id = R.id[l][((z / RES) | 0) * lot.w + ((x / RES) | 0)]; room[z * W + x] = id; rooms[id].n++; }
       // lamps, also those of the neighbours and the street
       for (const p of this.lamps) {
@@ -203,27 +203,45 @@ export class RoomField {
       for (const o of outer) {
         const area = o.def.size[0] * o.def.size[1] * (o.def.tags.includes('arch') ? 1 : 0.8), br = rooms[o.r], sun = Math.max(0, -(o.nx * sunDir.x + o.nz * sunDir.z)) * (sunDir.y > 0 ? 1 : 0) * area;
         br.add[0] += sun * sunE.r; br.add[1] += sun * sunE.g; br.add[2] += sun * sunE.b;
-        splat(o.cx, o.cz, o.nx, o.nz, 7, (i, c, r, d2, x, z) => { if (!room[i]) return; const v = room[i] === o.r ? 1 : this.pass(l, o.cx + ox + o.nx * 0.01, o.cz + oz + o.nz * 0.01, x + ox, z + oz); if (v > 0) S[i] += area * (c / r * 0.8 + 0.2) / (d2 + 0.8) * 0.42 * v; });
+        splat(o.cx, o.cz, o.nx, o.nz, 7, (i, c, r, d2, x, z) => { if (!room[i]) return; const v = room[i] === o.r ? 1 : this.pass(l, o.cx + ox + o.nx * 0.01, o.cz + oz + o.nz * 0.01, x + ox, z + oz); if (v <= 0) return; const e = area * (c / r * 0.8 + 0.2) / (d2 + 0.8) * 0.42 * v; S[i] += e; SX[i] += e * (o.cx - x) / r; SZ[i] += e * (o.cz - z) / r; });
       }
       for (let i = 0; i < N; i++) if (room[i]) { const b = rooms[room[i]]; b.r += F[i * 3]; b.g += F[i * 3 + 1]; b.b += F[i * 3 + 2]; b.s += S[i]; }
       rooms.forEach((b, k) => { if (k && b.n && b.g / b.n > 0.004) this.glow.set(lot.id * 1000 + l * 100 + k, new THREE.Color(b.r / b.n, b.g / b.n, b.b / b.n)); });
       // lit rooms throw a soft patch into the garden
       for (const o of outer) { const g = this.glow.get(lot.id * 1000 + l * 100 + o.r); if (!g || l) continue; const area = o.def.size[0] * o.def.size[1]; splat(o.cx, o.cz, -o.nx, -o.nz, 4, (i, c, r, d2) => { if (room[i]) return; const e = area * (c / r) * 1.1 / (d2 + 1.2) * Math.max(0, 1 - d2 / 16); F[i * 3] += g.r * e; F[i * 3 + 1] += g.g * e; F[i * 3 + 2] += g.b * e; }); }
       for (let i = 0; i < N; i++) {
-        let r = F[i * 3], g = F[i * 3 + 1], b = F[i * 3 + 2], s = 1, br = 0, bg = 0, bb = 0; const y = Math.max(1e-5, r * 0.3 + g * 0.6 + b * 0.1);
+        let sf = 0, r = F[i * 3], g = F[i * 3 + 1], b = F[i * 3 + 2], s = 1, br = 0, bg = 0, bb = 0; const y = Math.max(1e-5, r * 0.3 + g * 0.6 + b * 0.1);
         if (room[i]) {
           const q = rooms[room[i]], m = q.n / (RES * RES);
-          br = q.r / q.n * 0.5 + q.add[0] / (m + 5) * 0.55; bg = q.g / q.n * 0.44 + q.add[1] / (m + 5) * 0.5; bb = q.b / q.n * 0.38 + q.add[2] / (m + 5) * 0.42;
-          s = 0.2 + Math.min(0.95, S[i] * 1.9 + q.s / q.n * 0.75); // bright at the window, dim in the far corner
+          br = (q.r / q.n * 0.46 + q.add[0] / (m + 5) * 0.62) * q.tint[0]; bg = (q.g / q.n * 0.46 + q.add[1] / (m + 5) * 0.62) * q.tint[1]; bb = (q.b / q.n * 0.46 + q.add[2] / (m + 5) * 0.62) * q.tint[2];
+          const near = S[i] * 2.2, all = 0.12 + q.s / q.n * 0.7; s = Math.min(1.25, near + all); sf = near / (near + all); // bright at the window, dim in the far corner
           r *= this.share; g *= this.share; b *= this.share;
         }
         const focus = r + g + b > 0 ? (r + g + b) / (r + g + b + br + bg + bb) : 0, k = (base + ((i / W) | 0) * C + i % W) * 4;
         this.L[k] = h(Math.min(60, r + br)); this.L[k + 1] = h(Math.min(60, g + bg)); this.L[k + 2] = h(Math.min(60, b + bb)); this.L[k + 3] = h(s);
         const o = k + this.n * LEVELS * C * C * 4; for (let j = 0; j < 3; j++) this.L[o + j] = h(V[i * 3 + j] / y * focus);
+        const q2 = o + this.n * LEVELS * C * C * 4, sk = S[i] > 1e-5 ? sf / S[i] : 0; this.L[q2] = h(SX[i] * sk); this.L[q2 + 1] = h(sf * 0.25); this.L[q2 + 2] = h(SZ[i] * sk); this.L[q2 + 3] = h(sf);
       }
     }
-    for (let l = 0; l < LEVELS; l++) { this.light.addLayerUpdate(n * LEVELS + l); this.light.addLayerUpdate((this.n + n) * LEVELS + l); }
+    for (let l = 0; l < LEVELS; l++) { this.light.addLayerUpdate(n * LEVELS + l); this.light.addLayerUpdate((this.n + n) * LEVELS + l); this.light.addLayerUpdate((this.n * 2 + n) * LEVELS + l); }
   }
+
+  /** What a surface looks like on average (linear), told by whoever knows the paint. */
+  paint: (id: string) => number[] = () => [0.6, 0.55, 0.5];
+  /** Colour that light takes on in a room: from its floor and its walls. */
+  private bounce(lot: LotS, R: Rooms, l: number, room: number): number[] {
+    if (!room) return [1, 1, 1]; const a = [0, 0, 0]; let n = 0; const put = (c: number[], k: number) => { for (let i = 0; i < 3; i++) a[i] += c[i] * k; n += k; }, f = lot.floors[l] ?? [];
+    for (let i = 0; i < lot.w * lot.d; i++) if (R.id[l][i] === room) { put(this.paint(f[i] ? lot.palette[f[i]] || 'bare' : 'bare'), 1); put([0.75, 0.73, 0.7], 0.6); }
+    for (const w of lot.walls) if (w.l === l) for (const s of [0, 1]) if (roomAt(R, l, w.x - (w.dir && !s ? 1 : 0), w.z - (!w.dir && !s ? 1 : 0)) === room) put(this.paint(w.paint[s] || ''), 1.1);
+    const y = (a[0] * 0.3 + a[1] * 0.6 + a[2] * 0.1) / n; return a.map(c => (0.35 + 0.65 * Math.min(1.8, c / n / y)) * (0.72 + 0.6 * y));
+  }
+  /** Colour of the light around a place, for the eye to get used to. */
+  tone(x: number, z: number, level: number): THREE.Color {
+    const sky = this.uSky.value, out = this.toneC.copy(sky).multiplyScalar(0.001), n = this.lots.findIndex(l => x >= l.x && z >= l.z && x < l.x + l.w && z < l.z + l.d); if (n < 0 || level >= LEVELS || level < 0) return out.setRGB(1, 1, 1);
+    const l = this.lots[n], C = this.S * RES, X = Math.floor((x - l.x) * RES), Z = Math.floor((z - l.z) * RES), k = (((n * LEVELS + level) * C + Z) * C + X) * 4, f = THREE.DataUtils.fromHalfFloat, s = f(this.L[k + 3]); if (s === 1) return out.setRGB(1, 1, 1);
+    return out.setRGB(f(this.L[k]) + sky.r * s, f(this.L[k + 1]) + sky.g * s, f(this.L[k + 2]) + sky.b * s);
+  }
+  private toneC = new THREE.Color();
 
   /** How bright it is around a place, on the processor: lamp and bounce light plus the seen sky. Outdoors 1 in daylight terms. */
   bright(x: number, z: number, level: number): number {
@@ -246,7 +264,7 @@ export class RoomField {
   });
   private streetAt = (p: any) => {
     const C = this.uSide.mul(RES), g = clamp(p.xz.sub(this.uOrigin), vec2(0.5), this.uSize.sub(0.5)).toVar(), t = floor(g.sub(0.5).div(C.sub(1))).toVar();
-    return this.nodes.light.sample(g.sub(t.mul(C.sub(1))).div(C)).depth(int(this.uDir.mul(2).add(t.y.mul(this.uCols)).add(t.x))).level(0).rgb.mul(smoothstep(3, 9, p.y).oneMinus());
+    return this.nodes.light.sample(g.sub(t.mul(C.sub(1))).div(C)).depth(int(this.uDir.mul(3).add(t.y.mul(this.uCols)).add(t.x))).level(0).rgb.mul(smoothstep(3, 9, p.y).oneMinus());
   };
 
   /** Corners and the foot of walls get less light. Only for pictures without the occlusion pass. */
@@ -271,6 +289,7 @@ export class RoomField {
     const u = this.sample(positionWorld).toVar();
     const l = this.nodes.light.sample(u.xy).depth(int(u.z)).level(0);
     const inside = u.w.mul(l.a.lessThan(0.999).select(1, 0)); // light that has been around a room is warmer than the sky it came from
-    return this.uSky.mul(mix(vec3(1), vec3(1.16, 1, 0.8), inside)).mul(mix(float(0.6), l.a.mul(l.a.greaterThan(0.999).select(0.6, 1)), u.w)).add(l.rgb.mul(u.w).mul(0.16)).mul(this.corners ? this.crease() : float(1));
+    const w = this.nodes.light.sample(u.xy).depth(int(u.z.add(this.uDir.mul(2)))).level(0), aim = mix(float(1), max(dot(normalWorld, w.xyz.div(w.xyz.length().max(0.01))), 0).mul(1.75).add(0.3), w.a.mul(inside)); // from the window side
+    return this.uSky.mul(aim).mul(mix(vec3(1), vec3(1.1, 1, 0.88), inside)).mul(mix(float(0.6), l.a.mul(l.a.greaterThan(0.999).select(0.6, 1)), u.w)).add(l.rgb.mul(u.w).mul(0.16)).mul(this.corners ? this.crease() : float(1));
   });
 }
