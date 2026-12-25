@@ -1,0 +1,6 @@
+// Draws, triangles and memory of the benchmark's scenes, for each tier (short path, WebGL so that it ends; WebGPU adds about 10 full-screen draws). Usage: node tools/shots/counts.mjs [--port=5199] [--tiers=low,high,ultra]
+import { createRequire } from 'node:module'; import { execSync } from 'node:child_process'; import path from 'node:path';
+const require = createRequire(import.meta.url); let chromium; try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(path.join(execSync('npm root -g').toString().trim(), 'playwright'))); }
+const A = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('='))), b = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+for (const t of (A.tiers ?? 'low,high,ultra').split(',')) { const p = await (await b.newContext({ viewport: { width: 480, height: 270 } })).newPage(); await p.goto(`http://127.0.0.1:${A.port ?? 5199}/?manual=1&bench=1&short=1&webgl=1&tiers=${t}`); await p.waitForFunction(() => window.__bench, null, { timeout: 560000 }); const r = await p.evaluate(() => window.__bench.tiers[0]); console.log(t, r.scenes.map(s => `${s.scene}: ${s.draws.max} draws, ${(s.triangles.max / 1e6).toFixed(2)} M`).join(' | '), 'GPU MB', r.memoryMB.gpu); await p.close(); }
+await b.close();

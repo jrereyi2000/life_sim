@@ -67,7 +67,9 @@ Owner: client/src/render/**, client/src/world.ts, assets/{textures,town,objects}
 - [x] Lamp penumbra (Ultra, `softLamp` in shadow.ts), flicker of fire and TV
 - [x] Clutter inside (clutter.ts: shapes per house, one mesh per material and storey; never on the sim's surface points)
 - [x] quality.ts says what each switch costs; `pixels` caps the picture size; shaders are built while the start picture shows (`View.warm`)
-- [ ] Final pictures in docs/img/scenes; counts per tier
+- [x] Final pictures in docs/img/scenes (Ultra features at pixel ratio 1, software renderer)
+- Counts (`node tools/shots/counts.mjs`, busiest of the benchmark's scenes): Low 1,056 draws / 2.2 M triangles / 458 MB; High 1,109 / 3.1 M / 531 MB; Ultra 1,211 / 3.4 M / 626 MB (memory at a small window; at 3200x1800 estimate 0.6 GB more for the picture buffers).
+- Next, if anybody goes on: try it on a real card (nothing here was timed); sun patches at Ultra are fainter than at Low (wide penumbra); notes on fridges smear a little at Ultra; flower beds bloom in winter; indoor lamp shadows could be stronger; optional: venue clutter of their own.
 - Estimated cost at Ultra on a 1440p screen (3200x1800 drawn; sums, not measurements): scene pass with 6 lamps the largest, then SSGI (140 M reads), GTAO (93 M), SSR, TRAA, bloom. If a real card misses 12 ms: turn off first `pixelRatio` 1.25 -> 1 (-36 %), then `gi`, then `lampSoft`.
 - Never seen on real hardware: noise of SSGI/soft shadows in motion (TRAA has to hide it), bandwidth of four targets (32 bytes a pixel, the WebGPU limit for colour attachments: no room for a fifth), the mirror's second pass.
 - Rules: at most 16 textures per material (count before adding); anything drawn by the client only must keep off the sim's surface points; outside trims go through `exterior` so that they follow the wall cut.
