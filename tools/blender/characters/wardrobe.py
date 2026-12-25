@@ -53,14 +53,15 @@ def hood():
     f = lambda P: smax(smin(blob(P, (0, 1.470, -.115), (.085, .055, .040), rotx(-25)), np.sqrt((np.sqrt((P[:, 0] / 1.0)**2 + ((P[:, 2] + .040) * 1.0)**2) - .083)**2 + ((P[:, 1] - 1.468 - .25 * (-.03 - P[:, 2])) * 1.0)**2) - .018, .03), P[:, 2] - .045, .02)
     return solid(f, (-.15, 1.36, -.2), (.15, 1.6, .1), .008, 900, sym=False).set(zone=0, rough=.95, weave=.7, fold=.4)
 top('hoodie', bodice(.012, .73, .905, .070), top_off(.015, .014, .012), 14, zones=[cuff(.675), hemz(.955)], extra=[hood], weave=.7, rough=.95, fold=.6)
+behind = lambda w0, w1, y0, y1, f: np.minimum(f, np.where(Z > -.02, np.minimum(.025 + np.interp(Y, [y0, y1], [w0, w1]), .080) - X, Y - 1.40))
 opening = lambda w0, w1, y0=.9, y1=1.45: np.where(Z > 0, X - np.interp(Y, [y0, y1], [w0, w1]), 1.)
 def layered(name, vneck, off, slv, bottom, zones, inner=None, slot='top', **a):
     if not on(name): return
     f = np.minimum(bodice(.02, slv, bottom, .085, None), vneck); m = shell(f, off, 10, .010); m = bands(m, zones); m = rim(m, .014, .008); m.set(**a); hd = cover(f)
     if inner is not None: i = shell(inner, top_off(.005, .002, .0), 5, .004); i = rim(i, .01, .003); i.set(zone=1, rough=.8, weave=.35, fold=.3); hd = hd | cover(inner); m = join(m, i)
     D.add(name, slot, m, hide=hd)
-layered('cardigan', opening(.030, .060, .9, 1.40), top_off(.014, .013, .010), .725, .900, [cuff(.67), lambda m: .016 - np.where(m.V[:, 2] > 0, np.abs(m.V[:, 0]) - np.interp(m.V[:, 1], [.9, 1.40], [.030, .060]), 1.)], bodice(.045, .30, .92, .075), rough=.95, weave=1, fold=.4)
-layered('blazer', opening(.006, .062, 1.10, 1.42), top_off(.015, .010, .009), .715, .865, [], bodice(.016, .30, .93, .07), rough=.8, weave=.45, fold=.35)
+layered('cardigan', opening(.030, .060, .9, 1.40), top_off(.014, .013, .010), .725, .900, [cuff(.67), lambda m: .016 - np.where(m.V[:, 2] > 0, np.abs(m.V[:, 0]) - np.interp(m.V[:, 1], [.9, 1.40], [.030, .060]), 1.)], behind(.030, .060, .9, 1.40, bodice(.045, .30, .92, .075)), rough=.95, weave=1, fold=.4)
+layered('blazer', opening(.006, .062, 1.10, 1.42), top_off(.015, .010, .009), .715, .865, [], behind(.006, .062, 1.10, 1.42, bodice(.016, .30, .93, .07)), rough=.8, weave=.45, fold=.35)
 # lapels for the blazer: a slightly raised strip beside the opening
 # ---------------- bottoms
 KN = BP[IX['calf_l']][1]
@@ -100,7 +101,7 @@ def skirts(name, parts, slot='bottom', bod=None, **a):
     m = join(*ms); m.set(**({'rough': .85, 'weave': .4, 'fold': .4} | a)); D.add(name, slot, m, hide=hd, weights=np.concatenate(ws), hung=True)
 skirts('skirt', [dict(y0=1.045, y1=.56, ease=.024, flare=.20, folds=11, fold=.030)]); skirts('long_skirt', [dict(y0=1.045, y1=.20, ease=.024, flare=.17, folds=9, fold=.035, rows=15)], fold=.6)
 skirts('sundress', [dict(y0=1.13, y1=.55, flare=.26, folds=10, fold=.040, ease=.009)], 'dress', bodice(.075, .10, 1.10, .070, straps=.068), weave=.3); skirts('long_dress', [dict(y0=1.13, y1=.11, flare=.15, folds=8, fold=.035, rows=18, ease=.008)], 'dress', bodice(.080, .12, 1.10, .072, straps=.078), weave=.1, rough=.5); skirts('sheath', [dict(y0=1.13, y1=.52, flare=.0, ease=.008)], 'dress', bodice(.030, .33, 1.10, .080), weave=.45)
-if on('apron'): f = np.where(trunk & (Z > 0), np.minimum(np.minimum(1.335 - Y, .115 + (1.335 - Y) * .25 - X), Y - 1.06), -1.); b = shell(f, .021, 8, .016); s = np.where(trunk & (Y > 1.30), .010 - np.abs(X - .083 - (Y - 1.335) * -.10), -1.); st = shell(np.minimum(s, 1), .019, 2, .014); w_ = shell(np.where(trunk, .012 - np.abs(Y - 1.06), -1), .021, 5, .016); k = skirt(1.075, .60, flare=.05, ease=.024, ang=1.25, cols=26); ms = [rim(b, .008, .003), st, w_, rim(k, .008, .003)]; ws = np.concatenate([at(q, W) for q in ms[:3]] + [hang(ms[3].V, at(ms[3], W))]); m = join(*ms); m.set(rough=.9, weave=.6, fold=.4); D.add('apron', 'over', m, weights=ws, hung=True)
+if on('apron'): f = np.where(trunk & (Z > 0), np.minimum(np.minimum(1.335 - Y, .115 + (1.335 - Y) * .25 - X), Y - 1.06), -1.); b = shell(f, .021, 8, .016); s = np.where(trunk & (Y > 1.30) & (Y < 1.50), .010 - np.abs(X - .083 - (Y - 1.335) * -.10), -1.); st = shell(np.minimum(s, 1), .019, 2, .014); w_ = shell(np.where(trunk, .012 - np.abs(Y - 1.06), -1), .021, 5, .016); k = skirt(1.075, .60, flare=.05, ease=.024, ang=1.25, cols=26); ms = [rim(b, .008, .003), st, w_, rim(k, .008, .003)]; ws = np.concatenate([at(q, W) for q in ms[:3]] + [hang(ms[3].V, at(ms[3], W))]); m = join(*ms); m.set(rough=.9, weave=.6, fold=.4); D.add('apron', 'over', m, weights=ws, hung=True)
 # ---------------- shoes, modelled round the left foot in T space, then mirrored
 FI = IX['foot_l']; fT = lambda P: qrot(qinv(BD[FI])[None], P - BP[FI]) + TP[FI]; fB = lambda q: qrot(BD[FI][None], q - TP[FI]) + BP[FI]; FOOT = (LW > .5) & (Y < .5); FQ = fT(np.stack([X, Y, Z], 1))
 LASTT = np.array([[-.100, .012, .012, .020, .016, 0, .026], [-.090, .026, .027, .034, .026, 0, .028], [-.068, .034, .035, .050, .030, 0, .030], [-.035, .036, .037, .062, .031, 0, .030], [0, .036, .038, .058, .031, .001, .030], [.035, .039, .042, .048, .029, .002, .028], [.075, .045, .049, .037, .027, .002, .026], [.11, .049, .051, .029, .025, .000, .024], [.145, .046, .047, .024, .022, -.003, .021], [.175, .036, .034, .018, .018, -.008, .018], [.192, .020, .018, .010, .012, -.012, .015]])
@@ -122,5 +123,8 @@ shoe('heels', lambda q: smin(floor_(smax(last(q, -.004, .010), low(q, .066, .034
 shoe('slippers', lambda q: smin(smax(floor_(last(q, .004), q), .035 - q[:, 2], .006), sole(q, .018, .005), .004), zone=[under(.014)], hide=((FQ[:, 2] > .070) & (FQ[:, 1] < .2)) & FOOT, rough=.95)
 strap = lambda q, z0, w, tilt=0.: smax(np.abs(last(q, -.003, 0, 2.2)) - .0022, np.abs(q[:, 2] - z0 - tilt * (q[:, 1] - .03)) - w, .002)
 shoe('sandals', lambda q: np.minimum(sole(q, .016, .003), np.minimum(strap(q, .085, .013, -.3), np.minimum(strap(q, .02, .010, -.5), smax(smax(np.abs(last(q, -.003, 0, 2.2)) - .0022, np.abs(q[:, 1] - .055) - .008, .002), q[:, 2] + .02, .002)))), h=.0035, tris=1100, zone=[under(.012)], rough=.5)
+if on('swaddle'):   # babies: a wrapped bundle, only the head shows
+    def sw(P): x, y, z = P.T; q = (y - 1.16) / .36; r = np.interp(q, [-1, -.8, -.3, .3, .75, 1], [.10, .175, .20, .19, .15, .105]); wrap_ = .006 * np.sin(np.clip((y - x * .7) * 55, -60, 60)) * (z > 0); return np.maximum(np.hypot(x, z * 1.2 + .01) - r - wrap_ * .4, np.abs(y - 1.165) - .365) * .8
+    m = solid(sw, [-.26, .74, -.26], [.26, 1.56, .26], .016, 2600, sym=False); m.set(rough=.95, weave=.9, fold=.5); D.add('swaddle', 'dress', m, lock='spine_02', hide=(Y < 1.50) & (W[:, IX['Head']] < .5))
 exec(open(HERE + '/hair.py').read())
 if __name__ == '__main__': D.save()

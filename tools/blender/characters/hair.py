@@ -96,7 +96,7 @@ def braid(t0, t1, mid, r=.0125, turns=6.5):
         a = 2 * np.pi * (turns * u / 1.5 + k / 3); P = C + s * (np.sin(a) * r * .95 * taper)[:, None] + o * (np.sin(2 * a) * r * .5 * taper)[:, None]; V, T = tube(P, r * .80 * taper, 6); b, w = bindto(np.tile(t0, (len(V), 1))); m = M(V, T, b, w); m.set(tip=0, shade=.95, solid=1, id=.2 + .3 * k); m.uv = np.stack([np.tile(np.arange(6) / 6 * 1.2, len(P)), np.repeat(.3 + u * .5, 6)], 1); m.N = normals(V, T); m.per = len(T); out.append(m)
     return out
 if on('hair_braids'):
-    lay = [cap(.004)]
+    lay = [cap(.004, .004)]
     for s in (1, -1): t_ = V3_(s * .068, 1.640, -.030); dd = backwards(t_); r = roots(180, seed=4); r = r[r[:, 0] * s > -.001]; h = hairline_roots(80, False); h = h[h[:, 0] * s > 0]; L = lambda P, t_=t_: np.linalg.norm(P - t_, axis=1) * 1.25; lay += [ST(r, flow(dd, L, 0, .008, jitter=.03, bodycol=False, hug=.6), .026, segs=6, seed=5, tipw=.6), ST(h, flow(dd, L, 0, .006, jitter=.03, bodycol=False, hug=.6), .014, segs=6, seed=6, tipw=.6)] + braid(t_, V3_(s * .105, 1.33, .100), V3_(s * .100, 1.52, .03))
     hairs('hair_braids', *lay)
 # --- brows: short cards laid along the brow bone
