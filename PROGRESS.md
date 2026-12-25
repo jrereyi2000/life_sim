@@ -4,10 +4,10 @@ Read this first, then docs/ARCHITECTURE.md (contracts) and PARITY.md (systems an
 
 ## State
 - Contracts written: docs/ARCHITECTURE.md, data/objects/*.json (110 objects with slots), data/anims.json (animation ids).
-- The sim runs headless, natively and as wasm, with the same hashes (see Level 1). The client talks to it by docs/API.md.
+- The sim runs headless, natively and as wasm, with the same hashes (see "Rules (sim)"). The client talks to it by docs/API.md.
 
 ## Exact next step
-Level 1 (crates/simcore, simffi, simcli) and, in parallel, assets for level 2 (tools/blender: characters + animations, objects).
+Rules: nothing is half done; open points are listed under "Rules (sim)". Other parts: see the end of each section.
 
 ## Environment notes
 - Rust 1.97, node 22, Python 3.13. `bpy` lives in a venv: `python3 -m venv ~/venv && ~/venv/bin/pip install bpy numpy`.
@@ -32,15 +32,14 @@ Owner: tools/blender/characters, assets/characters, assets/anims, client/src/cha
 - Numbers (`lab.stats`): 16K-21K triangles within 5 m (full beard + shirt 23.6K), 9K-12.5K to 18 m, 3K-4.9K beyond; 4/4/1 draws; wardrobe.glb 5.8 MB; build 40-70 ms.
 - Next (polish): coarse curls (flat strips), folds drawn by the cloth shader look like contour lines in hard light, white dots where a pattern meets the arm seam, blazer without a real shoulder pad, skin colour zones could be stronger; the creator (client/src/creator, other owner) has no names for patterns 5-8 and the new clothes yet.
 
-## Level 1
-Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, tools/wasm_hash.mjs.
-- State: finished and tested. simcore (rules), simffi (C and wasm), simcli (tools and tests), full first data set, docs/API.md (for clients), docs/CONTENT.md (for writers of data).
-- Build: `cargo build --release`; wasm: `cargo build --release -p simffi --target wasm32-unknown-unknown` (2.8 MB before wasm-opt).
-- Tests: `cargo test --release -p simcli` (17, in crates/simcli/src/tests.rs), `node tools/wasm_hash.mjs 7 --compare` (native = wasm).
-- Tools: `target/release/simcli help`. `sweep` = every interaction on every object; `soak --households 100 --days 28 --threads 2` = report on how families live; `watch --family --seed N` = one of them; `watch --lots 5` and `bench --lots 11` = a street. `--profile careful` = release speed with overflow and debug checks.
-- Data in data/ is edited by hand, one entry per line.
-- Known gaps: work happens off screen (the work_* interactions run only on venue lots, none exist yet); unplayed families never buy furniture, so a family that grows can be short of beds (they use the sofa); money only piles up without a player; nobody but the player quits or changes jobs; traits easygoing_heart, family_minded, romantic, clumsy, bored_by_books hardly show in time use.
-- Next: level 4 and 5 systems in PARITY.md (venues, parties, fire, ghosts).
+## Rules (sim)
+Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, docs/SOAK.md, tools/town/**, tools/wasm_hash.mjs.
+- Done: the systems of PARITY.md marked so, the findings of docs/reviews/rules.md, with regression tests in crates/simcli/src (tests, town_tests, life_tests, fix_tests, fuzz). Newest: clubs (clubs.rs, data/clubs.json) and a fox in the bins (neighbours.rs).
+- Build: `cargo build --release`; wasm: `cargo build --release -p simffi --target wasm32-unknown-unknown`.
+- **After any change of rules or data**: build, `simcli check`, `simcli replay all --record` (look for FAILED; another seed in the file may do), `cargo test --release`, `simcli fuzz --seeds 40` (also `--world first_house`), wasm build and `node tools/wasm_hash.mjs 7 --compare`.
+- Look at it: `simcli help`; `pulse --world alderwick --days 2 --news`, `watch --family --seed N`, `sweep`; long runs and all measurements: docs/SOAK.md.
+- Data is edited by hand, one entry per line (docs/CONTENT.md). The town comes from `python3 tools/town/make_town.py`: edit its .py files, not data/lots/*.json or data/worlds/alderwick.json.
+- Open: secret places, burglars, paddling pool (needs a model), clubs in the client (query `clubs`, commands `join_club`, `leave_club`; the phone has no page for them). Weak points: end of docs/SOAK.md.
 
 ## Client
 Owner paths: client/** (not client/src/characters), root package.json, tools/start.mjs, tools/shots.
@@ -74,22 +73,6 @@ Owner: client/src/render/**, client/src/world.ts, assets/{textures,town,objects}
 - Estimated cost at Ultra on a 1440p screen (3200x1800 drawn; sums, not measurements): scene pass with 6 lamps the largest, then SSGI (140 M reads), GTAO (93 M), SSR, TRAA, bloom. If a real card misses 12 ms: turn off first `pixelRatio` 1.25 -> 1 (-36 %), then `gi`, then `lampSoft`.
 - Never seen on real hardware: noise of SSGI/soft shadows in motion (TRAA has to hide it), bandwidth of four targets (32 bytes a pixel, the WebGPU limit for colour attachments: no room for a fifth), the mirror's second pass.
 - Rules: at most 16 textures per material (count before adding); anything drawn by the client only must keep off the sim's surface points; outside trims go through `exterior` so that they follow the wall cut.
-
-## Level 4 (sim)
-Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, docs/SOAK.md, tools/town/**. **Done**: Level 4 (town, venues, visits, love and family, parties, unplayed homes, five replays, casts/household/lot files, fire, trait readability) and the Level 5 sim systems: ambitions + sparks shop, works to sell/publish/hang, garden/fishing/collection, ghosts, lasting feelings, upgrades and shocks, fears, lot traits. Newest soak at the top of docs/SOAK.md.
-- Town plan: `python3 tools/town/make_town.py` writes data/lots/*.json and data/worlds/alderwick.json (28 people from people.py; lot traits in CHARACTER). Edit the .py files, not the JSON.
-- See what happens: `simcli pulse --world alderwick --days 2 --news`; long runs: `simcli townsoak --world alderwick --towns 12 --days 28`.
-- **After any change of rules or data**: `cargo build --release`, `simcli replay all --record` (look for FAIL), then `cargo test --release`.
-- Tests of Level 5: crates/simcli/src/life_tests.rs.
-- Not done: clubs, burglars, secret places (46). Weak: couples hardly ever part, few phone calls, money piles up, births do not replace deaths over years (lodgers do), 6 of 40 dinner parties leave somebody without a plate.
-
-## Rules after the reviews (docs/reviews)
-Owner: crates/**, data/**, docs/API.md, CONTENT.md, SOAK.md, tools/town/**. Brief: 7 items. One test per finding in crates/simcli/src/fix_tests.rs.
-- [x] 1 small ones are carried (small.rs; API.md "Small ones")
-- [x] 2 major findings M1-M4 (sane.rs, lodge.rs, decide.rs, job.rs `strike`), D1 D3 D4 D5 D6 (M5 = item 4)
-- [x] 3 play items 5 6 9 10 14 15 16 (regulars.rs = people by bus behind counters and at tables, faults.rs = `warnings`, captions, walking); medium D1 D3-D6; D2 D7 D10 are done with item 4, D8 D9 with item 5
-- [ ] 4 playing beats watching (tuning)   - [ ] 5 writing   - [ ] 6 fuzz, replays, soaks, CONTENT.md   - [ ] 7 leftovers of PARITY.md
-- Replays are out of date until item 6 (test `replays_play_the_same` fails on purpose).
 
 ## People on screen and interface (review of play_and_frames)
 Owner: client/** (not client/src/render), tools/blender/characters, assets/characters, assets/anims, tools/shots. Private server: `AW_NOHMR=1 AW_WASM=/tmp/people/sim.wasm AW_DATA=/tmp/people/data npx vite --port 5310` in client/.
