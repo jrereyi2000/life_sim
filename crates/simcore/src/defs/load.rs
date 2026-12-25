@@ -43,6 +43,7 @@ pub struct Defs {
     pub careers: Vec<CareerDef>,
     pub venues: Vec<VenueDef>,
     pub parties: Vec<crate::party::PartyDef>,
+    pub clubs: Vec<crate::clubs::ClubDef>,
     pub moods: Vec<MoodDef>,
     pub moodlets: Vec<MoodletDef>,
     pub needs: Vec<NeedDef>,
@@ -182,6 +183,7 @@ impl Defs {
         let l_careers = raw.list("careers");
         let l_venues = raw.list("venues");
         let l_parties = raw.list("parties");
+        let l_clubs = raw.list("clubs");
         let l_moods = raw.list("moods");
         let l_moodlets = raw.list("moodlets");
         let l_needs = raw.list("needs");
@@ -256,6 +258,7 @@ impl Defs {
                 careers: typed(&l_careers, e),
                 venues: typed(&l_venues, e),
                 parties: typed(&l_parties, e),
+                clubs: typed(&l_clubs, e),
                 moods: typed(&l_moods, e),
                 moodlets: typed(&l_moodlets, e),
                 needs: typed(&l_needs, e),
@@ -312,6 +315,19 @@ impl Defs {
 
     /// Compile programs, build lookup tables, and check what serde cannot.
     fn link(&mut self, e: &mut Vec<String>) {
+        // A club's evening is a kind of party.
+        for c in &self.clubs {
+            if c.does.is_none() || c.skill.is_none() || c.day > 6 || c.hours <= 0.0 || !self.venues.iter().any(|v| v.id == c.at) {
+                e.push(format!("clubs > {}: needs `at` (a venue), `day` 0 to 6, `hours`, `does` and `skill`", c.id));
+                continue;
+            }
+            if self.parties.iter().any(|p| p.id == c.id) {
+                e.push(format!("clubs > {}: a kind of party has that id", c.id));
+            }
+            let buffs = ["party_flat", "party_good", "party_great"].map(|b| BuffKey::find(&self.names, b).unwrap_or_default());
+            let m = c.meeting(&self.activities[c.does.i()].id, buffs);
+            self.parties.push(m);
+        }
         self.by_tag = vec![vec![]; self.names.tags.len()];
         for i in 0..self.interactions.len() {
             let key = ActKey(i as u16);

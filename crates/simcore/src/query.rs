@@ -58,6 +58,7 @@ impl World {
             "town" => Ok(self.q_town(d)),
             "news" => Ok(self.q_news(num("since"))),
             "parties" => Ok(self.q_parties(d)),
+            "clubs" => Ok(self.q_clubs(d, q["person"].as_u64().unwrap_or(0) as u32)),
             "ambitions" => self.q_ambitions(d, num("person")),
             "works" => Ok(self.q_works(num("person"), num("home"))),
             "collection" => self.q_collection(d, num("person")),

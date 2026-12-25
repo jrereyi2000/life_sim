@@ -100,6 +100,9 @@ impl World {
 
     pub fn host_party(&mut self, d: &Defs, host: u32, kind: &str, guests: Vec<u32>, hours: f32, lot: u32) -> Result<u32, String> {
         let k = d.parties.iter().find(|k| k.id == kind).ok_or(format!("There is no kind of party called \"{kind}\""))?;
+        if k.needs == "club" {
+            return Err(format!("{} meets on its own day; join it instead", k.name));
+        }
         let p = self.alive(host)?;
         if p.stage < Stage::Teen {
             return Err(format!("{} is too young to host", p.first));
@@ -577,6 +580,8 @@ impl World {
             if k.needs == "date" {
                 self.note(d, *g, 3, &format!("date_{word}"), p.host, "");
                 self.note(d, p.host, 3, &format!("date_{word}"), *g, "");
+            } else if k.needs == "club" {
+                self.note(d, *g, 2, &format!("club_{word}"), 0, &k.name);
             } else {
                 self.note(d, *g, 3, &format!("party_{word}"), p.host, &k.name.to_lowercase());
             }
@@ -592,7 +597,13 @@ impl World {
         if r.bonus > 0 {
             self.money(p.home, r.bonus, "presents from the guests");
         }
-        if k.needs != "date" {
+        if k.needs == "club" {
+            self.club_over(d, &p, tier);
+            if !p.came.is_empty() {
+                self.buff(d, p.host, r.moodlet, p.came[0], &k.name.to_lowercase());
+            }
+            self.note(d, p.host, 2, &format!("club_{}", ["poor", "fair", "great"][tier.min(2)]), 0, &k.name);
+        } else if k.needs != "date" {
             let name = self.homes.get(p.home).map(|h| h.name.clone()).unwrap_or_default();
             self.news("party", p.host, p.home, format!("The {name} household held a {} with {} guests. {}.", k.name.to_lowercase(), p.came.len(), r.name));
         }
@@ -603,7 +614,7 @@ impl World {
     pub fn plan_parties(&mut self, d: &Defs) {
         let t = self.tick;
         let h = self.hour();
-        let mut room = 3usize.saturating_sub(self.parties.iter().filter(|p| p.state < 2).count());
+        let mut room = 3usize.saturating_sub(self.parties.iter().filter(|p| p.state < 2 && p.home != 0).count());
         let weekend = weekday(t) >= 5;
         let mut homes: Vec<u32> = self.homes.iter().filter(|h| h.lot != 0 && !h.members.is_empty()).map(|h| h.id).collect();
         self.rng.shuffle(&mut homes);
@@ -700,6 +711,7 @@ impl World {
         let kinds: Vec<Value> = d
             .parties
             .iter()
+            .filter(|k| k.needs != "club")
             .map(|k| {
                 json!({"id": k.id, "name": k.name, "desc": k.desc, "cost": k.cost, "costs": k.costs, "hours": k.hours, "guests": k.guests, "where": k.places, "needs": k.needs,
                     "goals": k.goals.iter().map(|g| json!({"id": g.id, "text": g.text, "need": g.need, "points": g.points})).collect::<Vec<_>>(),
@@ -719,7 +731,7 @@ impl World {
                     .collect();
                 let state = ["planned", "on", "over", "cancelled"][p.state as usize];
                 let result = if p.state == 2 { json!(k.tiers[p.tier as usize].name) } else { Value::Null };
-                json!({"id": p.id, "kind": p.kind, "name": k.name, "host": p.host, "lot": p.lot, "guests": p.guests, "came": p.came, "start": p.start, "end": p.end,
+                json!({"id": p.id, "kind": p.kind, "name": k.name, "host": p.host, "lot": p.lot, "guests": p.guests, "came": p.came, "start": p.start, "end": p.end, "club": k.needs == "club",
                     "state": state, "score": p.score, "goals": goals,
                     "tier": if p.state == 2 { json!(p.tier + 1) } else { Value::Null }, "result": result})
             })

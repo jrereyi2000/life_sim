@@ -287,6 +287,8 @@ pub struct World {
     pub notices: Vec<Notice>,
     #[serde(default)]
     pub parties: Table<crate::party::Party>,
+    #[serde(default)]
+    pub clubs: Vec<crate::clubs::Club>,
     /// Paintings, novels, songs, programs.
     #[serde(default)]
     pub works: Table<crate::works::Work>,

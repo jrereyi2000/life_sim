@@ -57,7 +57,10 @@ impl World {
         if t % TICKS_PER_HOUR == 0 {
             let h = t % TICKS_PER_DAY / TICKS_PER_HOUR;
             match h {
-                9 => self.plan_parties(d),
+                9 => {
+                    self.plan_clubs(d);
+                    self.plan_parties(d);
+                }
                 10 => self.newcomers(d),
                 11 => self.funerals(d),
                 18 => {

@@ -47,6 +47,8 @@ pub enum Command {
     Travel { people: Vec<u32>, lot: u32 },
     HostParty { person: u32, kind: String, #[serde(default)] guests: Vec<u32>, #[serde(default)] hours_from_now: f32, #[serde(default)] lot: u32 },
     CancelParty { party: u32 },
+    JoinClub { person: u32, club: String },
+    LeaveClub { person: u32, club: String },
     Plead { person: u32, target: u32 },
     Extinguish { person: u32, object: u32 },
     Adopt { person: u32, stage: Stage },
@@ -352,6 +354,14 @@ impl World {
                 ok
             }
             Command::HostParty { person, kind, guests, hours_from_now, lot } => Ok(json!({"party": self.host_party(d, person, &kind, guests, hours_from_now, lot)?})),
+            Command::JoinClub { person, club } => {
+                self.join_club(d, person, &club)?;
+                ok
+            }
+            Command::LeaveClub { person, club } => {
+                self.leave_club(d, person, &club)?;
+                ok
+            }
             Command::CancelParty { party } => {
                 self.cancel_party(d, party)?;
                 ok

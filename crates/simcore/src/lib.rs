@@ -9,6 +9,7 @@ pub mod build;
 pub mod cache;
 pub mod clock;
 pub mod command;
+pub mod clubs;
 pub mod cond;
 pub mod decide;
 pub mod defs;

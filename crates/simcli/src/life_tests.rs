@@ -420,3 +420,31 @@ fn a_baby_in_the_street_is_fetched() {
     let p = s.w.p(baby);
     assert!(p.lot != 0 || p.carrier != 0 || p.out, "still in the street, {} {}", p.lot, lot);
 }
+
+/// Clubs fill up by themselves, meet on their day, and take in whoever is told to join.
+#[test]
+fn clubs_meet() {
+    let mut s = town(4);
+    let a = s.w.people.iter().find(|p| p.home != 0 && p.stage == simcore::defs::Stage::YoungAdult).unwrap().id;
+    play(&mut s, a);
+    cmd(&mut s, json!({"cmd":"join_club","person":a,"club":"slow_readers"}));
+    assert!(s.command(&json!({"cmd":"join_club","person":a,"club":"slow_readers"}).to_string()).unwrap_err().contains("already"));
+    assert!(s.command(&json!({"cmd":"host_party","person":a,"kind":"slow_readers"}).to_string()).unwrap_err().contains("own day"));
+    let (mut came, mut evenings) = (0, 0);
+    for _ in 0..21 * 48 {
+        s.step(300);
+        for e in std::mem::take(&mut s.w.events) {
+            if e["k"] == "party" && e["state"] == "ends" && s.d.clubs.iter().any(|c| e["kind"] == c.id) {
+                let p = s.w.parties.get(e["id"].as_u64().unwrap() as u32).unwrap();
+                println!("{} day {}: {} of {} came, tier {}, {:?}", p.kind, s.w.tick / 14_400, p.came.len(), p.guests.len(), e["tier"], p.got);
+                evenings += 1;
+                came += (p.kind == "slow_readers" && p.came.contains(&a) || p.host == a) as u32;
+            }
+        }
+    }
+    assert!(evenings >= 6 && came >= 1, "{evenings} evenings, ours at {came}");
+    let q = ask(&mut s, json!({"q":"clubs","person":a}));
+    let c = q.as_array().unwrap().iter().find(|c| c["id"] == "slow_readers").unwrap().clone();
+    assert!(c["mine"] == true && c["next"].as_u64().unwrap() + 1200 > s.w.tick as u64, "{c}");
+    cmd(&mut s, json!({"cmd":"leave_club","person":a,"club":"slow_readers"}));
+}
