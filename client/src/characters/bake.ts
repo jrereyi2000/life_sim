@@ -60,6 +60,17 @@ export function build(f: CharacterFactory, a: Appearance, stage: string, wear: s
       const z = p.zone[i] / 255, sh = p.meta.fixed ? 1 : 1; for (let c = 0; c < 3; c++) col[o * 4 + c] = enc((w.color[c] * (1 - z) + w.color2[c] * z) * sh); col[o * 4 + 3] = 255; if (p.slot !== 'hair' && p.slot !== 'beard' && p.slot !== 'brows' && p.slot !== 'lashes' && w.pattern) aux[o * 4] = Math.round(w.pattern / 16 * 255); weld[o] = at[at.length - 1] + p.weld[i];
     }
   }
+  // ---- tops hang: from the chest down the cloth falls almost straight instead of following every hollow, whatever the body is like
+  worn.forEach((w, n) => {
+    const p = w.p; if (p.slot !== 'top' || p.meta.hung || /tank|bikini|swimsuit|tee_tight/.test(w.part)) return; const cnt = p.pos.length / 3, H = 26, A = 32, y0 = .88, dy = .02, skirt = worn.some(q => q.p.slot === 'bottom' && q.p.meta.hung), thick = /jumper|sweater|hoodie|cardigan|blazer|denim_jacket/.test(w.part) ? .014 : .005, raw = new Float32Array(H * A), arm = new Float32Array(cnt), o0 = at[n], zc = -.006;
+    for (let i = 0; i < cnt; i++) for (let k = 0; k < 4; k++) if (/arm|hand|clavicle/.test(rig.names[p.joints[i * 4 + k]])) arm[i] += p.weights[i * 4 + k] / 255;
+    const cell = (i: number) => { const x = pos[(o0 + i) * 3], z = pos[(o0 + i) * 3 + 2] - zc; return [Math.hypot(x, z), (Math.atan2(x, z) / (2 * Math.PI) + 1) % 1 * A, (pos[(o0 + i) * 3 + 1] - y0) / dy] as const; };
+    for (let i = 0; i < cnt; i++) { if (arm[i] > .3) continue; const [r, a, h] = cell(i); for (const b of [Math.floor(a), Math.floor(a) + 1]) for (const g of [Math.floor(h), Math.floor(h) + 1]) if (g >= 0 && g < H) { const q = g * A + b % A; raw[q] = Math.max(raw[q], r); } }
+    for (let g = 0; g < H; g++) for (let t = 0; t < 2; t++) for (let b = 0; b < A; b++) { const q = g * A; if (!raw[q + b]) raw[q + b] = Math.max(raw[q + (b + 1) % A], raw[q + (b + A - 1) % A]); }
+    const R = raw.slice(), none = raw.map(v => +!v); for (let g = H - 1; g >= 0; g--) { for (let b = 0; b < A; b++) if (g < 22 && g + 1 < H) R[g * A + b] = Math.max(R[g * A + b], R[(g + 1) * A + b] - dy * .30); for (let t = 0; t < 3; t++) for (let b = 0; b < A; b++) R[g * A + b] = Math.max(R[g * A + b], .496 * (R[g * A + (b + 1) % A] + R[g * A + (b + A - 1) % A])); }
+    for (let q = 0; q < raw.length; q++) if (none[q]) raw[q] = R[q];
+    for (let i = 0; i < cnt; i++) { const [r, a, h] = cell(i); if (h < 0 || h >= 24 || arm[i] > .5) continue; const g = Math.min(H - 2, Math.floor(h)), b = Math.floor(a), fa = a - b, fh = h - g, s = (T: Float32Array) => { const c = (q: number) => T[q * A + b % A] * (1 - fa) + T[q * A + (b + 1) % A] * fa; return c(g) * (1 - fh) + c(g + 1) * fh; }; const y = pos[(o0 + i) * 3 + 1], tuck = skirt ? ss(1.02, 1.12, y) : 1, push = (Math.max(0, s(R) - s(raw)) * .8 * (1 - arm[i] * 2) * ss(24, 21, h) * tuck - (1 - tuck) * thick) / (r || 1), q = (o0 + i) * 3; pos[q] *= 1 + push; pos[q + 2] += (pos[q + 2] - zc) * push; }
+  });
   // ---- expression targets in morphed space, before proportions
   const eyeScale = es, touched = new Set<number>(), xs = B.morphs.filter(m => m.kind === 'X'), raw = xs.map(m => {
     const lid = /blink|squint|eyeWide/.test(m.name) ? eyeScale : 1, D = new Map<number, [number, number, number]>(), full = new Float32Array(B.nsrc * 3), has = new Uint8Array(B.nsrc);

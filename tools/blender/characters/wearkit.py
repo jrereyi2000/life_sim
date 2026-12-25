@@ -53,16 +53,24 @@ def shell(field, off, it=6, minoff=.004, keepv=None, sub=False):
     if it:
         X = smooth(V, T, it, .5); d = ((X - SV) * NV).sum(1); X = X + NV * np.maximum(np.minimum(o, minoff) - d, 0)[:, None]; X = smooth(X, T, 1, .4); d = ((X - SV) * NV).sum(1); V = X + NV * np.maximum(np.minimum(o, minoff) - d, 0)[:, None]
     m = M(V, T, np.stack([np.arange(len(V))] * 3, 1), np.tile([1., 0, 0], (len(V), 1))); m.f = f; p, _ = cut(m, f); return p
-def rim(m, depth=.012, pull=.006, only=None):
+def rim(m, depth=.012, pull=.006, only=None, fair=True):
     """turn open edges inwards, so that hems have thickness"""
     N = mnormals(m); w = weld_(m.V); T = w[m.T]; e = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); s = {tuple(x) for x in e.tolist()}; b = [(a, c) for a, c in s if (c, a) not in s]; b = [x for x in b if only is None or only(m.V[list(x)].mean(0))]
     if not b: return m
+    nb_ = {}   # even out the zigzag that the coarse body mesh leaves along an edge
+    for a, c in b: nb_.setdefault(a, []).append(c); nb_.setdefault(c, []).append(a)
+    V2 = m.V.copy(); kv = [v for v, q in nb_.items() if len(q) == 2]; q2 = np.array([nb_[v] for v in kv]) if kv else None
+    for _ in range(4 if kv and fair else 0): V2[kv] = V2[kv] * .5 + (V2[q2[:, 0]] + V2[q2[:, 1]]) * .25
+    m.V = V2[w]
     vs = sorted({i for x in b for i in x}); ix = {v: k for k, v in enumerate(vs)}; vs = np.array(vs); inw = np.zeros((len(vs), 3)); L = {t: 0 for t in vs}
     A = adjacency(T, len(m.V)); 
     for k, v in enumerate(vs): nb = A[v].indices; d = m.V[nb].mean(0) - m.V[v]; d -= N[v] * (d @ N[v]); inw[k] = d / (np.linalg.norm(d) + 1e-9)
     r1 = m.V[vs] - N[vs] * pull * .5 - inw * .0015; r2 = m.V[vs] - N[vs] * pull + inw * depth; q = m.pick(np.concatenate([vs, vs, vs])); q.V = np.concatenate([m.V[vs], r1, r2]); n = len(vs); t = []
     for a, c in b: i, j = ix[a], ix[c]; t += [[j, i, i + n], [j, i + n, j + n], [j + n, i + n, i + 2 * n], [j + n, i + 2 * n, j + 2 * n]]
     q.T = np.array(t); return join(m, q)
+def groove(m, f, w=.0028, depth=.0022):
+    """a sewn seam along f = 0 (f in metres): the line sinks in, the cloth on both sides stays up"""
+    a, b = cut(m, f(m)); m = join(a, b); k = np.abs(f(m)) < 1e-5; m.a['seam'] = k * 1.; a, b = cut(m, f(m) - w); m = join(a, b); a, b = cut(m, f(m) + w); m = join(a, b); N = mnormals(m); m.V = m.V - N * (depth * (m.a.pop('seam') > .99))[:, None]; return m
 def bindto(V, k=3, region=None):
     ids = SKV if region is None else SKV[region[SKV]]; d, i = cKDTree(SV[ids]).query(V, k=k); w = 1 / np.maximum(d, 1e-4)**1.5; return ids[i], w / w.sum(1, keepdims=True)
 def solid(f, lo, hi, h, tris, region=None, sym=True, weight=None):

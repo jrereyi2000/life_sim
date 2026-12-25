@@ -5,7 +5,7 @@ export const HAIR = ['bob', 'crop', 'curls', 'bun', 'long', 'waves', 'buzz', 'br
 export const BEARDS = ['none', 'stubble', 'short_beard', 'full_beard', 'moustache'];
 export const HAIR_COLORS = ['#1d1512', '#3a2417', '#5b3a20', '#8a5a2b', '#b9843f', '#d9b36c', '#7a2e1a', '#9a9a9a', '#2b2b33'];
 export const EYES = ['#4a2f1b', '#6b4a2a', '#3f6b4f', '#3f6f9a', '#7a8a92', '#2a1d14'];
-export const TOPS = ['tee', 'shirt', 'sweater', 'hoodie', 'blouse', 'cardigan', 'tank', 'blazer', 'polo']; export const BOTTOMS = ['jeans', 'chinos', 'skirt', 'leggings', 'shorts', 'joggers', 'long_skirt']; export const DRESSES = ['sundress', 'long_dress', 'sheath']; export const SHOES = ['sneakers', 'boots', 'loafers', 'sandals', 'heels', 'slippers'];
+export const TOPS = ['tee', 'shirt', 'sweater', 'hoodie', 'blouse', 'cardigan', 'tank', 'blazer', 'polo', 'henley', 'jumper', 'denim_jacket']; export const BOTTOMS = ['jeans', 'chinos', 'skirt', 'leggings', 'shorts', 'joggers', 'long_skirt', 'pleated_skirt', 'wide_trousers']; export const DRESSES = ['sundress', 'long_dress', 'sheath']; export const SHOES = ['sneakers', 'boots', 'loafers', 'sandals', 'heels', 'slippers'];
 export const CLOTH = ['#c96f4a', '#46637f', '#6d8b6a', '#d8b46a', '#8a4f6d', '#efe6d6', '#33363d', '#7fa6a1', '#a34740', '#5a5f8a'];
 /** outfits that go together: top, second colour, trousers or skirt, shoes */
 const SETS = [['#e6ddcb', '#5b6b52', '#3f5670', '#7a5236'], ['#44566b', '#e6ddcb', '#8a7a5f', '#e4ddcf'], ['#7d8c6c', '#efe8da', '#3a3d44', '#5a3b2a'], ['#a8563f', '#ecdcc4', '#44566b', '#6a4530'], ['#c79a55', '#4a3a30', '#3b4a5c', '#5a3b2a'], ['#6f4456', '#e2cfc4', '#3a3d44', '#2f2c2c'], ['#8fa9a6', '#f0eadf', '#5c5148', '#e4ddcf'], ['#33383f', '#a9a59b', '#6d6a62', '#2f2c2c'], ['#b9c3c9', '#44566b', '#2f3c4c', '#7a5236'], ['#d9b9a6', '#7a4a44', '#54647a', '#e4ddcf'], ['#5a6e5e', '#d9c9a5', '#8a7a5f', '#5a3b2a'], ['#8d3f3a', '#e8dcc9', '#2f3c4c', '#2f2c2c'], ['#6a7f9c', '#f0eadf', '#d2c5ab', '#6a4530'], ['#c4a9b4', '#5d5364', '#4b4f58', '#e4ddcf']];
@@ -76,7 +76,7 @@ export function outfit(a0: Appearance, name: string, stage: string): Worn[] {
     case 'apron': put('tee', wh); put('chinos', dk); put('apron', a.top_color); put('sneakers', dk); break;
     default: if (a.dress && a.dress !== 'none') put(a.dress, tc, a.top_color2, a.pattern ?? 0); else { put(a.top, tc, a.top_color2, a.pattern ?? 0); put(a.bottom, bc, a.bottom_color2); } put(a.shoes ?? 'sneakers', a.shoes_color, wh);
   }
-  if (out.some(w => /^(jeans|chinos|joggers|scrubs_bottom|pyjama_bottom)$/.test(w.part))) for (const w of out) if (w.part === 'boots') w.part = 'boots_low';
+  if (out.some(w => /^(jeans|chinos|joggers|wide_trousers|scrubs_bottom|pyjama_bottom)$/.test(w.part))) for (const w of out) if (w.part === 'boots') w.part = 'boots_low';
   if (stage !== 'baby') { put(a.glasses ? 'glasses_' + a.glasses : undefined, hex('#2a2320')); if (name !== 'bath' && name !== 'sleep' && name !== 'swim') put(a.hat ? 'hat_' + a.hat : undefined, a.hat_color ?? '#7a5b3a'); }
   return out;
 }
