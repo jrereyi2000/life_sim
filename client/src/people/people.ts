@@ -56,7 +56,7 @@ function tools(clip: string, [r, l]: [string | null, string | null], moving: boo
 
 /** Sitting down, lying down, getting up. The clips travel by themselves, so the figure stands still at the seat while one plays.
  *  The sim is a little quicker than that; the picture finishes the movement and then catches up. Seconds are seconds of play. */
-interface Shift { key: string; up: boolean; lie: boolean; t0: number; from: THREE.Vector3; yaw0: number; seat: THREE.Vector3; yaw: number; edge: THREE.Vector3; eyaw: number; mirror: boolean; step: number; slide: number; scoot: number; chair: number; extra: number; part: string; age: number; fade: number }
+interface Shift { key: string; up: boolean; lie: boolean; t0: number; from: THREE.Vector3; yaw0: number; seat: THREE.Vector3; yaw: number; edge: THREE.Vector3; eyaw: number; mirror: boolean; step: number; slide: number; scoot: number; chair: number; extra: number; part: string; age: number; fade: number; /** in or out of a bath: without the clothes */ tub?: boolean }
 interface Actor { id: number; fig: Figure; info: WorldPerson; outfit: string; shift: Shift | null; seatWas: { p: Placed; pos: THREE.Vector3; yaw: number; lie: boolean; mirror: boolean } | null; key: string; shown: THREE.Vector3; yaw: number; state: AnimState; held: (string | null)[]; chair: number; real: boolean; hidden: boolean; mirror: boolean; waits?: boolean; cover?: THREE.Mesh | null; tucked?: boolean; abed?: number; away?: number; steps?: { x: number; z: number; f: (x: number, z: number) => number; body: (x: number, z: number) => number }; /** how far the arms are closed on a small one */ load?: number; lap?: { mode: string; t: number; from: Frame; now: Frame } }
 
 const tmpE = new THREE.Vector3();
@@ -124,7 +124,7 @@ export class PeopleLayer {
         a = { id: s.id, fig, info, outfit: s.outfit ?? '', shift: null, seatWas: null, key: '', shown: st.pos.clone(), yaw: L.yaw, state: st, held: [null, null, null], chair: 0, real: this.make !== pegDoll, hidden: false, mirror: false };
         this.actors.set(s.id, a); this.group.add(fig.object);
       }
-      if ((s.outfit ?? '') !== a.outfit) { a.outfit = s.outfit ?? ''; a.fig.wear?.(a.outfit); }
+      const worn = a.shift?.tub ? 'bath' : s.outfit ?? ''; if (worn !== a.outfit) { a.outfit = worn; a.fig.wear?.(worn); }
       if (!vis) { a.fig.object.visible = false; a.hidden = true; if (a.cover) a.cover.visible = false; a.away = (a.away ?? 0) + dt; if (a.away > 40 && this.actors.size > 24) seen.delete(s.id); continue; } a.away = 0;
       this.pose(a, L, now, dt);
       a.fig.object.visible = vis; a.hidden = !vis; this.small(a, s, info, dt);
@@ -221,7 +221,7 @@ export class PeopleLayer {
     const side = a.shown.clone().sub(seat).dot(left), mirror = up ? at.mirror : lie && side > 0.1, sg = mirror ? 1 : -1, edge = seat.clone().addScaledVector(left, sg * 0.34), eyaw = Math.atan2(left.x * sg, left.z * sg);
     const deep = lie ? 0.1 : def.tags.includes('sofa') || def.size[2] > 0.8 && def.size[0] > 0.7 ? 0.17 : def.tags.includes('toilet') ? 0.09 : 0, scoot = lie ? 0 : def.scoot ?? 0;
     const to = (lie ? edge : seat).clone().addScaledVector(new THREE.Vector3(Math.sin(lie ? eyaw : at.yaw), 0, Math.cos(lie ? eyaw : at.yaw)), 0.26 + deep - scoot).setY(floor), d = to.distanceTo(a.shown);
-    return { key, up, lie, t0: tr.t0, from: a.shown.clone().setY(floor), yaw0: a.yaw, seat, yaw: at.yaw, edge, eyaw, mirror, step: Math.min(0.9, Math.max(0.3, d / 1.15)), slide: scoot ? 0.4 : 0, scoot, chair: scoot ? at.p.s.id : 0, extra: deep, part: '', age: 0, fade: 0.3 };
+    return { key, up, lie, t0: tr.t0, from: a.shown.clone().setY(floor), yaw0: a.yaw, seat, yaw: at.yaw, edge, eyaw, mirror, step: Math.min(0.9, Math.max(0.3, d / 1.15)), slide: scoot ? 0.4 : 0, scoot, chair: scoot ? at.p.s.id : 0, extra: deep, part: '', age: 0, fade: 0.3, tub: def.tags.includes('bathtub') };
   }
 
   private pose(a: Actor, L: LivePerson, now: number, dt: number) {
