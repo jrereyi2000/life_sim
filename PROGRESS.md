@@ -57,6 +57,17 @@ Owner paths: client/** (not client/src/characters), root package.json, tools/sta
 - Sim in a worker (sim/remote.ts, worker.ts, shared.ts; `?nothread` = in the page). Chosen: worker + shared memory, not time slices (one single tick can cost 12-19 ms, slices cannot cut a tick) and not promises (every menu and panel asks and answers at once; ~70 places). The loop asks for ticks about 0.1 s ahead and picks them up when ready; queries and orders wait on shared memory (~50 us). Same hashes both ways. Needs COOP/COEP headers (vite.config.ts sets them for dev and preview; a static host must send them too, else the sim runs in the page).
 - **Level 5 order done** (worker; ui/life.ts = the book (O), people/ghosts.ts, render/art.ts = drawn paintings, render/extras.ts = crops, pictures, fishing line, stains, chimneys; ui/saves.ts = morning copies per town; audio/sound.ts = instruments, music.ts = the band, player.ts = listens to the world, silent before the first click, K = off). All 13 smoke parts pass (run them in groups of four; sound needs time when the machine is busy), all five replays match, `npm run build` runs in the worker too. Next step: findings of the reviewers (docs/reviews). Weak: sound was only measured, never heard by ear; WebGPU quality only seen on a software renderer; picture seeds of paintings are kept in localStorage, so another browser draws another picture; the first frame after a long jump is slow.
 
+## Rendering
+Owner: client/src/render/**, client/src/world.ts, assets/{textures,town,objects}. Pictures: `node tools/shots/scenes.mjs outdir --jpg --q=ultra --size=720x405 --set='{"pixelRatio":1}'` (90 s a view in software; geometry is quicker with `--q=high --webgl --frames=2 --set='{"ao":false}'`), needs a server on 5199.
+- [x] Post: GTAO by surface light, SSGI (Ultra, half size), SSR weighted by Fresnel and roughness, white balance to lamp light
+- [x] Room light: bounce takes the colour of floor and walls, sky light comes from the window side (third layer set in field.ts)
+- [x] Exteriors: render/trim.ts (plinth, corner boards, casings, shutters, canopies), gutters, vents, ridge
+- [ ] Hedges and beds, fields and tree lines, clouds, seasons
+- [ ] Materials: anti-tiling, mirrors
+- [ ] Lamp penumbra, flicker of fire and TV
+- [ ] Clutter inside (render/clutter.ts)
+- [ ] quality.ts costs, warnings, memory; final pictures in docs/img/scenes
+
 ## Level 4 (sim)
 Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, docs/SOAK.md, tools/town/**. **Done**: Level 4 (town, venues, visits, love and family, parties, unplayed homes, five replays, casts/household/lot files, fire, trait readability) and the Level 5 sim systems: ambitions + sparks shop, works to sell/publish/hang, garden/fishing/collection, ghosts, lasting feelings, upgrades and shocks, fears, lot traits. Newest soak at the top of docs/SOAK.md.
 - Town plan: `python3 tools/town/make_town.py` writes data/lots/*.json and data/worlds/alderwick.json (28 people from people.py; lot traits in CHARACTER). Edit the .py files, not the JSON.

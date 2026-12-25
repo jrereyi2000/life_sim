@@ -1,5 +1,5 @@
 // The six reference views of the art direction, taken in one browser session. Usage:
-//   node tools/shots/scenes.mjs outdir [--q=ultra] [--only=living,kitchen] [--port=5199] [--size=960x540] [--set={..}] [--webgl] [--jpg] [--season=summer] [--info]
+//   node tools/shots/scenes.mjs outdir [--q=ultra] [--only=living,kitchen] [--port=5199] [--size=960x540] [--set={..}] [--webgl] [--jpg] [--season=summer] [--frames=8]
 // Needs a running server (see PROGRESS.md, ## Client).
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
@@ -13,8 +13,8 @@ fs.mkdirSync(out, { recursive: true });
 /** hour, then camera (x, z, dist, yaw, pitch, level) or a room found by what stands in it */
 export const VIEWS = {
   kitchen: { hour: 8, near: ['stove_basic', 'counter_plain'], cam: { dist: 7.5, pitch: 0.62 } },
-  street: { hour: 12, at: [22, 24], cam: { dist: 17, pitch: 0.11, yaw: 2.6 } },
-  living: { hour: 19.3, near: ['sofa_three', 'tv_large', 'tv_small'], cam: { dist: 8, pitch: 0.6 } },
+  street: { hour: 12, at: [27, 21], roof: true, cam: { dist: 15, pitch: 0.1, yaw: 0.95 } },
+  living: { hour: 19.3, near: ['sofa_three', 'tv_large', 'tv_small'], cam: { dist: 7.4, pitch: 0.5 } },
   face: { hour: 19.6, face: true },
   town: { hour: 20.2, at: [60, 46], cam: { dist: 72, pitch: 0.42, yaw: 0.5 } },
   bedroom: { hour: 22.6, near: ['bed_double'], cam: { dist: 7, pitch: 0.65 } },
@@ -28,13 +28,13 @@ for (const [name, v] of Object.entries(VIEWS)) {
   if (A.only && !String(A.only).split(',').includes(name)) continue;
   try {
     const r = await p.evaluate(async v => {
-      const aw = window.__aw, W = aw.world; W.instant = true; const want = Math.round(v.hour * 600), now = aw.loop.b.tick % 14400; aw.step((want - now + 14400) % 14400 || 1);
+      const aw = window.__aw, W = aw.world; W.instant = true; W.showRoof = !!v.roof; let eye = null; W.__upd ??= W.cam.update.bind(W.cam); W.cam.update = dt => { W.__upd(dt); if (eye) { const c = W.view.camera; c.position.set(eye[0] + Math.sin(eye[3]) * 1.35, eye[1] + 0.05, eye[2] + Math.cos(eye[3]) * 1.35); c.lookAt(eye[0], eye[1], eye[2]); c.updateMatrixWorld(); } }; const want = Math.round(v.hour * 600), now = aw.loop.b.tick % 14400; aw.step((want - now + 14400) % 14400 || 1);
       const objs = aw.loop.static.objects, lot = aw.loop.static.lots.find(l => l.id === (aw.loop.b.p.find(q => q.lot)?.lot)) ?? aw.loop.static.lots[0]; let info = {};
       if (v.at) aw.cam(v.at[0], v.at[1], { ...v.cam, level: 0 });
-      else if (v.face) { const q = aw.loop.b.p.find(q => !q.out && q.l === 0 && q.lot === 1 && q.post !== 'lie') ?? aw.loop.b.p.find(q => !q.out && q.post !== 'lie'); aw.cam(q.x, q.z, { dist: 1.7, pitch: 0.12, yaw: q.yaw + 0.35, level: q.l }); W.cam.target.y = q.l * 3 + 1.45; info = { person: q.id, x: q.x, z: q.z, post: q.post, lot: q.lot }; }
+      else if (v.face) { const q = aw.loop.b.p.find(q => !q.out && q.l === 0 && q.lot === 1 && q.post !== 'lie') ?? aw.loop.b.p.find(q => !q.out && q.post !== 'lie'); aw.cam(q.x, q.z, { dist: 1.7, pitch: 0.12, yaw: q.yaw + 0.35, level: q.l }); eye = [q.x, q.l * 3 + 1.52, q.z, q.yaw + 0.4]; info = { person: q.id, x: q.x, z: q.z, post: q.post, lot: q.lot }; }
       else { const o = v.near.map(d => objs.filter(o => o.def === d)).flat().sort((a, b) => a.lot - b.lot)[0], yaw = o.rot * Math.PI / 4; aw.cam(o.x + Math.sin(yaw) * 1.3, o.z + Math.cos(yaw) * 1.3, { yaw: yaw + 0.45, ...v.cam, level: o.level }); info = { lot: o.lot, x: o.x, z: o.z, rot: o.rot, level: o.level }; }
-      await aw.settled(); await aw.frames(10); await aw.settled(); await aw.frames(6); await aw.photo(); return { ...info, ...aw.stats() };
-    }, v);
+      await aw.settled(); await aw.frames(1); await aw.settled(); await aw.frames(v.frames); await aw.photo(); return { ...info, ...aw.stats() };
+    }, { ...v, frames: Number(A.frames ?? 8) });
     await p.screenshot(A.jpg ? { path: path.join(out, name + '.jpg'), type: 'jpeg', quality: 86 } : { path: path.join(out, name + '.png') });
     console.log(name, Math.round((Date.now() - t0) / 1000) + 's', JSON.stringify(r).slice(0, 420));
   } catch (e) { console.log(name, 'FAILED', e.message.slice(0, 300)); }
