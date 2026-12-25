@@ -26,7 +26,7 @@ impl World {
         if empty.is_empty() || n >= 32 {
             return;
         }
-        let p = if n < 20 { 1.0 } else if n < 26 { 0.4 } else { 0.08 };
+        let p = if n < 22 { 1.0 } else if n < 27 { 0.6 } else { 0.22 };
         if !self.rng.chance(p) {
             return;
         }

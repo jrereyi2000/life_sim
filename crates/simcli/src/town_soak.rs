@@ -27,6 +27,9 @@ pub struct Tally {
     pub empty: BTreeMap<String, u32>,
     pub dull: BTreeMap<String, u32>,
     pub doing: BTreeMap<String, u32>,
+    /// Goals of finished parties: kind goal -> (times reached, parties, sum of got).
+    pub goals: BTreeMap<String, (u32, u32, f32)>,
+    pub seen: std::collections::BTreeSet<u32>,
     /// Rest by hour: sum, count; and the exhausted.
     pub rest: BTreeMap<u32, (f32, u32)>,
     pub worn: BTreeMap<String, u32>,
@@ -103,6 +106,19 @@ pub fn run_days(s: &mut Sim, days: f32, t: &mut Tally, timed: bool) {
                 }
             }
         }
+        if k % 1_200 == 0 {
+            for p in s.w.parties.iter().filter(|p| p.state == 2) {
+                if t.seen.insert(p.id) {
+                    let def = s.w.party_kind(&s.d, p);
+                    for (g, got) in def.goals.iter().zip(&p.got) {
+                        let e = t.goals.entry(format!("{} {}", p.kind, g.id)).or_default();
+                        *e = (e.0 + (*got >= g.need) as u32, e.1 + 1, e.2 + got);
+                    }
+                    let e = t.goals.entry(format!("{} invited", p.kind)).or_default();
+                    *e = (e.0 + (p.came.len() == p.guests.len()) as u32, e.1 + 1, e.2 + p.guests.len() as f32);
+                }
+            }
+        }
         if k % 6_000 == 3_000 {
             for x in s.w.audit(&s.d) {
                 let key: String = x.split_whitespace().skip(1).collect::<Vec<_>>().join(" ");
@@ -137,6 +153,7 @@ pub fn show_rest(s: &Sim, t: &Tally) {
         m.sort_by(|a, b| b.1.cmp(a.1));
         m.iter().take(16).map(|x| format!("{} {}", x.0, x.1)).collect::<Vec<_>>().join(", ")
     };
+    println!("party goals (reached of parties, average) {}", t.goals.iter().map(|(k, g)| format!("{k} {}/{} {:.1}", g.0, g.1, g.2 / g.1 as f32)).collect::<Vec<_>>().join(", "));
     println!("bad moodlets {}", top(&t.buffs));
     println!("rest by hour {}", t.rest.iter().map(|(h, r)| format!("{h}:{:.0}", r.0 / r.1 as f32)).collect::<Vec<_>>().join(" "));
     println!("worn out {}", top(&t.worn));
@@ -156,6 +173,20 @@ pub fn pulse(d: Arc<Defs>, a: &Args, seed: u64, days: f32) -> Result<(), String>
     show_hours(&t);
     show_rest(&s, &t);
     println!("items lying about {}", s.w.items.iter().filter(|i| !matches!(i.loc, ItemLoc::Hand(_))).count());
+    if a.has("people") {
+        println!("population by half days {:?}", t.pop.iter().step_by(8).collect::<Vec<_>>());
+        for h in s.w.homes.iter() {
+            println!("{} on {} funds {}", h.name, h.lot, h.funds);
+            for m in &h.members {
+                let p = s.w.p(*m);
+                let mut l: Vec<_> = s.w.people.iter().filter(|q| !q.dead && q.id != *m && s.w.could_love(*m, q.id)).map(|q| (s.w.romance(*m, q.id) as i32, s.w.friend(*m, q.id) as i32, (s.w.attraction(&s.d, *m, q.id) * 100.0) as i32, q.first.clone(), q.partner != 0)).collect();
+                l.sort_by(|a, b| b.cmp(a));
+                l.truncate(4);
+                println!("   {} {:?} {:.0} partner {} due {} | {:?}", p.first, p.stage, p.age, s.w.people.get(p.partner).map(|q| q.first.as_str()).unwrap_or("-"), p.due != 0, l);
+            }
+        }
+        println!("empty {:?}", s.w.vacant_lots());
+    }
     if a.has("news") {
         for n in s.w.notices.iter() { println!("  {} {}", hhmm(n.t), n.text) }
     }

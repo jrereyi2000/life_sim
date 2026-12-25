@@ -41,6 +41,18 @@ impl World {
         })
     }
 
+    /// A first name nobody in town has, if there is one.
+    pub fn fresh_name(&mut self, list: &[String], or: &str) -> String {
+        let mut n = or.to_string();
+        for _ in 0..12 {
+            n = self.rng.pick(list).cloned().unwrap_or(or.into());
+            if !self.people.iter().any(|p| p.first == n && !p.dead) {
+                break;
+            }
+        }
+        n
+    }
+
     /// A random person record, not yet placed anywhere.
     pub fn random_person(&mut self, d: &Defs, stage: Stage, last: &str) -> Person {
         let r = self.rng.f();
@@ -57,7 +69,7 @@ impl World {
             "he" => &n.he,
             _ => &n.they,
         };
-        let first = self.rng.pick(list).cloned().unwrap_or("Robin".into());
+        let first = self.fresh_name(list, "Robin");
         let last = if last.is_empty() { self.rng.pick(&n.last).cloned().unwrap_or("Moss".into()) } else { last.to_string() };
         let mut traits = vec![];
         while traits.len() < d.stages[stage as usize].traits {

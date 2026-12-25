@@ -97,7 +97,7 @@ impl World {
         let before = self.label(a, b);
         let r = self.rel_mut(a, b);
         // The last stretch to either end is the hardest.
-        let ease = |x: f32, v: f32| if x * v > 0.0 { v * (1.0 - x.abs() / 130.0) } else { v };
+        let ease = |x: f32, v: f32| if x * v > 0.0 { v * (1.02 - x * x / 10_000.0) } else { v };
         r.friend = (r.friend + ease(r.friend, friend)).clamp(-100.0, 100.0);
         r.romance = (r.romance + ease(r.romance, romance)).clamp(-100.0, 100.0);
         r.last = r.last.max(1);
@@ -187,6 +187,7 @@ impl World {
                 continue;
             }
             let k = if h.has(d.trait_("jealous")) { 1.6 } else { 1.0 };
+            self.count.add("jealousy");
             let cause = if serious { "saw the kiss" } else { "saw the flirting" };
             self.feel(d, hurt, guilty, d.feeling(if serious { "betrayed" } else { "jealous" }), cause);
             self.feel(d, hurt, with, d.feeling("jealous"), cause);
@@ -223,6 +224,7 @@ impl World {
                         self.part(d, x, old, "left for somebody else");
                     }
                 }
+                self.count.add("couples");
                 self.set_bond(a, b, Bond::Dating);
                 self.notice("love", a, format!("{na} and {nb} are a couple now."));
                 self.write_diary(a, 4, format!("{nb} and I are together. Officially."));
@@ -230,6 +232,7 @@ impl World {
             }
             "propose" => {
                 if landed && love {
+                    self.count.add("engaged");
                     self.set_bond(a, b, Bond::Engaged);
                     self.notice("love", a, format!("{na} and {nb} are engaged!"));
                     self.write_diary(a, 5, format!("{nb} said yes. My knee hurts. Worth it."));
@@ -294,6 +297,7 @@ impl World {
 
     /// End a couple.
     pub fn part(&mut self, d: &Defs, a: u32, b: u32, why: &str) {
+        self.count.add(if self.rel(a, b).is_some_and(|r| r.bond == Bond::Married) { "divorces" } else { "break_ups" });
         self.set_bond(a, b, Bond::Ex);
         let (na, nb) = (self.p(a).first.clone(), self.p(b).first.clone());
         let r = self.rel_mut(a, b);
@@ -316,6 +320,10 @@ impl World {
             let r = &mut self.rels[i];
             r.feelings.retain(|f| f.until > t);
             let idle = (t - r.last.min(t)) as f32 / 14_400.0;
+            if same && r.friend > 78.0 {
+                // Living together takes the shine off a little.
+                r.friend -= (r.friend - 78.0) * 0.08;
+            }
             if idle > 1.0 && !same {
                 let k = if kin { 0.4 } else { 1.0 };
                 let pull = |x: f32, by: f32| if x > 0.0 { (x - by).max(0.0) } else { (x + by * 0.6).min(0.0) };

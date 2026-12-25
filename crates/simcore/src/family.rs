@@ -590,7 +590,7 @@ impl World {
             let keen = if self.p(pid).has(d.trait_("family_minded")) { 3.0 } else { 1.0 };
             let kids = self.homes.get(home).map(|h| h.members.iter().filter(|m| !self.p(**m).stage.grown()).count()).unwrap_or(0);
             if !crowded && kids < 3 && self.p(pid).due == 0 && stage != Stage::Elder && self.homes.get(home).is_some_and(|h| h.funds > 900 && h.members.len() < 6) {
-                let ask = if couple { 0.035 } else { 0.004 } * keen / (1.0 + kids as f32);
+                let ask = if couple { 0.07 } else { 0.004 } * keen / (1.0 + kids as f32);
                 if self.rng.chance(ask) {
                     if couple && self.rel(pid, partner).is_some_and(|r| r.romance > 40.0 && r.friend > 20.0) && self.p(partner).due == 0 {
                         self.try_for_baby(d, pid, partner);

@@ -480,6 +480,8 @@ impl World {
         let mut k = 0.75 + f * 0.006 + ro.max(0.0) * 0.005;
         if p.partner == q {
             k += 0.35;
+        } else if p.partner == 0 && o.partner == 0 && self.could_love(p.id, q) {
+            k += 0.5 * self.attraction(d, p.id, q).max(0.0);
         }
         if f < -30.0 {
             // Some people go looking for a fight.

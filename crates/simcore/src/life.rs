@@ -174,7 +174,7 @@ impl World {
     fn make_child(&mut self, d: &Defs, a: u32, b: u32) -> u32 {
         let pro = if self.rng.chance(0.5) { "she" } else { "he" };
         let list = if pro == "she" { &d.people_names.she } else { &d.people_names.he };
-        let first = self.rng.pick(list).cloned().unwrap_or("Sam".into());
+        let first = self.fresh_name(list, "Sam");
         let la = self.p(a).appearance.clone();
         let lb = self.people.get(b).map(|p| p.appearance.clone()).unwrap_or(Value::Null);
         let looks = self.blend(&la, &lb);

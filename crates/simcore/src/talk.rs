@@ -721,7 +721,9 @@ impl World {
                             0.03 * pull.max(0.0)
                         }
                     } else {
-                        (pull * 0.8 + r * 0.012).clamp(0.0, 1.6)
+                        // Free hearts look about.
+                        let free = if q.partner == 0 { 1.0 } else { 0.1 };
+                        (pull * 3.6 + r * 0.05).clamp(0.0, 4.0) * free
                     }
                 }
                 "deep" => 0.25 + (f * 0.01).clamp(0.0, 0.9),

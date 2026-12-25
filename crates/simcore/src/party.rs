@@ -132,13 +132,20 @@ impl World {
                 if partner == 0 || self.rel(host, partner).is_none_or(|r| r.bond != Bond::Engaged) {
                     return Err("They would have to be engaged first".into());
                 }
-                if !list.contains(&partner) && self.p_home(partner) != home {
-                    list.insert(0, partner);
+                // Both families come, wherever it is held.
+                let kin: Vec<u32> = [home, self.p_home(partner)].iter().filter_map(|h| self.homes.get(*h)).flat_map(|h| h.members.clone()).collect();
+                for q in kin {
+                    if q != host && !list.contains(&q) && self.p(q).stage > Stage::Toddler && (lot != mine || self.p_home(q) != home) {
+                        list.push(q);
+                    }
+                }
+                if let Some(i) = list.iter().position(|q| *q == partner) {
+                    list.swap(0, i);
                 }
             }
             _ => {}
         }
-        if list.len() < k.guests[0] || list.len() > k.guests[1] {
+        if list.len() < k.guests[0] || list.len() > k.guests[1] + if k.needs == "engaged" { 8 } else { 0 } {
             return Err(format!("Invite between {} and {}", k.guests[0], k.guests[1]));
         }
         if !self.money(home, -k.cost, &k.name.to_lowercase()) {
@@ -325,7 +332,7 @@ impl World {
                 "wedding" => self.party_vows(d, &p),
                 _ => true,
             };
-            if done || t > p.start + 1_500 {
+            if done || t + 300 > p.end {
                 self.parties.get_mut(id).unwrap().high = t;
             }
         }
@@ -613,7 +620,7 @@ impl World {
                     continue;
                 };
                 let k = d.parties.iter().find(|k| k.id == kind).unwrap();
-                if busy(self, host, at - 0.5, at + k.hours) {
+                if busy(self, host, at - 0.5, at + k.hours) || (kind == "wedding" && busy(self, partner, at - 0.5, at + k.hours)) {
                     continue;
                 }
                 let guests = if kind == "date" {
