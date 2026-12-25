@@ -57,8 +57,9 @@ Owner paths: client/** (not client/src/characters), root package.json, tools/sta
 - Exact next step: look at it on a real graphics card (WebGPU canvas, frame rates, `?bench=1`), then ideas: chimneys, `venue` prices when buying.
 
 ## Level 4 (sim)
-Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, docs/SOAK.md, tools/town/**. **Done**: town, venues, visits, love and family, parties, unplayed homes, five replays, casts/household/lot files, fire, trait readability, soak (docs/SOAK.md).
-- Town plan: `python3 tools/town/make_town.py` writes data/lots/*.json and data/worlds/alderwick.json (28 people from people.py). Edit the .py files, not the JSON.
-- See what happens: `simcli pulse --world alderwick --days 2 --news`; long runs: `simcli townsoak --towns 12 --days 28`.
-- **After any change of rules or data**: `simcli replay all --record` (look for FAIL), then `cargo test --release`.
-- Next: Level 5 systems in PARITY.md order: ambitions + sparks shop (22), creative income (38), garden/fishing/collecting (39), ghosts (43), feelings (37), upgrades (26), recipes/careers, fears + lot traits (46).
+Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, docs/SOAK.md, tools/town/**. **Done**: Level 4 (town, venues, visits, love and family, parties, unplayed homes, five replays, casts/household/lot files, fire, trait readability) and the Level 5 sim systems: ambitions + sparks shop, works to sell/publish/hang, garden/fishing/collection, ghosts, lasting feelings, upgrades and shocks, fears, lot traits. Newest soak at the top of docs/SOAK.md.
+- Town plan: `python3 tools/town/make_town.py` writes data/lots/*.json and data/worlds/alderwick.json (28 people from people.py; lot traits in CHARACTER). Edit the .py files, not the JSON.
+- See what happens: `simcli pulse --world alderwick --days 2 --news`; long runs: `simcli townsoak --world alderwick --towns 12 --days 28`.
+- **After any change of rules or data**: `cargo build --release`, `simcli replay all --record` (look for FAIL), then `cargo test --release`.
+- Tests of Level 5: crates/simcli/src/life_tests.rs.
+- Not done: clubs, burglars, secret places (46). Weak: couples hardly ever part, few phone calls, money piles up, births do not replace deaths over years (lodgers do), 6 of 40 dinner parties leave somebody without a plate.
