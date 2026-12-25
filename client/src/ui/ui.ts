@@ -129,7 +129,7 @@ export class UI {
     const all = this.loop.b.p, me = all.find(p => p.id === this.selected); let mate = 0, best = 2; for (const p of all) { if (p.id === this.selected || !(me?.conv && p.conv === me.conv) && p.by !== this.selected && me?.by !== p.id) continue; if (w.people.eyes(p.id, o) === null) continue; const d = o.distanceTo(e); if (d < best) { best = d; mate = p.id; } }
     if (!mate) return { x: e.x, y: e.y - 0.04, z: e.z, yaw: yaw + 0.32, dist: 1.25 };
     w.people.eyes(mate, o); const line = Math.atan2(o.x - e.x, o.z - e.z), side = Math.cos(line + Math.PI / 2 - w.cam.yaw) > 0 ? 1 : -1;
-    return { x: (e.x + o.x) / 2, y: (e.y + o.y) / 2 - 0.08, z: (e.z + o.z) / 2, yaw: line + side * (Math.PI / 2 - 0.12), dist: 1.15 + best * 0.95 };
+    return { x: (e.x + o.x) / 2, y: (e.y + o.y) / 2 - 0.08, z: (e.z + o.z) / 2, yaw: line + side * (Math.PI / 2 - 0.38), dist: 1.15 + best * 0.95 };
   }
   act(v: string) {
     const w = this.world;

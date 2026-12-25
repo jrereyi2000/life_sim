@@ -349,6 +349,13 @@ pub struct Person {
     #[serde(default)]
     pub fears: Vec<crate::fears::Fear>,
     pub diary: Vec<Entry>,
+    /// For tonight's diary, the lines used lately (hashes), and the last day written about.
+    #[serde(default)]
+    pub notes: Vec<crate::diary::Note>,
+    #[serde(default)]
+    pub said: Vec<u32>,
+    #[serde(default)]
+    pub wrote: u32,
     pub pieces: Vec<Piece>,
 
     pub parents: Vec<u32>,

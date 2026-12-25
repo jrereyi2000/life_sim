@@ -125,7 +125,7 @@ Wall: one metre on tile edge (x,z); `dir` 0 runs along x, 1 along z; `paint` = [
  "queue":[],
  "skills":[{"id":"cooking","name":"Cooking","level":3,"progress":0.94,"next":"New recipe: pancakes that flip.","unlocked":["..."]}],
  "traits":[{"id":"foodie","name":"Food lover","desc":"Plans dinner during lunch."}],
- "wants":[{"id":"learn_fitness","text":"Get better at fitness","sparks":40,"pinned":false,"got":0}],
+ "wants":[{"id":"learn_fitness","text":"Get better at fitness","why":"The next step at work asks for it.","sparks":40,"pinned":false,"got":0}],
  "ties":[{"id":115,"name":"Dele Okafor","label":"husband","bond":"married","friend":70.9,"romance":70,"feelings":[],"dead":false}],
  "job":{"career":"kitchen","name":"Kitchens","kind":"adult","title":"Line cook","rank":3,"ranks":10,"pay":22.5,"hours":[10,18],"days":[1,2,3,4,5],"at_work":false,
         "performance":45,"warnings":0,"days_off":2,"next_title":"Sauce person","needs":[{"skill":"Cooking","level":2,"have":3}],

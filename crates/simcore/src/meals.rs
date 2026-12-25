@@ -120,7 +120,7 @@ impl World {
             let name = d.recipes.get(recipe.i()).map(|r| r.name.to_lowercase()).unwrap_or_default();
             self.event(json!({"t": self.tick, "k": "burnt", "who": pid}));
             self.buff(d, pid, d.buff("burnt_dinner"), 0, &name);
-            self.write_diary(pid, 2, format!("I burnt the {name}. We are calling it smoked."));
+            self.note(d, pid, 2, "burnt", 0, &name);
             self.emote(d, pid, "facepalm");
             let stove = self.p(pid).slot.map(|s| s.0).unwrap_or(0);
             self.maybe_fire(d, pid, stove);
@@ -186,7 +186,8 @@ impl World {
         let name = d.recipes.get(recipe.i()).map(|r| r.name.as_str()).unwrap_or("food");
         self.event(json!({"t": self.tick, "k": "served", "who": pid, "name": name, "quality": quality, "plates": n}));
         if quality >= 82.0 {
-            self.write_diary(pid, 2, format!("Made {} today. It was, frankly, excellent.", name.to_lowercase()));
+            let name = name.to_lowercase();
+            self.note(d, pid, 2, "good_meal", 0, &name);
         }
         Flow::Next
     }
@@ -339,7 +340,7 @@ impl World {
         }
         // Food of no recipe is a cake whose candles were interrupted.
         let filling = d.recipes.get(i.recipe.i()).map(|r| r.filling).unwrap_or(if food { 40.0 } else { 0.0 });
-        let (quality, recipe) = (i.quality, i.recipe);
+        let (quality, recipe, cook) = (i.quality, i.recipe, i.by);
         let foodie = self.p(pid).has(d.trait_("foodie"));
         if filling > 0.0 {
             self.add_need(pid, Need::Food, filling * bite);
@@ -366,6 +367,15 @@ impl World {
                 _ => "ate_masterpiece",
             };
             self.buff(d, pid, d.buff(b), 0, &name);
+            // Who cooked it hears how it went down.
+            if cook != 0 && cook != pid && self.people.get(cook).is_some_and(|c| !c.dead) && self.p(pid).stage > Stage::Toddler {
+                if quality < 24.0 {
+                    self.note(d, cook, 2, "ate_mine_badly", pid, &name);
+                    self.note(d, pid, 1, "ate_theirs_badly", cook, &name);
+                } else if quality > 84.0 && self.p(pid).home == self.p(cook).home {
+                    self.note(d, pid, 1, "ate_theirs_well", cook, &name);
+                }
+            }
         }
         if filling > 0.0 {
             self.party_hit(d, pid, "eat", 1.0);

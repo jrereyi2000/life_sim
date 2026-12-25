@@ -56,9 +56,9 @@ impl World {
         self.pm(pid).job = Some(Job { last_day: last, shift: shift as u8, ..Job::new(career, t) });
         self.event(json!({"t": t, "k": "hired", "who": pid, "career": c.id, "title": c.ranks[0].title}));
         if c.kind != "school" {
-            let text = format!("{} starts as {} ({}).", self.p(pid).first, c.ranks[0].title, c.name);
+            let text = format!("{} starts as {} ({}).", self.p(pid).first, crate::diary::as_job(&c.ranks[0].title), c.name);
             self.notice("job", pid, text);
-            self.write_diary(pid, 3, format!("I have a job! {}. I practised saying it in the mirror.", c.ranks[0].title));
+            self.write_diary(pid, 3, format!("I have a job! I am {}. I practised saying it in the mirror.", crate::diary::as_job(&c.ranks[0].title)));
         }
         Ok(())
     }
@@ -189,7 +189,7 @@ impl World {
                 self.count.add("demotions");
                 self.event(json!({"t": self.tick, "k": "demoted", "who": pid, "title": title}));
                 self.notice("job", pid, format!("{first} {why} and is {title} again. Once more and it is the door."));
-                self.write_diary(pid, 3, format!("I am {title} again. I have kept the business cards for bookmarks."));
+                self.write_diary(pid, 3, format!("I am {} again. I have kept the business cards for bookmarks.", crate::diary::as_job(&title)));
                 self.buff(d, pid, d.buff("demoted"), 0, "");
             }
             _ => {
@@ -417,9 +417,13 @@ impl World {
         };
         let what = if school { "school" } else { "work" };
         self.buff(d, pid, d.buff(b), 0, what);
-        if let Some(a) = self.rng.pick(&c.anecdotes).cloned() {
+        let dice = self.rng.u32();
+        let left: Vec<&String> = c.anecdotes.iter().filter(|a| !self.p(pid).said.contains(&crate::diary::mark(a))).collect();
+        if !left.is_empty() && dice % 5 < 3 {
+            let a = left[(dice >> 8) as usize % left.len()].clone();
+            self.pm(pid).said.push(crate::diary::mark(&a));
             let s = self.fill(d, pid, 0, &a);
-            self.write_diary(pid, 1, s);
+            self.jot(pid, 1, s);
         }
         if school {
             self.practise(d, pid, d.skill("logic"), 22.0);
@@ -449,9 +453,9 @@ impl World {
                 job.leave = (job.leave + 1).min(20);
                 self.count.promotions += 1;
                 self.earn(d, pid, bonus, if school { "good marks" } else { "promotion bonus" });
-                self.event(json!({"t": self.tick, "k": "promoted", "who": pid, "title": next.title, "bonus": bonus}));
-                self.notice("job", pid, format!("{first} is now {} in {}. Bonus: {bonus}.", next.title, c.name));
-                self.write_diary(pid, 4, format!("Promoted to {}. I told the mirror first.", next.title));
+                self.event(json!({"t": self.tick, "k": "promoted", "who": pid, "title": next.title, "bonus": bonus, "text": format!("{first} is now {} in {}.", crate::diary::as_job(&next.title), c.name)}));
+                self.notice("job", pid, format!("{first} is now {} in {}. Bonus: {bonus}.", crate::diary::as_job(&next.title), c.name));
+                self.write_diary(pid, 4, format!("Promoted. I am {} now. I told the mirror first.", crate::diary::as_job(&next.title)));
                 self.buff(d, pid, d.buff("promoted"), 0, &next.title);
                 self.want_promo(d, pid);
                 self.proud_kin(d, pid, &next.title);

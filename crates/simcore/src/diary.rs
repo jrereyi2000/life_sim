@@ -1,0 +1,200 @@
+//! What people write and say in their own words: notes kept through the day become one entry in the evening,
+//! coloured by character and mood; and no line comes back while it is still in the other one's ears.
+use crate::clock::*;
+use crate::defs::*;
+use crate::state::World;
+use serde::{Deserialize, Serialize};
+
+/// Something worth a sentence tonight.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Note {
+    pub t: u32,
+    pub w: u8,
+    pub text: String,
+}
+
+/// How many lines a person (diary) and a pair (talk) remember having used.
+const PERSON: usize = 90;
+const PAIR: usize = 60;
+
+pub fn mark(line: &str) -> u32 {
+    line.bytes().fold(0x811C_9DC5u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193))
+}
+
+/// One of the lines that has not been used lately; when all have, the one used longest ago.
+pub fn fresh<'a>(lines: &[&'a String], used: &mut Vec<u32>, keep: usize, dice: u32) -> Option<&'a str> {
+    if lines.is_empty() {
+        return None;
+    }
+    let left: Vec<&&String> = lines.iter().filter(|l| !used.contains(&mark(l))).collect();
+    let l: &str = match left.is_empty() {
+        false => left[dice as usize % left.len()],
+        true => lines.iter().min_by_key(|l| used.iter().rposition(|u| *u == mark(l)))?,
+    };
+    let m = mark(l);
+    used.retain(|u| *u != m);
+    used.push(m);
+    if used.len() > keep {
+        used.remove(0);
+    }
+    Some(l)
+}
+
+impl World {
+    /// Lines for a key, those of one's own character first now and then: "met", "met@shy".
+    fn own_lines<'a>(&self, d: &'a Defs, pid: u32, key: &str, dice: u32) -> Vec<&'a String> {
+        let own: Vec<&String> = self.p(pid).traits.iter().filter_map(|t| d.texts.get(&format!("{key}@{}", d.traits[t.i()].id))).flatten().collect();
+        let all: Vec<&String> = d.texts.get(key).into_iter().flatten().collect();
+        if !own.is_empty() && (all.is_empty() || dice % 5 < 2 && own.iter().any(|l| !self.p(pid).said.contains(&mark(l)))) {
+            own
+        } else {
+            all
+        }
+    }
+
+    /// A sentence from texts.json for tonight's diary. `key` without lines writes nothing.
+    pub fn note(&mut self, d: &Defs, pid: u32, w: u8, key: &str, who: u32, what: &str) -> bool {
+        let dice = self.rng.u32();
+        if self.p(pid).stage <= Stage::Toddler || self.p(pid).regular.is_some() {
+            return false;
+        }
+        let lines = self.own_lines(d, pid, &format!("note_{key}"), dice >> 8);
+        let Some(l) = fresh(&lines, &mut self.pm(pid).said, PERSON, dice) else { return false };
+        if l.contains("{you}") && self.people.get(who).is_none() {
+            return false;
+        }
+        let text = self.fill(d, pid, who, &l.replace("{what}", what));
+        self.jot(pid, w, text);
+        true
+    }
+
+    /// Keep a sentence for the evening.
+    pub fn jot(&mut self, pid: u32, w: u8, text: String) {
+        let t = self.tick;
+        let Some(p) = self.people.get_mut(pid) else { return };
+        if p.notes.iter().any(|n| n.text == text) {
+            return;
+        }
+        p.notes.push(Note { t, w, text });
+        if p.notes.len() > 16 {
+            let i = (0..p.notes.len()).min_by_key(|i| (p.notes[*i].w, p.notes[*i].t)).unwrap();
+            p.notes.remove(i);
+        }
+    }
+
+    /// Bedtime, or at the latest two in the morning: the day in a few sentences.
+    pub fn evenings(&mut self, d: &Defs) {
+        let h = self.hour() as u32;
+        if (3..20).contains(&h) {
+            return;
+        }
+        let today = day(self.tick.saturating_sub(4 * TICKS_PER_HOUR)) + 1;
+        for pid in self.people.iter().filter(|p| !p.dead && p.stage > Stage::Toddler && p.regular.is_none() && p.wrote < today && (p.asleep || h == 2)).map(|p| p.id).collect::<Vec<_>>() {
+            self.close_day(d, pid);
+            self.pm(pid).wrote = today;
+        }
+    }
+
+    fn close_day(&mut self, d: &Defs, pid: u32) {
+        let (r, r2, r3) = (self.rng.u32(), self.rng.u32(), self.rng.u32());
+        let mut notes = std::mem::take(&mut self.pm(pid).notes);
+        // The two or three things that mattered most, in the order they happened.
+        notes.sort_by_key(|n| (std::cmp::Reverse(n.w), mark(&n.text)));
+        let room = if notes.first().is_some_and(|n| n.w >= 3) { 3 } else { 2 + (r % 3 == 0) as usize };
+        notes.truncate(room);
+        notes.sort_by_key(|n| n.t);
+        let w = notes.iter().map(|n| n.w).max().unwrap_or(1);
+        let mut l: Vec<String> = vec![];
+        let mut long = 0;
+        for n in notes {
+            if l.is_empty() || long + n.text.len() < 230 {
+                long += n.text.len();
+                l.push(n.text);
+            }
+        }
+        // A quiet day is worth a line now and then.
+        if l.is_empty() {
+            if r % 100 < 45 {
+                self.end_line(d, pid, "day_quiet", 0, r2, &mut l);
+            }
+            if l.is_empty() {
+                return;
+            }
+        } else {
+            match r2 % 10 {
+                0..=2 if !self.love_line(d, pid, r3, &mut l) => self.end_line(d, pid, "day_end", 0, r3, &mut l),
+                3..=5 => {
+                    let key = format!("day_{}", d.moods[self.p(pid).mood.i()].id);
+                    self.end_line(d, pid, &key, 0, r3, &mut l);
+                }
+                6 => self.end_line(d, pid, "day_end", 0, r3, &mut l),
+                _ => {}
+            }
+        }
+        self.enter(pid, w, l.join(" "));
+    }
+
+    fn end_line(&mut self, d: &Defs, pid: u32, key: &str, who: u32, dice: u32, l: &mut Vec<String>) {
+        let lines = self.own_lines(d, pid, key, dice >> 8);
+        if let Some(x) = fresh(&lines, &mut self.pm(pid).said, PERSON, dice) {
+            l.push(self.fill(d, pid, who, x));
+        }
+    }
+
+    /// Whoever was on their mind today.
+    fn love_line(&mut self, d: &Defs, pid: u32, dice: u32, l: &mut Vec<String>) -> bool {
+        let t = self.tick;
+        let mut best: Option<(f32, u32, &str)> = None;
+        for r in self.rels.iter().filter(|r| (r.a == pid || r.b == pid) && t - r.last.min(t) < 14_400) {
+            let q = if r.a == pid { r.b } else { r.a };
+            if self.people.get(q).is_none_or(|q| q.dead) {
+                continue;
+            }
+            let (key, x) = if self.p(pid).partner == q {
+                if r.romance > 55.0 { ("day_love_partner", 1.5) } else if r.romance < 30.0 { ("day_love_cold", 1.6) } else { continue }
+            } else if r.romance > 24.0 && self.both_grown(pid, q) {
+                ("day_love_new", r.romance / 30.0)
+            } else if r.friend < -30.0 {
+                ("day_rival", -r.friend / 60.0)
+            } else {
+                continue;
+            };
+            if best.is_none_or(|b| x > b.0) {
+                best = Some((x, q, key));
+            }
+        }
+        let Some((_, q, key)) = best else { return false };
+        let n = l.len();
+        self.end_line(d, pid, key, q, dice, l);
+        l.len() > n
+    }
+
+    /// What is said: the line of the social, one from texts.json for it, or one that only this character would say.
+    /// Always worked out, watched or not, so that watching changes nothing.
+    pub fn pick_line(&mut self, d: &Defs, me: u32, to: u32, usual: &[String], keys: &[String], dice: u32) -> String {
+        let own: Vec<&String> = self.p(me).traits.iter().flat_map(|t| keys.iter().filter_map(|k| d.texts.get(&format!("{k}@{}", d.traits[t.i()].id)))).flatten().collect();
+        let all: Vec<&String> = usual.iter().chain(keys.iter().filter_map(|k| d.texts.get(k)).flatten()).collect();
+        let used = &mut self.rel_mut(me, to).said;
+        let mine = !own.is_empty() && (dice >> 16) % 5 < 2 && own.iter().any(|l| !used.contains(&mark(l)));
+        fresh(if mine || all.is_empty() { &own } else { &all }, used, PAIR, dice).unwrap_or("...").to_string()
+    }
+}
+
+/// "a dish washer", "the one who folds the chairs", "the mayor": a career title in the middle of a sentence.
+pub fn as_job(title: &str) -> String {
+    let first = title.split(' ').next().unwrap_or("");
+    let low = |s: &str| {
+        let mut c = s.chars();
+        c.next().map(|x| x.to_lowercase().collect::<String>() + c.as_str()).unwrap_or_default()
+    };
+    let t = low(title);
+    match first {
+        "The" => t,
+        "On" => format!("somebody {t}"),
+        _ if first.ends_with("'s") => t,
+        "Has" | "Folds" | "Holds" | "Finds" | "Warms" | "Owns" | "Built" | "Cannot" | "Writes" => format!("the one who {t}"),
+        "Mayor" | "Head" | "Chief" | "Keeper" | "Owner" | "Name" | "Final" | "Voice" | "Two" | "Five" | "Boss" | "Inspector" => format!("the {t}"),
+        _ if t.starts_with(['a', 'e', 'i', 'o', 'u']) => format!("an {t}"),
+        _ => format!("a {t}"),
+    }
+}

@@ -259,7 +259,7 @@ impl World {
             self.maybe_fear(d, pid, key);
             let why = self.buff_text(d, pid, key, who, what);
             self.event(json!({"t": t, "k": "moodlet", "who": pid, "id": def.id, "name": def.name, "why": why, "mood": d.moods[def.mood.i()].id}));
-            if def.diary > 0 {
+            if def.diary > 0 && !self.note(d, pid, def.diary, &format!("buff_{}", def.id), who, what) && (who != 0 || !def.why.contains("{who}")) {
                 self.write_diary(pid, def.diary, why);
             }
         }
@@ -549,7 +549,9 @@ impl World {
             let text = format!("{} reached {} level {}. {}", self.p(pid).first, name, now, gain);
             self.notice("skill", pid, text);
             self.buff(d, pid, d.buff("skill_up"), 0, &name.to_lowercase());
-            self.write_diary(pid, 1 + now / 4, format!("{name} level {now}! {}", if now >= 8 { "People may start asking me things." } else { "I can feel it." }));
+            let id = d.skills[s.i()].id.clone();
+            let key = if now >= 7 { "skill_master".into() } else if now % 2 == 1 { format!("skill_{id}") } else { "skill".into() };
+            self.note(d, pid, 1 + now / 5, &key, 0, &name.to_lowercase());
             self.want_learn(d, pid, s);
         }
     }

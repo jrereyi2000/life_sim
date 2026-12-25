@@ -18,7 +18,7 @@ impl World {
         }
     }
 
-    /// Replace {me}, {you}, {they}, {them}, {their}, {who}, {topic}, {thing}, {dish}, {place}, {job}, {day}.
+    /// Replace {me}, {you}, {they}, {them}, {their}, {who}, {topic}, {thing}, {dish}, {place}, {job}, {day}, {otherday}.
     pub fn fill(&self, d: &Defs, me: u32, you: u32, text: &str) -> String {
         if !text.contains('{') {
             return text.to_string();
@@ -48,14 +48,16 @@ impl World {
             let j = mine
                 .and_then(|p| p.job.as_ref())
                 .filter(|j| d.careers[j.career.i()].kind != "school")
-                .map(|j| d.careers[j.career.i()].ranks[j.rank].title.to_lowercase())
-                .unwrap_or_else(|| "professional optimist".into());
+                .map(|j| crate::diary::as_job(&d.careers[j.career.i()].ranks[j.rank].title))
+                .unwrap_or_else(|| "a professional optimist".into());
             s = s.replace("{job}", &j);
         }
-        if s.contains("{day}") {
-            s = s.replace("{day}", crate::clock::DAY_NAMES[crate::clock::weekday(self.tick)]);
+        if s.contains("{day}") || s.contains("{otherday}") {
+            let today = crate::clock::weekday(self.tick);
+            s = s.replace("{day}", crate::clock::DAY_NAMES[today]);
+            s = s.replace("{otherday}", crate::clock::DAY_NAMES[(today + 3 + (me as usize) % 3) % 7]);
         }
-        s
+        capitals(s)
     }
 
     /// Say something from texts.json outside a conversation.
@@ -66,12 +68,28 @@ impl World {
     }
 
     pub fn write_diary(&mut self, pid: u32, weight: u8, text: String) {
-        let t = self.tick;
         let Some(p) = self.people.get_mut(pid) else { return };
-        if p.stage <= crate::defs::Stage::Toddler {
+        if p.stage <= crate::defs::Stage::Toddler || p.regular.is_some() {
             return;
         }
-        // The same thought twice in a day is one thought.
+        // Small things wait for the evening, and the same thought twice is one thought.
+        if weight < 4 {
+            let m = crate::diary::mark(&text);
+            if !p.said.contains(&m) {
+                p.said.push(m);
+                if p.said.len() > 90 {
+                    p.said.remove(0);
+                }
+                self.jot(pid, weight.max(1), text);
+            }
+            return;
+        }
+        self.enter(pid, weight, text);
+    }
+
+    pub fn enter(&mut self, pid: u32, weight: u8, text: String) {
+        let t = self.tick;
+        let Some(p) = self.people.get_mut(pid) else { return };
         if p.diary.iter().rev().take(6).any(|e| e.text == text && t - e.t < 14_400) {
             return;
         }
@@ -83,4 +101,25 @@ impl World {
             p.diary.remove(i);
         }
     }
+}
+
+/// A word filled in at the start of a sentence gets its capital: "a goose walks into a bakery".
+fn capitals(s: String) -> String {
+    let (mut out, mut start, mut dots) = (String::with_capacity(s.len()), true, 0);
+    for c in s.chars() {
+        if c.is_alphabetic() || c.is_numeric() {
+            if start && c.is_lowercase() { out.extend(c.to_uppercase()) } else { out.push(c) }
+            (start, dots) = (false, 0);
+            continue;
+        }
+        match c {
+            '.' => { dots += 1; start = dots == 1 }
+            '!' | '?' => { start = true; dots = 0 }
+            ' ' | '\u{201c}' => dots = 0,
+            '(' => start = false,
+            _ => { start = false; dots = 0 }
+        }
+        out.push(c);
+    }
+    out
 }

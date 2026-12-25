@@ -145,8 +145,7 @@ impl World {
             None => {
                 r.feelings.push(Feeling { def: key, of, until, cause });
                 self.event(json!({"t": self.tick, "k": "feeling", "who": of, "about": about, "id": def.id, "why": why}));
-                let n = self.p(about).first.clone();
-                self.write_diary(of, 2, format!("About {n}: {why}."));
+                self.note(d, of, 2, &format!("feel_{}", def.id), about, "");
             }
         }
         self.buff(d, of, def.moodlet, about, "");

@@ -68,6 +68,7 @@ impl World {
                 _ => {}
             }
             self.stale_decisions();
+            self.evenings(d);
             self.mishaps(d);
             self.frictions(d);
             self.ghost_hour(d);

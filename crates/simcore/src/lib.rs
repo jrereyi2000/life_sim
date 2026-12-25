@@ -12,6 +12,7 @@ pub mod command;
 pub mod cond;
 pub mod decide;
 pub mod defs;
+pub mod diary;
 pub mod exec;
 pub mod family;
 pub mod fears;

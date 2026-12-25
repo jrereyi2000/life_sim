@@ -128,9 +128,9 @@ impl World {
             self.rel_mut(a, b);
             self.event(json!({"t": self.tick, "k": "met", "who": a, "with": b}));
             let n = self.p(b).first.clone();
-            self.write_diary(a, 1, format!("Met {n} today."));
-            let n = self.p(a).first.clone();
-            self.write_diary(b, 1, format!("Met {n} today."));
+            let _ = n;
+            self.note(d, a, 1, "met", b, "");
+            self.note(d, b, 1, "met", a, "");
         }
         id
     }
@@ -668,13 +668,13 @@ impl World {
             self.emote(d, to, &react);
         }
         // What was answered.
-        let reply = if o.lines.is_empty() {
-            let key = if landed { format!("yes_{}", def.tone) } else { format!("no_{}", def.tone) };
-            d.texts.get(&key).cloned().unwrap_or_default()
-        } else {
-            o.lines.clone()
-        };
-        if let Some(l) = self.rng.pick(&reply).cloned() {
+        let dice = self.rng.u32();
+        let word = if landed { "yes" } else { "no" };
+        // Two times in three the answer is to what was said, if there is one, else to the tone.
+        let own = format!("{word}_{}", def.id);
+        let keys = if d.texts.contains_key(&own) && (dice >> 24) % 3 < 2 { vec![own] } else { vec![format!("{word}_{}", def.tone)] };
+        let l = if o.lines.is_empty() { self.pick_line(d, to, me, &[], &keys, dice) } else { self.pick_line(d, to, me, &o.lines, &[], dice) };
+        {
             let text = self.fill(d, to, me, &l);
             self.event(json!({"t": t, "k": "say", "who": to, "to": me, "icon": if landed { "yes" } else { "no" }, "text": text, "tone": def.tone, "reply": true, "landed": landed, "social": def.id}));
         }
@@ -730,18 +730,11 @@ impl World {
 
     /// Speech bubble: an event with an icon and a line.
     pub fn speak(&mut self, d: &Defs, me: u32, to: u32, s: SocialKey, _open: bool) {
-        if !self.listen {
-            // Keep the dice in step whether or not anybody is watching.
-            self.rng.u32();
-            self.pm(me).line.clear();
-            return;
-        }
         let def = &d.socials[s.i()];
         // One throw, as above: which line, and whether it is what they really wanted to say.
         let r = self.rng.u32();
-        let i = r as usize % def.lines.len();
         let heart: Vec<&String> = self.rel(me, to).into_iter().flat_map(|r| r.feelings.iter()).filter(|f| f.of == me).filter_map(|f| d.feelings[f.def.i()].lines.get(&def.tone)).flatten().collect();
-        let line = if !heart.is_empty() && (r >> 20) % 10 < 3 { heart[(r >> 8) as usize % heart.len()].clone() } else { def.lines[i].clone() };
+        let line = if !heart.is_empty() && (r >> 20) % 10 < 3 { heart[(r >> 8) as usize % heart.len()].clone() } else { self.pick_line(d, me, to, &def.lines, &[format!("say_{}", def.id)], r) };
         let own = std::mem::take(&mut self.pm(me).line);
         let text = if own.is_empty() { self.fill(d, me, to, &line) } else { own };
         self.event(json!({"t": self.tick, "k": "say", "who": me, "to": to, "icon": def.icon, "text": text, "tone": def.tone, "social": def.id}));

@@ -133,6 +133,9 @@ pub struct Rel {
     pub won: f32,
     #[serde(default)]
     pub warm: f32,
+    /// Lines these two have used lately.
+    #[serde(default)]
+    pub said: Vec<u32>,
     #[serde(default)]
     pub feelings: Vec<Feeling>,
     /// Socials used lately: which, when, how often in a row.
