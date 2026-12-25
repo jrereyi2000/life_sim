@@ -265,6 +265,16 @@ pub struct Notice {
     pub home: u32,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Legacy {
+    pub heir: u32,
+    /// Name of the one who left it.
+    pub from: String,
+    pub part: i32,
+    /// Parts still to come.
+    pub left: u8,
+}
+
 /// Something done to somebody or something unasked: whose turn it was does not matter, only that it was done.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Tried {
@@ -315,6 +325,9 @@ pub struct World {
     pub decisions: Vec<crate::decide::Decision>,
     #[serde(default)]
     pub asked: Vec<(String, u32, u32, u32)>,
+    /// What the dead have left to somebody in town, paid in weekly parts.
+    #[serde(default)]
+    pub legacies: Vec<Legacy>,
     /// Caring and tidying done lately, so that nobody does in vain what was done a moment ago.
     #[serde(default)]
     pub tried: Vec<Tried>,

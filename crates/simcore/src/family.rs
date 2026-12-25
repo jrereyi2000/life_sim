@@ -249,31 +249,49 @@ impl World {
         Flow::Next
     }
 
-    /// What the last grown-up leaves: money to children, then to other kin, then to the town.
-    pub fn inherit(&mut self, pid: u32) {
+    /// What the last one of a household leaves: the funeral is paid, relations in town who kept in touch get a small share,
+    /// week by week; the rest goes to people and causes outside the town.
+    pub fn inherit(&mut self, d: &Defs, pid: u32) {
         let home = self.p(pid).home;
         let Some(h) = self.homes.get(home) else { return };
         if h.members.iter().any(|m| *m != pid && !self.p(*m).dead) || h.funds <= 0 {
             return;
         }
         let funds = h.funds;
-        let mut heirs: Vec<u32> = self.p(pid).children.iter().copied().filter(|c| self.people.get(*c).is_some_and(|q| !q.dead && q.home != home && q.home != 0)).collect();
+        let near = |w: &World, q: u32| w.friend(pid, q) >= 25.0 && w.people.get(q).is_some_and(|q| !q.dead && q.home != home && q.home != 0 && q.stage > Stage::Toddler);
+        let mut heirs: Vec<u32> = self.p(pid).children.iter().copied().filter(|c| near(self, *c)).collect();
         if heirs.is_empty() {
-            heirs = self.people.iter().filter(|q| !q.dead && q.home != home && q.home != 0 && self.is_kin(pid, q.id)).map(|q| q.id).take(3).collect();
+            heirs = self.people.iter().map(|q| q.id).filter(|q| near(self, *q) && self.is_kin(pid, *q)).take(3).collect();
         }
-        self.money(home, -funds, "an inheritance passed on");
+        self.money(home, -funds, "an estate settled");
         let n = self.p(pid).name();
-        if heirs.is_empty() {
-            self.news("town", pid, home, format!("{n} left {funds} to the town, for the pond."));
+        let rest = funds - d.tune("funeral_cost", 600.0) as i32;
+        if heirs.is_empty() || rest < 400 {
+            self.news("town", pid, home, format!("The estate of {n} paid for the flowers. What was left went to the pond."));
             return;
         }
-        let each = funds / heirs.len() as i32;
-        for x in heirs {
-            let to = self.p(x).home;
-            self.money(to, each, "an inheritance");
-            self.write_diary(x, 3, format!("{n} left me {each}. I would rather have had the phone call."));
+        for x in heirs.iter().copied() {
+            let close = (self.friend(pid, x) / 100.0).clamp(0.25, 1.0);
+            let share = rest as f32 / heirs.len() as f32 * d.tune("estate_share", 0.2) * close;
+            let part = (share.min(d.tune("estate_most", 1_200.0) * close) / 4.0) as i32;
+            if part >= 10 {
+                self.legacies.push(Legacy { heir: x, from: n.clone(), part, left: 4 });
+                self.note(d, x, 3, "legacy", 0, &n);
+            }
         }
         self.count.add("inheritances");
+    }
+
+    /// Every Monday a letter from the solicitor, while there are any.
+    pub fn pay_legacies(&mut self) {
+        let mut l = std::mem::take(&mut self.legacies);
+        l.retain_mut(|x| {
+            let Some(home) = self.people.get(x.heir).filter(|p| !p.dead).map(|p| p.home) else { return false };
+            self.money(home, x.part, &format!("from the estate of {}", x.from));
+            x.left = x.left.saturating_sub(1);
+            x.left > 0
+        });
+        self.legacies = l;
     }
 
     /// Eleven in the morning after: whoever cared comes to the grave.

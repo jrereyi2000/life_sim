@@ -601,7 +601,7 @@ fn playing_beats_watching() {
         played = (played.0 + b.0, played.1 + b.1);
     }
     println!("alone {alone:?} played {played:?}");
-    assert!(played.1 >= alone.1 + 2, "alone {alone:?} played {played:?}");
+    assert!(played.1 >= alone.1 + 2 && played.0 > alone.0, "alone {alone:?} played {played:?}");
 }
 
 /// From strangers to a ring takes a player who tries hard one to three weeks, not an afternoon.

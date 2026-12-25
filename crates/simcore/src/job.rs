@@ -402,7 +402,8 @@ impl World {
         for (s, l) in &r.needs {
             perf += if p.skill(*s) >= *l { 0.6 } else { 0.0 };
         }
-        let pay = (r.pay * hours * if j.strikes >= 2 { 0.8 } else { 1.0 } + 0.5) as i32;
+        // The day's task well prepared is paid for; coming unprepared costs a little.
+        let pay = (r.pay * hours * (0.92 + 0.2 * done) * if j.strikes >= 2 { 0.8 } else { 1.0 } + 0.5) as i32;
         let p = self.pm(pid);
         let job = p.job.as_mut().unwrap();
         job.performance = (job.performance + perf).min(100.0);

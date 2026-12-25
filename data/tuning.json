@@ -9,5 +9,8 @@
 "room_lovely": 14,
 "room_messy": 5,
 "fox": 0.02,
-"starve_hours": 36
+"starve_hours": 36,
+"funeral_cost": 600,
+"estate_share": 0.2,
+"estate_most": 1200
 }

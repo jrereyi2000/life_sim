@@ -334,7 +334,7 @@ impl World {
                 self.buff(d, q, d.buff("sad_news"), pid, "");
             }
         }
-        self.inherit(pid);
+        self.inherit(d, pid);
         self.bury(d, pid, lot);
         // The household carries on; children without a grown-up go to the closest one there is.
         let home = self.p(pid).home;

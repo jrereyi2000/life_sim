@@ -47,3 +47,57 @@ fn nothing_stands_in_the_gate() {
     let a = s.command(&json!({"cmd":"place","lot":id,"def":"garden_bed","level":0,"x":p.x,"z":p.z,"rot":0}).to_string()).unwrap_err();
     assert!(a.contains("way in"), "{a}");
 }
+
+/// N2: what the dead leave is a small sum in weekly parts, and only for those who kept in touch.
+#[test]
+fn an_inheritance_is_no_jackpot() {
+    for close in [true, false] {
+        let mut s = town(2);
+        let (odile, walter, maren) = (who(&s, "Odile"), who(&s, "Walter"), who(&s, "Maren"));
+        let home = s.w.p(maren).home;
+        for q in [odile, walter] {
+            for m in s.w.homes.get(home).unwrap().members.clone() {
+                s.w.rel_mut(q, m).friend = if close { 90.0 } else { 0.0 };
+            }
+        }
+        s.w.homes.get_mut(s.w.p(odile).home).unwrap().funds = 40_000;
+        s.events();
+        for q in [odile, walter] {
+            s.w.die(&s.d.clone(), q, "old age");
+        }
+        let mut got = vec![];
+        for _ in 0..35 {
+            s.step(14_400);
+            got.extend(s.events().iter().filter(|e| e["k"] == "money" && e["home"] == home && e["why"].as_str().unwrap().contains("estate")).map(|e| e["amount"].as_i64().unwrap()));
+        }
+        assert_eq!(got.len(), if close { 4 } else { 0 }, "{got:?}");
+        assert!(got.iter().sum::<i64>() <= 1_200 && got.iter().all(|x| *x > 100), "{got:?}");
+    }
+}
+
+/// Not a check, a look: what the first household lives on. `cargo test --release money_of_the_first -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn money_of_the_first_household() {
+    for seed in 201..207u64 {
+        let mut s = town(seed);
+        let home = s.w.p(who(&s, "Maren")).home;
+        let maren = who(&s, "Maren");
+        play(&mut s, maren);
+        let mut sum: BTreeMap<String, i64> = BTreeMap::new();
+        for d in 0..28 {
+            s.step(14_400);
+            for e in s.events() {
+                if e["k"] == "money" && e["home"] == home {
+                    *sum.entry(e["why"].as_str().unwrap().into()).or_default() += e["amount"].as_i64().unwrap();
+                    if e["why"].as_str().unwrap().contains("inheritance") || e["why"].as_str().unwrap().contains("estate") {
+                        println!("  day {d}: {e}");
+                    }
+                }
+            }
+        }
+        let mut l: Vec<_> = sum.into_iter().collect();
+        l.sort_by_key(|x| -x.1.abs());
+        println!("seed {seed}: funds {:?}; {:?}", s.w.homes.get(home).map(|h| h.funds), &l[..l.len().min(9)]);
+    }
+}

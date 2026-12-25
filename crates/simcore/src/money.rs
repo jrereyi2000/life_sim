@@ -51,6 +51,9 @@ impl World {
     pub fn day_money(&mut self, d: &Defs) {
         let t = self.tick;
         let monday = weekday(t) == 0 && day(t) > 0;
+        if monday {
+            self.pay_legacies();
+        }
         for id in self.homes.iter().map(|h| h.id).collect::<Vec<_>>() {
             if self.homes.get(id).unwrap().members.is_empty() || self.homes.get(id).unwrap().lot == 0 {
                 continue;
