@@ -17,7 +17,7 @@ export class View {
   private pipe: THREE.RenderPipeline | null = null;
   private pool: { light: THREE.SpotLight | THREE.PointLight; id: number; want: number }[] = [];
   private lampList: Lamp[] = [];
-  private uExposure = uniform(1); private uVignette = uniform(0.22);
+  adapt = 1; private uExposure = uniform(1); private uVignette = uniform(0.22);
   webgpu = false;
   env!: THREE.Texture;
   ready = false;
@@ -122,7 +122,10 @@ export class View {
     (this.scene.fog as THREE.Fog).color.copy(s.fog); (this.scene.fog as THREE.Fog).near = 70 + dist * 1.5; (this.scene.fog as THREE.Fog).far = 900 + dist * 2;
     const nearZ = THREE.MathUtils.clamp(dist * 0.03, 0.25, 3); if (Math.abs(nearZ - this.camera.near) > 0.02 * nearZ) { this.camera.near = nearZ; this.camera.updateProjectionMatrix(); }
     s.rings.fit(target, dist, s.toSun, 96, this.still);
-    this.uExposure.value = s.exposure; this.renderer.toneMappingExposure = s.exposure * 1.32;
+    // the eye gets used to a room: only near ones, only partly, within a second or two
+    const close = 1 - THREE.MathUtils.smoothstep(dist, 14, 34), day = this.field.bright(1e6, 0, 0), here = this.field.bright(target.x, target.z, Math.round(target.y / 3)), want = 1 + (THREE.MathUtils.clamp((Math.max(day, 0.55) / Math.max(0.05, here)) ** 0.3, 0.85, 1.25) - 1) * close;
+    this.adapt += (want - this.adapt) * (this.still || dt >= 1 ? 1 : 1 - Math.exp(-dt * 1.6));
+    this.uExposure.value = s.exposure * this.adapt; this.renderer.toneMappingExposure = s.exposure * this.adapt * 1.32;
     this.renderer.info.reset(); const t0 = performance.now();
     if (this.offscreen) this.renderer.setRenderTarget(this.offscreen);
     if (this.pipe) this.pipe.render(); else this.renderer.render(this.scene, this.camera);

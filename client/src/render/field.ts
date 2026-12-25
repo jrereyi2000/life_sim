@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, clamp, dot, float, floor, fract, max, mix, normalWorld, positionWorld, smoothstep, step, texture, textureLoad, uniform, vec2, vec4 , ivec2, int } from './tsl';
+import { Fn, clamp, dot, float, floor, fract, max, mix, normalWorld, positionWorld, smoothstep, step, texture, textureLoad, uniform, vec2, vec3, vec4 , ivec2, int } from './tsl';
 import type { LotS, ObjDef } from '../sim/types';
 
 const RES = 4;            // cells per metre
@@ -214,7 +214,7 @@ export class RoomField {
         if (room[i]) {
           const q = rooms[room[i]], m = q.n / (RES * RES);
           br = q.r / q.n * 0.5 + q.add[0] / (m + 5) * 0.55; bg = q.g / q.n * 0.44 + q.add[1] / (m + 5) * 0.5; bb = q.b / q.n * 0.38 + q.add[2] / (m + 5) * 0.42;
-          s = 0.34 + Math.min(0.8, S[i] * 1.0 + q.s / q.n * 1.0);
+          s = 0.2 + Math.min(0.95, S[i] * 1.9 + q.s / q.n * 0.75); // bright at the window, dim in the far corner
           r *= this.share; g *= this.share; b *= this.share;
         }
         const focus = r + g + b > 0 ? (r + g + b) / (r + g + b + br + bg + bb) : 0, k = (base + ((i / W) | 0) * C + i % W) * 4;
@@ -223,6 +223,14 @@ export class RoomField {
       }
     }
     for (let l = 0; l < LEVELS; l++) { this.light.addLayerUpdate(n * LEVELS + l); this.light.addLayerUpdate((this.n + n) * LEVELS + l); }
+  }
+
+  /** How bright it is around a place, on the processor: lamp and bounce light plus the seen sky. Outdoors 1 in daylight terms. */
+  bright(x: number, z: number, level: number): number {
+    const sky = this.uSky.value, day = sky.r * 0.3 + sky.g * 0.6 + sky.b * 0.1, n = this.lots.findIndex(l => x >= l.x && z >= l.z && x < l.x + l.w && z < l.z + l.d); if (n < 0 || level >= LEVELS || level < 0) return day;
+    const l = this.lots[n], C = this.S * RES, base = (n * LEVELS + level) * C * C, f = THREE.DataUtils.fromHalfFloat; let sum = 0, c = 0;
+    for (let dz = -1.5; dz <= 1.5; dz += 0.75) for (let dx = -1.5; dx <= 1.5; dx += 0.75) { const X = Math.floor((x - l.x + dx) * RES), Z = Math.floor((z - l.z + dz) * RES); if (X < 0 || Z < 0 || X >= l.w * RES || Z >= l.d * RES) continue; const k = (base + Z * C + X) * 4, s = f(this.L[k + 3]); sum += (f(this.L[k]) * 0.3 + f(this.L[k + 1]) * 0.6 + f(this.L[k + 2]) * 0.1) * 0.9 + day * Math.min(1, s); c++; }
+    return c ? sum / c : day;
   }
 
   /** Where to look things up: xy = place in the lot's picture, z = which picture, w = 1 inside a lot. */
@@ -254,6 +262,7 @@ export class RoomField {
   readonly ambient: any = Fn(() => {
     const u = this.sample(positionWorld).toVar();
     const l = this.nodes.light.sample(u.xy).depth(int(u.z)).level(0);
-    return this.uSky.mul(mix(float(0.6), l.a.mul(l.a.greaterThan(0.999).select(0.6, 1)), u.w)).add(l.rgb.mul(u.w).mul(0.16));
+    const inside = u.w.mul(l.a.lessThan(0.999).select(1, 0)); // light that has been around a room is warmer than the sky it came from
+    return this.uSky.mul(mix(vec3(1), vec3(1.16, 1, 0.8), inside)).mul(mix(float(0.6), l.a.mul(l.a.greaterThan(0.999).select(0.6, 1)), u.w)).add(l.rgb.mul(u.w).mul(0.16));
   });
 }

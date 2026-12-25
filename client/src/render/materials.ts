@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { screenFor } from './screens';
-import { float, positionWorld, mx_noise_float, varyingProperty, mix, smoothstep, max, normalWorld, normalMap, texture, uv, vec2, vec3, vertexColor, uniform, time, sin } from './tsl';
+import { dot, float, positionWorld, mx_noise_float, varyingProperty, mix, smoothstep, max, normalWorld, normalMap, texture, uv, vec2, vec3, vertexColor, uniform, time, sin } from './tsl';
 import type { Quality } from './quality';
 
 export interface MatEntry { tex: string; tint?: string; rough?: number; metal?: number; scale?: number; normal?: number; coat?: number; sheen?: number; glow?: number; glass?: number; add?: number; water?: number }
@@ -64,6 +64,7 @@ export class MaterialLibrary {
     const A = texture(this.image(e.tex in this.library ? e.tex : 'plastic', 'a', L), at), N = texture(this.image(e.tex in this.library ? e.tex : 'plastic', 'n', L), at);
     const tint = new THREE.Color(e.tint ?? '#ffffff');
     let col: any = A.rgb.mul(uniform(tint));
+    if (/^(wood_(oak|walnut|pale)|floor_)/.test(e.tex)) { const g = dot(col, vec3(0.3, 0.6, 0.1)); col = mix(vec3(g), col, 0.86); } // seasoned timber, not orange peel
     if (o.vertex ?? true) col = col.mul(vertexColor(0).rgb);
     if (o.grime) { // blotches and drips that grow with the dirt of each copy (its instance colour carries how much)
       const k = varyingProperty('vec3', 'vInstanceColor').r, d = k.oneMinus().mul(2), p = positionWorld, up = normalWorld.y.max(0);
