@@ -41,3 +41,8 @@ Owner paths: client/** (not client/src/characters), root package.json, tools/sta
 - State: rendering (low, high, ultra), live-mode UI, build and buy mode, saves, second floors, fire/smoke/steam/flies (render/effects.ts), blankets over sleepers, F3 numbers: all work with the real sim and characters. `npm run build` makes a static site in client/dist. Models that are missing are drawn as grown plants or plain wooden boxes (render/plants.ts).
 - Seen only on a software renderer so far: frame rates on real graphics cards are unmeasured, and WebGPU presenting to a real canvas is untested.
 - Next: try it on a real GPU; lit screens on televisions and computers; dirt on surfaces; cutaway of furniture that hides people; missing models; the sim in a worker.
+
+## Level 4 (sim)
+Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, tools/town/**.
+- Done: planned API written at the end of docs/API.md.
+- Next: tools/town/make_town.py -> data/lots/*.json + data/worlds/alderwick.json, then crates/simcore/src/venue.rs.

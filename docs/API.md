@@ -216,3 +216,71 @@ An outside mind (a language model or a script) may steer one person. `mind_attac
 ```
 `observe` gives: name, stage, pronoun, traits, needs, `mood:{is,strength,because}`, time, money, job, doing, queue, talking, `here` (who is around), `people` (ties), diary, `options:[{id,what,on,score}]` (the only acts allowed now) and `say` (socials open per person). A plan entry `what` is an interaction id, an activity id (`data/activities.json`) or `talk:116`; weight -1..3 makes it rarer or more likely for `hours`.
 Only listed ids work; anything else is refused with a reason.
+
+# Level 4: the town (planned; each line says **works** once it does)
+
+Start world: `worlds/alderwick.json`. Everything of level 1 stays as it is; fields below are additions.
+
+## Street data
+`static` → `street` gains (all in town metres; missing = none):
+```json
+{"nodes":[[36,33]],"edges":[[0,1]],
+ "bounds":[0,0,150,110],
+ "roads":[{"name":"Fern Row","width":6,"points":[[0,27],[150,27]]}],
+ "sidewalks":[[0,22,150,2]],
+ "crossings":[{"at":[40,27],"rot":0,"length":6,"width":2.4}],
+ "water":[{"points":[[60,50],[66,48]],"depth":0.6}],
+ "paths":[{"width":1.6,"mat":"floor_stone","points":[[75,32],[75,74]]}],
+ "props":[["tree_oak",12.5,22.7,0,1.0]]}
+```
+Draw roads first, then crossings (zebra stripes across the road; `rot` 0 = one walks along z), then sidewalks (rects [x,z,w,d], 0.12 m kerb is only for looks: people walk at height 0). `props` = [model or object id, x, z, yaw in degrees, scale], pure decoration: `tree_oak tree_birch bush flower_patch lamp_street bench_park fence_wood`. `water` and `paths` are flat polygons / strips. `nodes`/`edges` is what people walk on.
+Lots gain `kind` (`home`, `cafe`, `shop`, `clinic`, `school`, `gym`, `library`, `office`, `park`), `turn`, `open` (bool now), `hours` `[from,to]`, `blueprint`, `for_rent` (home nobody lives in).
+
+## Snapshot additions
+People: `guest` (lot id they are visiting), `door` true (waiting at the front door), `party` (party id), `panic` true, `duty` true (working in a visible venue). Objects: `fire` 0..100. Top level: `parties:[{id,kind,lot,on}]` while one is planned or on.
+
+## New events
+| k | fields | use |
+|---|---|---|
+| `doorbell` | who, lot, home | sound, camera hint. The player may answer or not |
+| `let_in` / `turned_away` | who (guest), by, lot | |
+| `order` / `paid` | who, at, item / amount | counter of a venue |
+| `party` | id, kind, state (`planned` `begins` `goal` `ends`), goal?, tier?, score? | party panel |
+| `cake` | who, lot | birthday candles |
+| `wedding` | a, b, lot | |
+| `plea` | who, until, cause | a dying person may be pleaded for once |
+| `fire` / `alarm` / `fire_out` | object, lot / lot / object, lot, by | |
+| `news` | kind, text, who, home | town paper |
+| `moved_in` / `moved_out` | home, lot | rebuild people list |
+
+## New queries
+- `{"q":"town"}` → `{name, clock, population, homes, empty_lots:[ids], venues:[{lot,kind,name,open,hours,days,staff:[ids],here:[ids]}]}`.
+- `{"q":"venue","lot":9}` → one of those plus `menu:[{id,name,price}]`.
+- `{"q":"news","since":0}` → `[{t,day,kind,who,home,text}]`, oldest first (last 200).
+- `{"q":"parties"}` → `{kinds:[{id,name,desc,cost,hours,guests:[min,max],goals:[{id,text,points}],tiers,where:[lot kinds],needs}], list:[{id,kind,name,host,lot,guests,start,end,state,score,goals:[{id,text,got,need,done,points}],tier}]}`.
+- `{"q":"contacts","person":114}` → people this one can call: `[{id,name,label,friend,romance,where,can:{invite,date,stay,travel},why}]`.
+- `{"q":"casts"}`, `{"q":"blueprints"}` → what can be imported: `[{id,name,about,people|size}]`.
+- `person` gains `guest:{lot,host,until,stay}|null`, `party`, `birthday` (true: candles today), `dying` (tick it ends)|null, `exes:[ids]`, `retired`.
+- `home` gains `pantry` (groceries in stock, money worth), `guests:[ids]`.
+
+## New commands
+```json
+{"cmd":"answer_door","person":114,"guest":140}
+{"cmd":"turn_away","person":114,"guest":140}
+{"cmd":"ask_leave","person":114,"guest":140}
+{"cmd":"invite","person":114,"guest":140,"lot":9,"stay":false}
+{"cmd":"call","person":114,"target":140}
+{"cmd":"travel","people":[114,115],"lot":9}
+{"cmd":"host_party","person":114,"kind":"dinner_party","guests":[140,141],"hours_from_now":3,"lot":0}
+{"cmd":"cancel_party","party":300}
+{"cmd":"plead","person":114,"target":115}
+{"cmd":"adopt","person":114,"stage":"child"}
+{"cmd":"split_household","people":[116],"lot":0,"name":"Tully"}
+{"cmd":"merge_households","from":150,"into":113}
+{"cmd":"retire","person":114}
+{"cmd":"settings","ageing":1.0,"neighbours":true,"fires":true}
+{"cmd":"import_cast","cast":"harbour_folk","file":null,"homes":{}}
+{"cmd":"import_household","file":{}}      {"cmd":"import_lot","file":{},"lot":5}
+{"cmd":"extinguish","person":114,"object":18}
+```
+`invite` with `lot` 0 or left out = to my home; another lot = meet there; `stay` = until tomorrow. Dates are parties of kind `date` with one guest. `lot` 0 in `host_party` = at home. Queries `{"q":"export_household","home":113}` and `{"q":"export_lot","lot":1}` give files that the import commands take.
