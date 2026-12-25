@@ -288,7 +288,7 @@ export class World {
     const lamps = [...this.objects.lamps(), ...this.effects.lamps(), ...this.ghosts.lamps()], lk = lamps.map(l => l.id).join();
     if (lk !== this.lampKey || Math.abs(minute - this.fieldAt) > 6) {
       const lampsChanged = lk !== this.lampKey; this.lampKey = lk; this.fieldAt = minute;
-      this.field.update(lamps, view.sky.toSun, view.sky.sunE, this.q.lamps ? 0.62 : 1.15, minute, this.activeLot);
+      this.field.update(lamps, view.sky.toSun, view.sky.sunE, this.q.lamps ? 0.5 : 1.15, minute, this.activeLot);
       if (lampsChanged) view.setLamps(lamps);
     }
     this.field.work(this.instant ? 1e9 : 2.5);

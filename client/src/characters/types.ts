@@ -7,7 +7,7 @@ export interface AnimState {
   posture: 'stand' | 'sit' | 'lie';
   /** where the underside of the hips rests */ hips?: THREE.Vector3 | null;
   /** palm targets: the clip's hand motion is moved so that it happens there */ hands?: { l?: THREE.Vector3 | null; r?: THREE.Vector3 | null };
-  feet?: { l?: THREE.Vector3 | null; r?: THREE.Vector3 | null } | null; /** legs straight out on the seat */ legsOut?: boolean; /** false: nothing to lean the left arm on */ armrest?: boolean; /** height of a cushion under them */ boost?: number;
+  feet?: { l?: THREE.Vector3 | null; r?: THREE.Vector3 | null } | null; /** height of the tread under a point, on stairs */ ground?: ((x: number, z: number) => number) | null; /** legs straight out on the seat */ legsOut?: boolean; /** false: nothing to lean the left arm on */ armrest?: boolean; /** height of a cushion under them */ boost?: number;
   look?: THREE.Vector3 | null; mood: string; moodStrength: number; talking?: boolean;
   heldR?: THREE.Object3D | null; heldL?: THREE.Object3D | null;
   /** something they work on or eat from, lying in front of them; frontAt = its place in the world, without it: on the lap */ front?: THREE.Object3D | null; frontAt?: THREE.Vector3 | null; pair?: boolean;

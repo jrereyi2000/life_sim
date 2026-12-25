@@ -15,7 +15,7 @@ class FastSkeleton extends THREE.Skeleton {
   constructor(n: number) { super(Array.from({ length: n }, () => new THREE.Bone()), Array.from({ length: n }, () => new THREE.Matrix4())); this.next = new Float32Array(n * 16); for (let i = 0; i < n; i++) this.next[i * 16] = this.next[i * 16 + 5] = this.next[i * 16 + 10] = this.next[i * 16 + 15] = 1; this.update(); }
   update() { if (!this.next) return; this.boneMatrices!.set(this.next); if (this.boneTexture) this.boneTexture.needsUpdate = true; }
 }
-interface Foot { x: number; z: number; yaw: number; on: boolean; k: number; fx: number; fz: number; fyaw: number; /** walking: where the ball of the foot stands, and how far the leg has been moved for it */ bx: number; bz: number; bon: boolean; ox: number; oz: number }
+interface Foot { x: number; z: number; yaw: number; on: boolean; k: number; fx: number; fz: number; fyaw: number; /** walking: where the ball of the foot stands, and how far the leg has been moved for it */ bx: number; bz: number; bon: boolean; ox: number; oz: number; /** on stairs: tread above or below the body's own height */ gy: number }
 const q0 = new Float32Array(4), q1 = new Float32Array(4), v0 = new Float32Array(3);
 
 /** everybody drawn now: pair clips look for their partner here */
@@ -33,7 +33,7 @@ export class Person3D {
   private rig; private skel: FastSkeleton; private meshes: { m: THREE.SkinnedMesh; lod: number }[] = []; private face!: Face;
   private L: Float32Array; private P: Float32Array; private Q: Float32Array; private pel = new Float32Array(3); private snap: Float32Array; private snapP = new Float32Array(3); private cur: Float32Array; private curP = new Float32Array(3); private O: Float32Array; private oP = new Float32Array(3); private T: Float32Array; private SP: Float32Array; private SQ: Float32Array; private ST: Float32Array;
   private clip: Clip | null = null; private age = 9; private fade = .25; private phase = Math.random(); private upW = 0; private up: Clip | null = null; private hipW = 0; private hipD = new Float32Array(3); private handW = { l: 0, r: 0 }; private carry = { l: 0, r: 0 };
-  private feet: Record<'l' | 'r', Foot> = { l: { x: 0, z: 0, yaw: 0, on: false, k: 1, fx: 0, fz: 0, fyaw: 0, bx: 0, bz: 0, bon: false, ox: 0, oz: 0 }, r: { x: 0, z: 0, yaw: 0, on: false, k: 1, fx: 0, fz: 0, fyaw: 0, bx: 0, bz: 0, bon: false, ox: 0, oz: 0 } };
+  private feet: Record<'l' | 'r', Foot> = { l: { x: 0, z: 0, yaw: 0, on: false, k: 1, fx: 0, fz: 0, fyaw: 0, bx: 0, bz: 0, bon: false, ox: 0, oz: 0, gy: 0 }, r: { x: 0, z: 0, yaw: 0, on: false, k: 1, fx: 0, fz: 0, fyaw: 0, bx: 0, bz: 0, bon: false, ox: 0, oz: 0, gy: 0 } };
   private ly = 0; private lp = 0; private t = Math.random() * 50; private dist = 0; private grab = 0; private posed!: Posed; private rest1 = .9; private outW = 0; private cushion: THREE.Mesh | null = null; private rest: Float32Array;
 
   constructor(readonly factory: CharacterFactory, appearance: Partial<Appearance>, readonly stage: string = 'adult', private outfitName = 'everyday') {
@@ -164,7 +164,7 @@ export class Person3D {
   /** height of the shoulders above the floor, standing straight */
   private get shoulder() { return this.built.bind[this.rig.ix.upperarm_l * 3 + 1]; }
   private stoop(dt: number, mate: Person3D | null, name: string) {
-    const b = this.bow; let down = 0, lean = 0, step = 0; if (mate) { const d = this.shoulder - mate.shoulder, near = !MEET.test(name), leg = this.built.legScale, most = (near ? .40 : .24) * leg; if (d > .06) { down = Math.min(most, (d - .06) * (near ? .62 : .16)); lean = Math.min(near ? .55 : .66, Math.max(0, d - .06 - down) * (near ? 1.0 : 1.25)); step = near ? -.02 - down * .10 : Math.min(.34, d * .62); } }
+    const b = this.bow; let down = 0, lean = 0, step = 0; if (mate) { const d = this.shoulder - mate.shoulder, near = !MEET.test(name), leg = this.built.legScale, most = (near ? .40 : .24) * leg; if (d > .06) { down = Math.min(most, (d - .06) * (near ? .62 : .05)); lean = Math.min(near ? .55 : .66, Math.max(0, d - .06 - down) * (near ? 1.0 : 1.25)); step = near ? -.02 - down * .10 : Math.min(.34, d * .62); } }
     const k = 1 - Math.exp(-dt * 7); b[0] += (down - b[0]) * k; b[2] += (lean - b[2]) * k; b[1] += (step - b[1]) * k; const back = this.bowBack = Math.sin(b[2]) * .12 + b[0] * .10; if (b[0] + b[2] < .002) { b[0] = b[1] = b[2] = this.bowBack = 0; return; }
     this.pel[1] -= b[0]; this.pel[2] += b[1] - back; this.lean('spine_01', b[2] * .45); this.lean('spine_02', b[2] * .35); this.lean('spine_03', b[2] * .2); this.lean('neck_01', -b[2] * .35);
   }
@@ -209,7 +209,8 @@ export class Person3D {
           if (down && !f.bon) { f.bon = true; f.bx = wx + f.ox; f.bz = wz + f.oz; } if (!down) f.bon = false;
           if (f.bon) { f.ox = f.bx - wx; f.oz = f.bz - wz; if (Math.hypot(f.ox, f.oz) > .24 * this.built.legScale) f.bon = false; } else { const d = Math.exp(-dt * 11); f.ox *= d; f.oz *= d; }
           tx += cy * f.ox - sy * f.oz; tz += sy * f.ox + cy * f.oz;
-        } else { f.ox = f.oz = 0; f.bon = false; }
+          if (s.ground) { const g = s.ground(wx + f.ox, wz + f.oz) - s.pos.y; f.gy += (g - f.gy) * (f.bon ? 1 - Math.exp(-dt * 30) : 1 - Math.exp(-dt * 13)); } else f.gy *= Math.exp(-dt * 12); ty += f.gy + (s.ground && !f.bon ? .05 : 0);
+        } else { f.ox = f.oz = f.gy = 0; f.bon = false; }
       }
       if (Math.abs(tx - P[A]) + Math.abs(ty - P[A + 1]) + Math.abs(tz - P[A + 2]) > 2e-4 && w > 0) ik2(rig, L, P, Q, J['thigh_' + x], J['calf_' + x], a, tx, ty, tz, w, 0, 0, 1);
       if (dq) { axis(q0, 0, 1, 0, dq); qmul(Q, a * 4, q0, 0, Q, a * 4); qdiv(L, a * 4, Q, J['calf_' + x] * 4, Q, a * 4); }

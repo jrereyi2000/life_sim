@@ -9,7 +9,7 @@ export interface AnimState {
   posture: 'stand' | 'sit' | 'lie'; hips: THREE.Vector3 | null; hands: { l?: THREE.Vector3 | null; r?: THREE.Vector3 | null }; look: THREE.Vector3 | null; mood: string; moodStrength: number; heldR: THREE.Object3D | null; heldL: THREE.Object3D | null;
   /** what they eat from or work on, lying in front of them; frontAt = where (none: on the lap) */ front?: THREE.Object3D | null; frontAt?: THREE.Vector3 | null;
   small?: 'lie' | 'cradle' | 'hip' | null; frame?: Frame | null; carries?: 'baby' | 'toddler' | null; carryW?: number; carryAt?: THREE.Vector3 | null;
-  feet?: { l?: THREE.Vector3 | null; r?: THREE.Vector3 | null } | null; /** legs straight out on the seat */ legsOut?: boolean; /** something to lean the left arm on */ armrest?: boolean; /** height of a cushion under them, for small ones at a table */ boost?: number;
+  feet?: { l?: THREE.Vector3 | null; r?: THREE.Vector3 | null } | null; ground?: ((x: number, z: number) => number) | null; /** legs straight out on the seat */ legsOut?: boolean; /** something to lean the left arm on */ armrest?: boolean; /** height of a cushion under them, for small ones at a table */ boost?: number;
 }
 /** where somebody's hips are and how they are turned */
 export interface Frame { pos: THREE.Vector3; turn: THREE.Quaternion }
@@ -57,7 +57,7 @@ function tools(clip: string, [r, l]: [string | null, string | null], moving: boo
 /** Sitting down, lying down, getting up. The clips travel by themselves, so the figure stands still at the seat while one plays.
  *  The sim is a little quicker than that; the picture finishes the movement and then catches up. Seconds are seconds of play. */
 interface Shift { key: string; up: boolean; lie: boolean; t0: number; from: THREE.Vector3; yaw0: number; seat: THREE.Vector3; yaw: number; edge: THREE.Vector3; eyaw: number; mirror: boolean; step: number; slide: number; scoot: number; chair: number; extra: number; part: string; age: number; fade: number }
-interface Actor { id: number; fig: Figure; info: WorldPerson; outfit: string; shift: Shift | null; seatWas: { p: Placed; pos: THREE.Vector3; yaw: number; lie: boolean; mirror: boolean } | null; key: string; shown: THREE.Vector3; yaw: number; state: AnimState; held: (string | null)[]; chair: number; real: boolean; hidden: boolean; mirror: boolean; waits?: boolean; cover?: THREE.Mesh | null; tucked?: boolean; abed?: number; away?: number; /** how far the arms are closed on a small one */ load?: number; lap?: { mode: string; t: number; from: Frame; now: Frame } }
+interface Actor { id: number; fig: Figure; info: WorldPerson; outfit: string; shift: Shift | null; seatWas: { p: Placed; pos: THREE.Vector3; yaw: number; lie: boolean; mirror: boolean } | null; key: string; shown: THREE.Vector3; yaw: number; state: AnimState; held: (string | null)[]; chair: number; real: boolean; hidden: boolean; mirror: boolean; waits?: boolean; cover?: THREE.Mesh | null; tucked?: boolean; abed?: number; away?: number; steps?: { x: number; z: number; f: (x: number, z: number) => number; body: (x: number, z: number) => number }; /** how far the arms are closed on a small one */ load?: number; lap?: { mode: string; t: number; from: Frame; now: Frame } }
 
 const wrap = (d: number) => { d %= Math.PI * 2; return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d; };
 const ease = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
@@ -89,6 +89,13 @@ export class PeopleLayer {
   private short(a: Actor, slot: { p: Placed; yaw: number; def: { pos: V3; yaw: number } }): { fwd: number; out: boolean } {
     const h = a.fig.height ?? 1.7, size = slot.p.def.size; if (h > 1.5 || !a.real) return { fwd: 0, out: false }; const y = slot.def.yaw * Math.PI / 180, fx = Math.sin(y), fz = Math.cos(y);
     const edge = Math.abs(fx) * size[0] / 2 + Math.abs(fz) * size[2] / 2 - slot.def.pos[0] * fx - slot.def.pos[2] * fz - 0.03, gap = edge - (a.fig.thigh ?? h * 0.235); return gap < 0.02 ? { fwd: 0, out: false } : gap < 0.2 ? { fwd: gap, out: false } : { fwd: 0, out: true };
+  }
+  /** The steps under somebody on a staircase. */
+  private treads(a: Actor, L: LivePerson): ((x: number, z: number) => number) | null {
+    if (a.steps && Math.hypot(a.steps.x - L.x, a.steps.z - L.z) < 5) return a.steps.f; let best = 3.5, hit: Placed | null = null; for (const p of this.objects.placed.values()) if (p.def.stairs) { const d = Math.hypot(p.pos.x - L.x, p.pos.z - L.z) + Math.abs(p.level * 3 - L.y) * 0.3; if (d < best) { best = d; hit = p; } }
+    if (!hit) return null; const q = hit.def.stairs!, u = new THREE.Vector3(q.bottom[0], 0, q.bottom[1]).applyMatrix4(hit.matrix), v = new THREE.Vector3(q.top[0], 0, q.top[1]).applyMatrix4(hit.matrix), dx = v.x - u.x, dz = v.z - u.z, len = dx * dx + dz * dz, n = q.steps, y0 = hit.level * 3;
+    // the flight itself is a little shorter than the way from cell to cell
+    const l = Math.sqrt(len), at = (x: number, z: number) => (((x - u.x) * dx + (z - u.z) * dz) / l - 0.3) / (l - 0.6), f = (x: number, z: number) => y0 + Math.min(n, Math.max(0, Math.ceil(at(x, z) * n + 0.15))) / n * 3; a.steps = { x: hit.pos.x, z: hit.pos.z, f, body: (x, z) => { const t = at(x, z); return y0 + Math.min(3, Math.max(0, t * 3 + 0.1 * Math.min(1, Math.max(0, t * 12)))); } }; return f;
   }
   /** Small ones lie further up, with the head on the pillow. */
   private upbed(a: Actor, p: Placed): number { return a.real && p.def.tags.includes('bed') ? Math.max(0, (1.70 - (a.fig.height ?? 1.7)) * 0.48) : 0; }
@@ -215,7 +222,7 @@ export class PeopleLayer {
 
   private pose(a: Actor, L: LivePerson, now: number, dt: number) {
     const s = L.b, st = a.state, target = new THREE.Vector3(L.x, L.y, L.z), slot = this.slot(s.slot), tr = s.tr;
-    st.hips = null; st.hands = {}; st.feet = null; st.legsOut = false; st.armrest = true; st.boost = 0; st.look = s.look ? new THREE.Vector3(s.look[0], s.look[1], s.look[2]) : null;
+    st.hips = null; st.hands = {}; st.feet = null; st.ground = s.v > 0.05 && Math.abs(L.y - Math.round(L.y / 3) * 3) > 0.03 ? this.treads(a, L) : null; if (st.ground) target.y = a.steps!.body(L.x, L.z); else if (a.steps) a.steps = undefined; st.legsOut = false; st.armrest = true; st.boost = 0; st.look = s.look ? new THREE.Vector3(s.look[0], s.look[1], s.look[2]) : null;
     const key = tr ? `${tr.to}${tr.t0}` : a.key;
     if (tr && key !== a.key) { a.key = key; if (now - tr.t0 < 25) { a.shift = this.begin(a, s, tr, key, L.l3); if (a.shift?.lie && !a.shift.up) a.mirror = false; } }
     const h = a.shift; let inTr = false; a.waits = s.post === 'stand'; // the sim says 'lying' a moment after the picture is done

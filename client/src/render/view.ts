@@ -19,7 +19,7 @@ export class View {
   private pipe: THREE.RenderPipeline | null = null;
   private pool: { light: THREE.SpotLight | THREE.PointLight; id: number; want: number; now: number; flick?: 'fire' | 'tv' }[] = [];
   private lampList: Lamp[] = [];
-  adapt = 1; private uExposure = uniform(1); private uVignette = uniform(0.22);
+  adapt = 1; private uExposure = uniform(1); private uVignette = uniform(0.22); /** Colours fade in the dark. */ private uSat = uniform(1.12);
   /** The eye takes part of the colour of lamp light for white. */
   private uWhite = uniform(new THREE.Vector3(1, 1, 1));
   webgpu = false;
@@ -41,7 +41,7 @@ export class View {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.AgXToneMapping;
     if (!this.webgpu) { // no finishing passes here: the same colours come out of the tone curve itself
-      const grade = Fn(([c, e]: any) => { const g = saturation(agxToneMapping(c.mul(this.uWhite), e).max(0).pow(vec3(1 / 2.2)), 1.13), p = mix(g, g.mul(g).mul(g.mul(-2).add(3)), 0.42); return p.clamp(0, 1).mul(vec3(1.015, 1, 0.975)).min(1).pow(vec3(2.2)); });
+      const grade = Fn(([c, e]: any) => { const g = saturation(agxToneMapping(c.mul(this.uWhite), e).max(0).pow(vec3(1 / 2.2)), this.uSat), p = mix(g, g.mul(g).mul(g.mul(-2).add(3)), 0.42); return p.clamp(0, 1).mul(vec3(1.015, 1, 0.975)).min(1).pow(vec3(2.2)); });
       (r as any).library.addToneMapping(grade, THREE.CustomToneMapping); r.toneMapping = THREE.CustomToneMapping;
     }
     r.info.autoReset = false;
@@ -94,7 +94,7 @@ export class View {
     }
     if (q.traa) { const t: any = traa(col, depth, sp.getTextureNode('velocity'), this.camera); col = t; }
     if (q.bloom) col = col.add(bloom(col, 0.2, 0.55, 1.15));
-    const graded = saturation(renderOutput(col.mul(this.uExposure).mul(vec4(this.uWhite, 1)), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb, 1.12);
+    const graded = saturation(renderOutput(col.mul(this.uExposure).mul(vec4(this.uWhite, 1)), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb, this.uSat);
     const punch = mix(graded, graded.mul(graded).mul(graded.mul(-2).add(3)), 0.38); // a little contrast
     const d = screenUV.sub(0.5).length();
     pipe.outputColorTransform = false;
@@ -120,7 +120,7 @@ export class View {
       for (const l of pick) {
         let s = slots.find(x => x.id === l.id);
         if (!s) { s = free.pop()!; s.id = l.id; s.now = 0; s.light.shadow.needsUpdate = true; }
-        s.flick = l.flick; s.want = l.power * (spot ? 1.35 : 0.9);
+        s.flick = l.flick; s.want = l.power * (spot ? 1.55 : 1);
         s.light.color.copy(l.color); s.light.position.set(l.x, l.y - (spot ? 0.05 : 0), l.z); s.light.distance = l.radius * 1.15;
         if (spot) (s.light as THREE.SpotLight).target.position.set(l.x, l.y - 1, l.z);
       }
@@ -136,14 +136,15 @@ export class View {
       p.now += (p.want - p.now) * Math.min(1, this.still ? 1 : dt * 5); const k = this.reduced || !p.flick || !T ? 1 : p.flick === 'fire' ? 0.86 + 0.09 * Math.sin(T * 9.1) + 0.07 * Math.sin(T * 23.7 + 1) + 0.05 * Math.sin(T * 4.3) : 0.8 + 0.3 * Math.abs(Math.sin(Math.floor(T / 1.7) * 12.9)) + 0.05 * Math.sin(T * 6); p.light.intensity = p.now * k;
     }
     s.dome.position.copy(this.camera.position).setY(0);
-    (this.scene.fog as THREE.Fog).color.copy(s.fog); (this.scene.fog as THREE.Fog).near = 70 + dist * 1.5; (this.scene.fog as THREE.Fog).far = 900 + dist * 2;
+    (this.scene.fog as THREE.Fog).color.copy(s.fog); (this.scene.fog as THREE.Fog).near = 35 + dist * 0.75; (this.scene.fog as THREE.Fog).far = 760 + dist * 2.5;
     const nearZ = THREE.MathUtils.clamp(dist * 0.03, 0.25, 3); if (Math.abs(nearZ - this.camera.near) > 0.02 * nearZ) { this.camera.near = nearZ; this.camera.updateProjectionMatrix(); }
     s.rings.fit(target, dist, s.toSun, 96, this.still);
     // the eye gets used to a room: only near ones, only partly, within a second or two
-    const close = 1 - THREE.MathUtils.smoothstep(dist, 14, 34), day = this.field.bright(1e6, 0, 0), here = this.field.bright(target.x, target.z, Math.round(target.y / 3)), want = 1 + (THREE.MathUtils.clamp((Math.max(day, 0.55) / Math.max(0.05, here)) ** 0.3, 0.85, 1.25) - 1) * close;
+    const close = 1 - THREE.MathUtils.smoothstep(dist, 14, 34), day = this.field.bright(1e6, 0, 0), here = this.field.bright(target.x, target.z, Math.round(target.y / 3)), want = 1 + (THREE.MathUtils.clamp((Math.max(day, 0.55) / Math.max(0.05, here)) ** 0.36, 0.7, 1.25) - 1) * close;
     this.adapt += (want - this.adapt) * (this.still || dt >= 1 ? 1 : 1 - Math.exp(-dt * 1.6));
     const t = this.field.tone(target.x, target.z, Math.round(target.y / 3)), m = Math.max(0.02, t.r * 0.3 + t.g * 0.6 + t.b * 0.1), e = 0.5 * close, w = this.uWhite.value; // paper looks like paper by lamp light, but still cosy
-    const wr = Math.min(1.15, Math.max(0.6, (m / Math.max(0.01, t.r)) ** e)), wg = (m / Math.max(0.01, t.g)) ** e, wb = Math.min(1.6, (m / Math.max(0.01, t.b)) ** e), f = this.still || dt >= 1 ? 1 : 1 - Math.exp(-dt * 1.6); w.set(w.x + (wr - w.x) * f, w.y + (wg - w.y) * f, w.z + (wb - w.z) * f);
+    const dark = s.night * (t.r === 1 && t.b === 1 ? 1 : 0.15); this.uSat.value += (1.12 - 0.3 * dark - this.uSat.value) * (this.still || dt >= 1 ? 1 : 1 - Math.exp(-dt * 1.6)); // out in the night the eye sees less colour, and that bluer
+    const wr = (1 - 0.12 * dark) * Math.min(1.15, Math.max(0.6, (m / Math.max(0.01, t.r)) ** e)), wg = (m / Math.max(0.01, t.g)) ** e, wb = (1 + 0.16 * dark) * Math.min(1.6, (m / Math.max(0.01, t.b)) ** e), f = this.still || dt >= 1 ? 1 : 1 - Math.exp(-dt * 1.6); w.set(w.x + (wr - w.x) * f, w.y + (wg - w.y) * f, w.z + (wb - w.z) * f);
     this.uExposure.value = s.exposure * this.adapt; this.renderer.toneMappingExposure = s.exposure * this.adapt * 1.32;
     this.renderer.info.reset(); const t0 = performance.now();
     if (this.offscreen) this.renderer.setRenderTarget(this.offscreen);
