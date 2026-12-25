@@ -108,17 +108,16 @@ def hairline(P):
     """signed distance-like field: > 0 on the hairy scalp"""
     x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]; fr = np.interp(x, [0, .025, .042, .056, .066, .08], [1.7765, 1.779, 1.774, 1.757, 1.728, 1.712]); bk = np.interp(z, [-.10, -.07, -.045, -.022, -.004, .012, .035, .06], [1.634, 1.634, 1.648, 1.672, 1.727, 1.728, 1.722, 1.75]); t = ss(.0, .045, z); line = bk * (1 - t) + fr * t; return y - line
 def cap(off=.004, grow=0., rag=.0012, bald=None):
-    f = hairline(SV) + grow + rag * np.sin(SV[:, 0] * 900) * np.sin(SV[:, 2] * 800 + SV[:, 1] * 500); f = np.where(SV[:, 1] < 1.6, -1, f); f = np.minimum(f, bald(SV)) if bald else f; m = shell(f, off if callable(off) else (lambda P: np.maximum(.0018, np.full(len(P), off) * ss(-.004, .012, hairline(P) + grow))), 1, .0008); m.set(tip=0, shade=.62, solid=1, id=.5); m.cap = True; return m
-def strands(roots, guide, width, segs=8, seed=0, curve=.25, tipw=.25, normal_mix=.55, shade=None):
+    f = hairline(SV) + grow + rag * np.sin(SV[:, 0] * 900) * np.sin(SV[:, 2] * 800 + SV[:, 1] * 500); f = np.where(SV[:, 1] < 1.6, -1, f); f = np.minimum(f, bald(SV)) if bald else f; m = shell(f, off if callable(off) else (lambda P: np.maximum(.0018, np.full(len(P), off) * ss(-.004, .012, hairline(P) + grow))), 1, .0008); m.set(tip=0, shade=.70, solid=1, id=.5); m.cap = True; return m
+def strands(roots, guide, width, segs=8, seed=0, curve=.25, tipw=.25, normal_mix=.78, shade=None):
     """hair cards. guide(root point (n,3), u in 0..1, rng dict) -> (n, segs+1, 3) path; card faces away from the head"""
     rng = np.random.default_rng(seed); n = len(roots); G = guide(roots, np.linspace(0, 1, segs + 1), rng); T_ = np.gradient(G, axis=1); T_ /= np.linalg.norm(T_, axis=2, keepdims=True) + 1e-9; out = G - HC; ax = np.array([0, 1., 0]); low = ss(1.70, 1.56, G[..., 1])[..., None]; out = out * [1, 1, 1] * (1 - low) + (out * [1, 0, 1]) * low; out -= T_ * (out * T_).sum(2, keepdims=True); out /= np.linalg.norm(out, axis=2, keepdims=True) + 1e-9
     roll = rng.normal(0, .30, n)[:, None, None]; B_ = np.cross(T_, out); o2 = out * np.cos(roll) + B_ * np.sin(roll); B_ = np.cross(T_, o2); u = np.linspace(0, 1, segs + 1); wd = width * rng.uniform(.75, 1.25, n)[:, None] * np.interp(u, [0, .12, .6, 1], [.55, 1, .95, tipw])[None]
-    rows = [G + B_ * (wd * k / 2)[..., None] + o2 * (wd * curve * (.0 if k == 0 else -.5))[..., None] for k in (-1, 0, 1)]; P = np.stack(rows, 2).reshape(-1, 3); per = (segs + 1) * 3; T = []
-    for a in range(segs):
-        for b in range(2): i = a * 3 + b; T += [[i, i + 1, i + 3], [i + 1, i + 4, i + 3]]
-    T = np.array(T); T = (T[None] + np.arange(n)[:, None, None] * per).reshape(-1, 3); nn = np.repeat(o2[:, :, None], 3, 2) + B_[:, :, None] * np.array([-.45, 0, .45])[None, None, :, None]; ball = P - HC; ball /= np.linalg.norm(ball, axis=1, keepdims=True); N = nn.reshape(-1, 3) * (1 - normal_mix) + ball * normal_mix; N /= np.linalg.norm(N, axis=1, keepdims=True)
-    uv = np.stack([np.tile([0., .5, 1.], n * (segs + 1)), np.tile(np.repeat(u, 3), n)], 1); b, w = bindto(P); b0, w0 = bindto(np.repeat(roots, per, 0)); far = np.linalg.norm(P - SV[b[:, 0]], axis=1) > .05; b[far] = b0[far]; w[far] = w0[far]
-    m = M(P, T, b, w); d = rng.uniform(.8, 1.12, n); m.set(tip=1, solid=0); m.a['id'] = np.repeat(rng.random(n), per); m.a['shade'] = np.repeat(d if shade is None else d * shade(roots), per) ; m.uv = uv; m.N = N; return m
+    rows = [G + B_ * (wd * k / 2)[..., None] - o2 * (wd * curve * .25)[..., None] for k in (-1, 1)]; P = np.stack(rows, 2).reshape(-1, 3); per = (segs + 1) * 2; T = []
+    for a in range(segs): i = a * 2; T += [[i, i + 1, i + 2], [i + 1, i + 3, i + 2]]
+    T = np.array(T); T = (T[None] + np.arange(n)[:, None, None] * per).reshape(-1, 3); nn = np.repeat(o2[:, :, None], 2, 2) + B_[:, :, None] * np.array([-.45, .45])[None, None, :, None]; ball = P - HC; ball /= np.linalg.norm(ball, axis=1, keepdims=True); N = nn.reshape(-1, 3) * (1 - normal_mix) + ball * normal_mix; N /= np.linalg.norm(N, axis=1, keepdims=True)
+    uv = np.stack([np.tile([0., 1.], n * (segs + 1)), np.tile(np.repeat(u, 2), n)], 1); b, w = bindto(P); b0, w0 = bindto(np.repeat(roots, per, 0)); far = np.linalg.norm(P - SV[b[:, 0]], axis=1) > .05; b[far] = b0[far]; w[far] = w0[far]
+    m = M(P, T, b, w); d = rng.uniform(.84, 1.0, n); m.set(tip=1, solid=0); m.a['id'] = np.repeat(rng.random(n), per); m.a['shade'] = np.repeat(d if shade is None else d * shade(roots), per) ; m.uv = uv; m.N = N; return m
 def roots(n, field=None, seed=0, lo=0.):
     """even points on the hairy scalp, left right symmetric noise"""
     i = np.arange(n * 6) + .5; ph = np.pi * (1 + 5**.5) * i; z = 1 - 2 * i / (n * 6); d = np.stack([np.cos(ph) * np.sqrt(1 - z * z), z, np.sin(ph) * np.sqrt(1 - z * z)], 1); P = scalp(d, .002); f = hairline(P) if field is None else np.minimum(hairline(P), field(P)); P = P[f > lo]; rng = np.random.default_rng(seed); return P[rng.permutation(len(P))[:n]] if len(P) > n else P
@@ -162,14 +161,14 @@ class Wardrobe:
             tc, UV = uvs(m, hung); src, tris, uv = split(m.T, tc, UV); N = None; aux = np.stack([0 * m.a['rough'], m.a['rough'], m.a['weave'], m.a['fold']], 1)[src]
         ww = at(m, W) if weights is None else weights
         if lock: ww = np.zeros_like(ww); ww[:, IX[lock]] = 1
-        ww = top4(ww); o = np.argsort(-ww, 1)[:, :4]; q = np.round(np.take_along_axis(ww, o, 1) * 255).astype(int); q[:, 0] += 255 - q.sum(1); V = m.V[src]; w = s.w; idx = lambda a: w.acc(np.asarray(a).reshape(-1).astype(np.uint16), 'SCALAR', 34963)
-        A = {'POSITION': w.acc(V.astype(np.float32), 'VEC3', 34962, minmax=True), 'TEXCOORD_0': w.acc(uv.astype(np.float32), 'VEC2', 34962), 'JOINTS_0': w.acc(o[src].astype(np.uint8), 'VEC4', 34962), 'WEIGHTS_0': w.acc(q[src].astype(np.uint8), 'VEC4', 34962, norm=True), '_BIND': w.acc(m.bind[src].astype(np.uint16), 'VEC3'), '_BW': w.acc(np.round(m.bw[src] * 65535).astype(np.uint16), 'VEC3', norm=True), '_AUX': w.acc(np.round(np.clip(aux, 0, 1) * 255).astype(np.uint8), 'VEC4'), '_ZONE': w.acc(np.round(np.clip(m.a['zone'][src], 0, 1) * 255).astype(np.uint8), 'SCALAR')}
-        if N is not None: A['NORMAL'] = w.acc(N[src].astype(np.float32), 'VEC3', 34962)
-        L = []
+        QUV = 4000 if np.abs(uv - np.floor(uv.mean(0))).max() < 8 else 1000; ww = top4(ww); o = np.argsort(-ww, 1)[:, :4]; q = np.round(np.take_along_axis(ww, o, 1) * 255).astype(int); q[:, 0] += 255 - q.sum(1); V = m.V[src]; w = s.w; idx = lambda a: w.acc(np.asarray(a).reshape(-1).astype(np.uint16), 'SCALAR', 34963)
+        A = {'POSITION': w.acc(np.round(V * 16000).astype(np.int16), 'VEC3'), 'TEXCOORD_0': w.acc(np.round((uv - np.floor(uv.mean(0))) * QUV).astype(np.int16), 'VEC2'), 'JOINTS_0': w.acc(o[src].astype(np.uint8), 'VEC4', 34962), 'WEIGHTS_0': w.acc(q[src].astype(np.uint8), 'VEC4', 34962, norm=True), '_BIND': w.acc(m.bind[src].astype(np.uint16), 'VEC3'), '_BW': w.acc(np.round(m.bw[src] * 255).astype(np.uint8), 'VEC3'), '_AUX': w.acc(np.round(np.clip(aux, 0, 1) * 255).astype(np.uint8), 'VEC4'), '_ZONE': w.acc(np.round(np.clip(m.a['zone'][src], 0, 1) * 255).astype(np.uint8), 'SCALAR')}
+        if N is not None: A['NORMAL'] = w.acc(np.round(N[src] / np.maximum(np.linalg.norm(N[src], axis=1, keepdims=True), 1e-9) * 127).astype(np.int8), 'VEC3')
+        ex_q = [16000, QUV, 127, 255]; L = []
         for r in lods:
             if hasattr(m, 'cards'): L.append(m.cards(tris, r))
             else: dv, dt = decimate(m.V, m.T, max(60, int(len(m.T) * r))); near_ = cKDTree(V).query(dv)[1]; t = near_[dt]; L.append(t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])])
-        ex = {'slot': slot, 'lods': [idx(t) for t in L], **meta}
+        ex = {'slot': slot, 'lods': [idx(t) for t in L], 'q': ex_q, **meta}
         if hide is not None: ex['hide'] = w.acc((hide & (S.part <= 1)).astype(np.uint8), 'SCALAR')
         if face: ex['face'] = True
         if near: ex['near'] = True

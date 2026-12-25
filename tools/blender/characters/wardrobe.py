@@ -78,8 +78,18 @@ def bottom(name, f, off, it=8, zones=(), slot='bottom', minoff=.005, leg=None, *
     m = shell(f, off, it, minoff); m = trouser(m, *leg) if leg else m; m = bands(m, zones); m = rim(m, .012, .005); m.set(**({'rough': .9, 'weave': .5, 'fold': .5} | a)); D.add(name, slot, m, hide=cover(f))
 loose = lambda o, knee, ankle: (lambda P: np.where(LW + (P[:, 1] < .95) > .5, np.interp(P[:, 1], [.08, .25, .50, .78, .95, 1.05], [ankle, ankle * .9, knee, o + .003, o, o * .7]), o * .7))
 wb = lambda y=1.022: (lambda m: m.V[:, 1] - y); cuffl = lambda y: (lambda m: y - m.V[:, 1])
-bottom('jeans', legs_(0, .105), loose(.006, .011, .012), leg=(.070, .066, .064, .042, .0028), zones=[], weave=.8, rough=.92, fold=.6)
-bottom('chinos', legs_(0, .105), loose(.008, .013, .013), leg=(.074, .068, .060, .045, .0018), weave=.4, fold=.5)
+def seams(back=True):
+    """thin darker lines: side seam, waistband, slanted front pockets, patch pockets behind"""
+    A = BP[[IX[n + '_l'] for n in ('foot', 'calf', 'thigh')]]
+    def f(m):
+        x, y, z = np.abs(m.V[:, 0]), m.V[:, 1], m.V[:, 2]; cx, cz = np.interp(y, A[:, 1], A[:, 0]), np.interp(y, A[:, 1], A[:, 2]); w = .0021
+        side = np.where((x > cx) & (y > .115) & (y < 1.005), w - np.abs(z - cz + .004), -1.); band = w - np.abs(y - 1.006)
+        d = ((x - .092) * .62 + (y - 1.004) * .78); pk = np.where((z > cz) & (y < 1.004) & (y > .925) & (x > .06), w * .9 - np.abs(d), -1.); fly = np.where((z > 0) & (y > .93) & (y < 1.004), w * .8 - np.abs(m.V[:, 0] - .014), -1.)
+        bk = np.where((z < 0), w * .9 - np.abs(np.maximum(np.abs(x - .078) - .040, np.maximum(y - .966, .868 + .10 * np.abs(np.abs(x - .078) - .0) * 0 - y + .012 * np.abs(x - .078) / .04))), -1.) if back else side
+        return np.maximum.reduce([side, band, pk, fly, bk])
+    return f
+bottom('jeans', legs_(0, .105), loose(.006, .011, .012), leg=(.070, .066, .064, .042, .0028), zones=[seams()], weave=.8, rough=.92, fold=.6)
+bottom('chinos', legs_(0, .105), loose(.008, .013, .013), leg=(.074, .068, .060, .045, .0018), zones=[seams()], weave=.4, fold=.5)
 bottom('joggers', legs_(0, .098), loose(.012, .018, .010), 12, leg=(.080, .076, .050, None, .0035), zones=[wb(), cuffl(.125)], weave=.6, rough=.97, fold=.7)
 bottom('leggings', legs_(0, .10), lambda P: np.full(len(P), .0032), 1, zones=[wb()], minoff=.0025, weave=.15, rough=.6, fold=.1)
 bottom('shorts', legs_(0, .545), loose(.010, .026, .02), 10, leg=(.092, .092, .092, None, .002, .92), zones=[wb()], weave=.4, fold=.5)

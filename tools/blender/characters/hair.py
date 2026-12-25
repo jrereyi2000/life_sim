@@ -16,13 +16,13 @@ def hairs(name, *ms, slot='hair', weights=None, lods=(.5, .16)):
         out = []; k = 0; c = 0
         for m in ms:
             t = tris[k:k + len(m.T)]; k += len(m.T); lo = r < .3
-            if hasattr(m, 'cols'): sg = m.per // 4; n = len(m.T) // m.per; rows = np.unique(np.round(np.linspace(0, sg, (3 if lo else max(2, (sg + 1) // 2 + 1)))).astype(int)); q = [[a * 3, a * 3 + 2, b * 3, a * 3 + 2, b * 3 + 2, b * 3] for a, b in zip(rows[:-1], rows[1:])]; q = np.array(q).reshape(-1); t = (q[None] + np.arange(0, n, 3 if lo else 1)[:, None] * (sg + 1) * 3 + c).reshape(-1, 3)
+            if hasattr(m, 'cols'): sg = m.per // 2; n = len(m.T) // m.per; rows = np.unique(np.round(np.linspace(0, sg, (3 if lo else max(2, (sg + 1) // 2 + 1)))).astype(int)); q = [[a * 2, a * 2 + 1, b * 2, a * 2 + 1, b * 2 + 1, b * 2] for a, b in zip(rows[:-1], rows[1:])]; q = np.array(q).reshape(-1); t = (q[None] + np.arange(0, n, 3 if lo else 1)[:, None] * (sg + 1) * 2 + c).reshape(-1, 3)
             elif len(t) > 150: dv, dt = decimate(m.V, m.T, max(80, int(len(t) * (.14 if lo else .4)))); t = cKDTree(m.V).query(dv)[1][dt] + c; t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
             elif lo: t = t[:0] if hasattr(m, 'per') and len(ms) > 6 else t
             c += len(m.V); out.append(t)
         return np.concatenate(out)
     V.cards = lod_; y = V.V[:, 1]; low = ss(1.615, 1.47, y); ww = np.zeros((len(y), NJ)); ww[:, IX['Head']] = 1 - low; ww[:, IX['neck_01']] = low * (1 - low) * .8; ww[:, IX['spine_03']] = 1 - ww.sum(1); D.add(name, slot, V, lods=lods, weights=ww if weights is None else weights(V))
-def ST(*a, segs=8, **k): m = strands(*a, segs=segs, **k); m.per = segs * 4; m.cols = 3; return m
+def ST(*a, segs=8, **k): m = strands(*a, segs=segs, **k); m.per = segs * 2; m.cols = 2; return m
 V3_ = lambda *a: np.array(a, float)
 def part(px=.018, front=1.0, down=1.0, back=.35):
     """combed from a parting at x = px: along the head to the side, then straight down, slightly back"""
@@ -70,7 +70,7 @@ def coils(P, L, turns, rad, seed=0, w=.012, segs=9, droop=.6):
         n = len(R0); o = (R0 - HC) / np.linalg.norm(R0 - HC, axis=1, keepdims=True); l = (L(R0) if callable(L) else np.full(n, L)) * rng.uniform(.75, 1.2, n); a = np.cross(o, [0, 0, 1.]); a /= np.linalg.norm(a, axis=1, keepdims=True); b = np.cross(o, a); ph = rng.uniform(0, 6.28, n)[:, None]; an = ph + u[None] * turns * 6.28; rr = rad * np.interp(u, [0, .3, 1], [.3, 1, .8])[None]; ax = o[:, None] * (l[:, None] * np.interp(u, [0, .5, 1], [0, .62, .85 if droop < .3 else .62]))[..., None] + np.array([0, -1., 0]) * (l[:, None] * droop * np.interp(u, [0, .35, 1], [0, .05, 1]))[..., None]; X_ = R0[:, None] + ax + a[:, None] * (np.cos(an) * rr)[..., None] + b[:, None] * (np.sin(an) * rr)[..., None]
         X2 = X_.reshape(-1, 3); s = scalp(X2 - HC); rd = np.linalg.norm(X2 - HC, axis=1); need = np.linalg.norm(s - HC, axis=1) + .005; X2 = HC + (X2 - HC) * np.maximum(1, need / rd)[:, None]; bd = body(X2); lowm = X2[:, 1] < 1.62; gd = grad(body, X2, 1e-3); X2 = X2 + gd * (np.maximum(.012 - bd, 0) * lowm)[:, None]; return X2.reshape(X_.shape)
     return ST(P, g, w, segs=segs, seed=seed, curve=.35, tipw=.5, normal_mix=.45)
-if on('hair_curls'): hairs('hair_curls', cap(.010), coils(roots(230, seed=1), lambda P: np.interp(P[:, 1], [1.64, 1.72, 1.80], [.105, .085, .055]), 1.6, .0105, 2, w=.021, segs=7), coils(hairline_roots(60, False), .042, 1.2, .008, 3, w=.013), coils(roots(70, top_, seed=5), .055, 1.6, .011, 4, w=.020, droop=.35))
+if on('hair_curls'): hairs('hair_curls', cap(.010), coils(roots(330, seed=1), lambda P: np.interp(P[:, 1], [1.64, 1.72, 1.80], [.105, .085, .055]), 1.35, .0115, 2, w=.030, segs=6), coils(hairline_roots(60, False), .042, 1.2, .008, 3, w=.013), coils(roots(90, top_, seed=5), .055, 1.4, .012, 4, w=.028, droop=.35))
 puffed = lambda P, d: HC + (P - HC) * (1 + d * ss(.0, .03, hairline(P)) / np.linalg.norm(P - HC, axis=1))[:, None]
 if on('hair_afro'):
     def puff(P): return .046 * ss(-.004, .030, hairline(P)) + .006 * np.sin(P[:, 0] * 190) * np.sin(P[:, 1] * 170 + 1) * np.sin(P[:, 2] * 180) + .002
@@ -105,21 +105,21 @@ def brows(name, thick, arch, n=36, dens=1.):
     if not on(name): return
     out = []
     for s in (1, -1):
-        rng = np.random.default_rng(4); t = np.linspace(0, 1, n); x = .0125 + .0375 * t; yb = 1.7305 + arch * np.sin(np.clip(t * 1.25, 0, 1.2) * np.pi * .62) - .0075 * ss(.55, 1, t); th_ = thick * np.interp(t, [0, .15, .55, 1], [.55, 1, .85, .30]); R0, E1 = [], []
+        rng = np.random.default_rng(4); t = np.linspace(0, 1, n); x = .0125 + .0375 * t; yb = 1.7288 + arch * np.sin(np.clip(t * 1.25, 0, 1.2) * np.pi * .62) - .0058 * ss(.55, 1, t) - .0042 * ss(.40, 0, t); th_ = thick * np.interp(t, [0, .15, .55, 1], [.38, .95, .85, .30]); R0, E1 = [], []
         for row in (-.5, 0, .5): R0.append(np.stack([x, yb + row * th_, 0 * x], 1)); ang = np.interp(t, [0, .2, .6, 1], [1.2, .55, .10, -.35]) - row * .5; ln = .0088 * np.interp(t, [0, .5, 1], [.8, 1, .8]); E1.append(np.stack([x + np.cos(ang) * ln, yb + row * th_ + np.sin(ang) * ln, 0 * x], 1))
         R0, E1 = np.concatenate(R0), np.concatenate(E1); 
         def g(r, u, rng2): P = R0[:, None] * (1 - u[None, :, None]) + E1[:, None] * u[None, :, None]; F_ = face_surface(P[..., 0].ravel(), P[..., 1].ravel()).reshape(P.shape); P[..., 2] = F_[..., 2] + .0009 + .0008 * np.sin(u * np.pi)[None]; return P * [s, 1, 1]
         out.append(ST(R0 * [s, 1, 1] + [0, 0, .08], g, .0042, segs=2, seed=2, curve=.05, tipw=.35, normal_mix=.7))
     for m in out: b, w = bindto(m.V); m.bind, m.bw = b, w; m.set(tip=.5, solid=0, shade=.9)
-    m = join(*out); m.uv = np.concatenate([o.uv for o in out]); m.N = np.concatenate([o.N for o in out]); m.uv[:, 0] = .2 + m.uv[:, 0] * .6; m.cards = lambda t, r: t if r > .3 else t.reshape(-1, 8, 3)[::3].reshape(-1, 3); D.add(name, 'brows', m, weights=at(m, W), face=True, near=False)
-brows('brows_0', .0044, .0042); brows('brows_1', .0054, .0024)
+    m = join(*out); m.uv = np.concatenate([o.uv for o in out]); m.N = np.concatenate([o.N for o in out]); m.uv[:, 0] = .2 + m.uv[:, 0] * .6; m.cards = lambda t, r: t if r > .3 else t.reshape(-1, 4, 3)[::3].reshape(-1, 3); D.add(name, 'brows', m, weights=at(m, W), face=True, near=False)
+brows('brows_0', .0036, .0036); brows('brows_1', .0048, .0018)
 # --- lashes: a dark line on the lid margin plus fans of cards
 def lashes(name, length, n=26):
     if not on(name): return
     out = []; lid = S.B['lid'][0]; h = NR // 2; b_, w_ = [], []; V, T, uv, bi, tipb = [], [], [], [], []; c = 0
     for sd in (0, 1):
         L = lid if sd == 0 else S.mir[lid]; e = EC * [1 if sd == 0 else -1, 1, 1]; s = 1 if sd == 0 else -1
-        for idx_, up, ln, thick_ in ((L[:h + 1], 1, length, .0007), (np.concatenate([L[h:], L[:1]]), -1, length * .38, .0003)):
+        for idx_, up, ln, thick_ in ((L[:h + 1], 1, length, .00042), (np.concatenate([L[h:], L[:1]]), -1, length * .30, .00012)):
             P = SV[idx_]; m = len(idx_); u = np.linspace(0, 1, m); o = P - e; o /= np.linalg.norm(o, axis=1, keepdims=True); env_ = np.interp(u, [0, .1, .55, .92, 1], [.15, .4, .85, 1.1, .6]) if up > 0 else np.interp(1 - u, [0, .1, .6, 1], [.1, .3, 1, .6]); side = np.stack([np.interp(u, [0, 1], [-.35, .75]) * s if up > 0 else np.interp(1 - u, [0, 1], [-.2, .6]) * s, np.full(m, .30 * up), np.full(m, .9)], 1); side /= np.linalg.norm(side, axis=1, keepdims=True); base = P + o * .0004
             rows = [base - np.array([0, up * .0002, 0]), base + o * .0006 + np.array([0, 1, 0]) * up * thick_ * env_[:, None], ]; tip1 = base + side * (ln * .55 * env_)[:, None] + np.array([0, 1, 0]) * (up * ln * .10 * env_)[:, None]; tip2 = base + side * (ln * env_)[:, None] + np.array([0, 1, 0]) * (up * ln * .55 * env_)[:, None]
             for A_, kind in (([rows[0], rows[1]], 1), ([base, tip1, tip2], 0)):
@@ -128,7 +128,7 @@ def lashes(name, length, n=26):
                     for d in range(m - 1): t += [[i[a, d], i[a + 1, d], i[a, d + 1]], [i[a, d + 1], i[a + 1, d], i[a + 1, d + 1]]]
                 V.append(q); T.append(np.array(t)); uv.append(np.stack([np.tile(u * (1 if kind else 1.0), k), np.repeat(np.linspace(0, 1, k), m)], 1)); bi.append(np.tile(idx_, k)); tipb.append(np.full(len(q), kind)); c += len(q)
     V = np.concatenate(V); bi = np.concatenate(bi); m = M(V, np.concatenate(T), np.stack([bi] * 3, 1), np.tile([1., 0, 0], (len(V), 1))); k = np.concatenate(tipb); m.set(tip=0, shade=1); m.a['solid'] = k.astype(float); m.a['id'] = np.full(len(V), .37); m.uv = np.concatenate(uv); m.N = np.tile([0, 0, 1.], (len(V), 1)); m.cards = lambda t, r: t; D.add(name, 'lashes', m, weights=at(m, W), face=True, near=True)
-lashes('lashes_1', .0078); lashes('lashes_0', .0040)
+lashes('lashes_1', .0066); lashes('lashes_0', .0034)
 # --- beards: grown from the lower face
 def beard_field(kind):
     x, y, z = X, Y, Z; lipx = np.maximum(np.abs(y - 1.6475) / .0125, x / .027); chin_ = np.minimum(1.668 + .046 * ss(.044, .068, x) - .0 - y, y - 1.583 - .03 * ss(.05, .0, z)); mous = np.minimum(np.minimum(1.6665 - .010 * (x / .03)**2 - y, y - 1.6545 + .010 * (x / .03)**1.5), .032 - x); f = np.minimum(np.minimum(chin_, z + .004 - .02 * (y > 1.69)), (lipx - 1.05) * .012); f = np.where(y > 1.655, np.minimum(f, np.maximum(x - .030, -1)), f); f = np.maximum(f, mous); f = np.minimum(f, .0725 + .0 - x)
@@ -140,8 +140,8 @@ def beard(name, kind, length, n, w, off):
     for p in P[1:]:
         if np.min(np.linalg.norm(p - np.array(q), axis=1)) > .0075: q.append(p)
     tri = a.V[a.T] if a is not None else m.V[m.T]; rng = np.random.default_rng(5); ar = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1); i = rng.choice(len(tri), n, p=ar / ar.sum()); u = rng.dirichlet([1, 1, 1], n); R0 = np.concatenate([(tri[i] * u[..., None]).sum(1), np.array(q)])
-    def g(r, u, rng2): o = r - np.array([0, 1.66, .01]); o /= np.linalg.norm(o, axis=1, keepdims=True); d = np.stack([np.sign(r[:, 0]) * (.35 if kind == 'moustache' else .1) + 0 * r[:, 1], -np.ones(len(r)), .25 + 0 * r[:, 1]], 1) + rng2.normal(0, .15, (len(r), 3)); d /= np.linalg.norm(d, axis=1, keepdims=True); l = length * rng2.uniform(.7, 1.2, len(r)) * np.interp(r[:, 1], [1.60, 1.63, 1.70], [1.2, 1, .55]); return r[:, None] + (o[:, None] * (np.sin(u * 1.8) * .26)[None, :, None] + d[:, None] * u[None, :, None]) * l[:, None, None]
-    c = ST(R0, g, w, segs=3, seed=4, tipw=.4, normal_mix=.5); lay = [m, c] if off > .0006 or True else [c]; V = join(*lay); V.uv = np.concatenate([np.stack([m.V[:, 0] * 25, .4 + 0 * m.V[:, 0]], 1), c.uv]); V.N = np.concatenate([mnormals(m), c.N]); nt = len(m.T); sq = np.array([0, 2, 9, 2, 11, 9]); V.cards = lambda t, r: np.concatenate([t[:nt:1 if r > .3 else 3], (len(m.V) + np.arange(0, len(R0), 1 if r > .3 else 4)[:, None] * 12 + sq).reshape(-1, 3)]); D.add('beard_' + name, 'beard', V, weights=at(V, W), face=True)
+    def g(r, u, rng2): o = r - np.array([0, 1.66, .01]); o /= np.linalg.norm(o, axis=1, keepdims=True); mo_ = (r[:, 1] > 1.6525) * (np.abs(r[:, 0]) < .030); d = np.stack([np.sign(r[:, 0]) * (.1 + .9 * mo_), -np.ones(len(r)) * (1 - .55 * mo_), .25 + 0 * r[:, 1]], 1) + rng2.normal(0, .15, (len(r), 3)); d /= np.linalg.norm(d, axis=1, keepdims=True); l = length * rng2.uniform(.7, 1.2, len(r)) * np.interp(r[:, 1], [1.60, 1.63, 1.70], [1.2, 1, .55]) * (1 - (.62 if length > .012 else .35) * mo_); return r[:, None] + (o[:, None] * (np.sin(u * 1.8) * .26)[None, :, None] + d[:, None] * u[None, :, None]) * l[:, None, None]
+    c = ST(R0, g, w, segs=3, seed=4, tipw=.4, normal_mix=.5); lay = [m, c] if off > .0006 or True else [c]; V = join(*lay); V.uv = np.concatenate([np.stack([m.V[:, 0] * 25, .4 + 0 * m.V[:, 0]], 1), c.uv]); V.N = np.concatenate([mnormals(m), c.N]); nt = len(m.T); sq = np.array([0, 1, 6, 1, 7, 6]); V.cards = lambda t, r: np.concatenate([t[:nt:1 if r > .3 else 3], (len(m.V) + np.arange(0, len(R0), 1 if r > .3 else 4)[:, None] * 8 + sq).reshape(-1, 3)]); D.add('beard_' + name, 'beard', V, weights=at(V, W), face=True)
 beard('short_beard', 'full', .0075, 300, .0048, .0010); beard('full_beard', 'full', .022, 320, .0075, .0035); beard('moustache', 'moustache', .011, 110, .0045, .0008)
 # stubble and the shade under a beard, and the lips, are masks on the body's vertices
 D.w.j['extras'] = {'beard': D.w.acc(np.round(255 * ss(-.004, .004, beard_field('full')) * (S.part <= 0)).astype(np.uint8), 'SCALAR'), 'lip': D.w.acc(np.round(255 * np.clip(masks_at(S, S.V, None)[1], 0, 1) * (S.part <= 0)).astype(np.uint8), 'SCALAR')}
