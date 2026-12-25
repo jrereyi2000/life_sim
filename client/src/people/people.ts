@@ -8,7 +8,7 @@ export interface AnimState {
   pos: THREE.Vector3; yaw: number; speed: number; clip: string; clipTime: number; loop: boolean; upperClip: string | null; upperTime: number;
   posture: 'stand' | 'sit' | 'lie'; hips: THREE.Vector3 | null; hands: { l?: THREE.Vector3 | null; r?: THREE.Vector3 | null }; look: THREE.Vector3 | null; mood: string; moodStrength: number; heldR: THREE.Object3D | null; heldL: THREE.Object3D | null;
 }
-export interface Figure { object: THREE.Object3D; update(dt: number, s: AnimState): void; dispose?(): void; wear?(outfit: string): void }
+export interface Figure { object: THREE.Object3D; update(dt: number, s: AnimState): void; dispose?(): void; readonly height?: number; wear?(outfit: string): void }
 export type FigureMaker = (p: WorldPerson, outfit: string) => Figure;
 
 /** Stand-in until the real characters are loaded: a peg doll. */
@@ -155,6 +155,15 @@ export class PeopleLayer {
       const h = use.def.hands, put = (v?: V3) => (v ? new THREE.Vector3(...v).applyMatrix4(use.p.matrix) : null);
       if (h) st.hands = { l: put(h.l), r: put(h.r) };
       if (!st.look && use.def.look) st.look = new THREE.Vector3(...use.def.look).applyMatrix4(use.p.matrix);
+    }
+    // Two people of different heights: the hand goes where the other one really is.
+    const mate = s.pair && s.anim ? this.actors.get(s.pair.with) : undefined;
+    if (mate && s.anim) {
+      const k = (now - s.anim.t0) / s.anim.dur, h = a.fig.height ?? 1.7, o = mate.fig.height ?? 1.7, mid = (y: number) => target.clone().lerp(mate.shown, 0.5).setY(L.y + y);
+      if (Math.abs(h - o) > 0.2 && k > 0.2 && k < 0.8) {
+        if (s.anim.id.startsWith('high_five')) st.hands = { r: mid(Math.min(h, o) * 1.02) };
+        else if (s.anim.id === 'pat_back_a') st.hands = { r: target.clone().lerp(mate.shown, 0.92).setY(L.y + o * 0.8) };
+      }
     }
     if (scoot && slot) { a.chair = slot.p.s.id; if (inTr) this.objects.nudge(a.chair, chairGoal); else this.objects.nudge(a.chair, 0); } else if (a.chair) { this.objects.nudge(a.chair, chairGoal); if (!chairGoal) a.chair = 0; }
     st.upperClip = s.up?.id ?? null; st.upperTime = s.up ? (now - s.up.t0) / 10 : 0;

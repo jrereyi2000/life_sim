@@ -230,9 +230,9 @@ export class UI {
     if (quiet) return;
     this.bubbles.filter(b => b.who === who).forEach(b => { b.until = 0; });
     const e = el(`div.bubble.${tone ?? 'friendly'}`, { html: `${icon(ic, 16)}<span>${esc(text)}</span>` }); this.parts.bubbles.append(e);
-    const n = performance.now(); this.bubbles.push({ e, who, born: n, until: n + 2200 + text.length * 45 });
+    const n = this.life; this.bubbles.push({ e, who, born: n, until: n + 2200 + text.length * 45 });
   }
-  private spark(who: number, ic: string, good: boolean) { const e = el(`div.spark.${good ? 'good' : 'bad'}`, { html: icon(ic, 18) + (good ? '+' : '-') }); this.parts.bubbles.append(e); const n = performance.now(); this.bubbles.push({ e, who, born: n, until: n + 1400 }); }
+  private spark(who: number, ic: string, good: boolean) { const e = el(`div.spark.${good ? 'good' : 'bad'}`, { html: icon(ic, 18) + (good ? '+' : '-') }); this.parts.bubbles.append(e); const n = this.life; this.bubbles.push({ e, who, born: n, until: n + 1400 }); }
   private float(n: number) { const e = el(`div.cash.${n > 0 ? 'good' : 'bad'}`, null, `${n > 0 ? '+' : ''}${money(n)}`); this.parts.house.after(e); setTimeout(() => e.remove(), 1900); this.house(); }
   toast(text: string, ic = 'paper', ms = 5000, who?: number) {
     const e = el('button.toast', { html: `${icon(ic)}<span>${esc(text)}</span>`, onclick: () => { if (who) this.select(who); e.remove(); } });
@@ -272,7 +272,7 @@ export class UI {
     b.querySelector<HTMLElement>('[data-tutorial]')!.onclick = () => { s.tutorial = 0; saveSettings(s); this.closeDialog(); tips(this, this.parts.tips); };
   }
 
-  private numbers = el('pre.numbers', { hidden: true }); private pace = 0; private numbersAt = 0;
+  private numbers = el('pre.numbers', { hidden: true }); private pace = 0; private life = 0; private numbersAt = 0;
   /** F3: what drawing and thinking cost on this machine. */
   private count(dt: number) {
     this.pace += (dt * 1000 - this.pace) * 0.05; const t = performance.now(); if (this.numbers.hidden || t < this.numbersAt) return; this.numbersAt = t + 400; if (!this.numbers.isConnected) this.root.append(this.numbers);
@@ -281,11 +281,11 @@ export class UI {
   }
 
   frame(dt: number) {
-    this.count(dt);
+    this.count(dt); this.life += dt * 1000;
     this.clock += dt;
     if (this.clock > 0.4) { this.clock = 0; this.refresh(); }
     void this.studio.pump();
-    const v = new THREE.Vector3(), cam = this.world.view.camera, n = performance.now();
+    const v = new THREE.Vector3(), cam = this.world.view.camera, n = this.life;
     for (const b of this.bubbles) {
       const a = this.world.people.actors.get(b.who); if (!a || a.hidden) { b.e.style.opacity = '0'; continue; }
       v.copy(a.shown); v.y += a.state.posture === 'stand' ? (a.info.stage === 'child' ? 1.5 : 1.95) : a.state.posture === 'sit' ? 1.55 : 1.1; v.project(cam);
