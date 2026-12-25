@@ -57,8 +57,8 @@ Owner paths: client/** (not client/src/characters), root package.json, tools/sta
 - Exact next step: look at it on a real graphics card (WebGPU canvas, frame rates, `?bench=1`), then ideas: chimneys, trees that fade when they stand before the house, `venue` prices when buying.
 
 ## Level 4 (sim)
-Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, tools/town/**.
-- Town plan: `python3 tools/town/make_town.py` writes data/lots/*.json (19 blueprints from homes.py, venues.py) and data/worlds/alderwick.json (28 people from people.py). `simcli town --world alderwick` checks reachability, 0.75 m walkways, gates. Edit the .py files, not the JSON.
-- Venues (crates/simcore/src/venue.rs, data/venues.json, data/interactions/venue.json): trips, orders at the counter, staff, school. `simcli pulse --world alderwick --days 2 --news` = who is where, hour by hour.
-- API: planned parts at the end of docs/API.md (test `the_manual_is_right` fails until all of them exist).
-- Next: visit.rs (doorbell, guests), then family.rs, party.rs, neighbours, replays, fire, casts.
+Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, docs/SOAK.md, tools/town/**. **Done**: town, venues, visits, love and family, parties, unplayed homes, five replays, casts/household/lot files, fire, trait readability, soak (docs/SOAK.md).
+- Town plan: `python3 tools/town/make_town.py` writes data/lots/*.json and data/worlds/alderwick.json (28 people from people.py). Edit the .py files, not the JSON.
+- See what happens: `simcli pulse --world alderwick --days 2 --news`; long runs: `simcli townsoak --towns 12 --days 28`.
+- **After any change of rules or data**: `simcli replay all --record` (look for FAIL), then `cargo test --release`.
+- Next: Level 5 systems in PARITY.md order: ambitions + sparks shop (22), creative income (38), garden/fishing/collecting (39), ghosts (43), feelings (37), upgrades (26), recipes/careers, fears + lot traits (46).
