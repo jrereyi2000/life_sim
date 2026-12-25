@@ -16,18 +16,21 @@ def hairs(name, *ms, slot='hair', weights=None, lods=(.5, .16)):
         out = []; k = 0; c = 0
         for m in ms:
             t = tris[k:k + len(m.T)]; k += len(m.T); lo = r < .3
-            if hasattr(m, 'cols'): sg = m.per // 2; n = len(m.T) // m.per; rows = np.unique(np.round(np.linspace(0, sg, (3 if lo else max(2, (sg + 1) // 2 + 1)))).astype(int)); q = [[a * 2, a * 2 + 1, b * 2, a * 2 + 1, b * 2 + 1, b * 2] for a, b in zip(rows[:-1], rows[1:])]; q = np.array(q).reshape(-1); t = (q[None] + np.arange(0, n, 3 if lo else 1)[:, None] * (sg + 1) * 2 + c).reshape(-1, 3)
+            if hasattr(m, 'cols'):
+                C = m.cols; sg = m.per // (2 * (C - 1)); n = len(m.T) // m.per; rows = np.unique(np.round(np.linspace(0, sg, 3 if lo else max(3, (sg + 1) // 2 + 1))).astype(int)); q = []; cs = (0, C - 1) if lo else range(C)
+                for a, b in zip(rows[:-1], rows[1:]):
+                    for x, y in zip(list(cs)[:-1], list(cs)[1:]): q += [a * C + x, a * C + y, b * C + x, a * C + y, b * C + y, b * C + x]
+                t = (np.array(q)[None] + np.arange(0, n, 2 if lo else 1)[:, None] * (sg + 1) * C + c).reshape(-1, 3)
             elif len(t) > 150: dv, dt = decimate(m.V, m.T, max(80, int(len(t) * (.14 if lo else .4)))); t = cKDTree(m.V).query(dv)[1][dt] + c; t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
             elif lo: t = t[:0] if hasattr(m, 'per') and len(ms) > 6 else t
             c += len(m.V); out.append(t)
         return np.concatenate(out)
     V.cards = lod_; y = V.V[:, 1]; low = ss(1.615, 1.47, y); ww = np.zeros((len(y), NJ)); ww[:, IX['Head']] = 1 - low; ww[:, IX['neck_01']] = low * (1 - low) * .8; ww[:, IX['spine_03']] = 1 - ww.sum(1); D.add(name, slot, V, lods=lods, weights=ww if weights is None else weights(V))
 SHORT = [False]
-def ST(*a, segs=8, **k):
-    if SHORT[0]: k.setdefault('normal_mix', .93)
-    m = strands(*a, segs=segs, **k);
-    if SHORT[0]: m.set(tip=.6)
-    m.per = segs * 2; m.cols = 2; return m
+def ST(R0, g, w, segs=8, solid_=True, **k):
+    if solid_: k.pop('curve', None); k.pop('tipw', None); m = locks(R0, g, w, segs=segs, **k); m.cols = 3; m.per = segs * 4
+    else: m = strands(R0, g, w, segs=segs, **k); m.per = segs * 2; m.cols = 2
+    return m
 V3_ = lambda *a: np.array(a, float)
 def part(px=.018, front=1.0, down=1.0, back=.35):
     """combed from a parting at x = px: along the head to the side, then straight down, slightly back"""
@@ -39,7 +42,7 @@ def backwards(to, pull=1.):
     return d
 top_ = lambda P: P[:, 1] - 1.755
 # --- bob, long, waves: one recipe, different lengths
-def flowing(name, length, n=190, w=.032, wave=0., wf=2.5, grav=1.2, lift=.012, back=.35, segs=8, fringe=False, px=.018, curl=0.):
+def flowing(name, length, n=110, w=.040, wave=0., wf=2.5, grav=1.2, lift=.012, back=.35, segs=8, fringe=False, px=.018, curl=0.):
     if not on('hair_' + name): return
     r = roots(n, seed=2); d = part(px, back=back)
     def dd(p, r0, u):
@@ -48,8 +51,8 @@ def flowing(name, length, n=190, w=.032, wave=0., wf=2.5, grav=1.2, lift=.012, b
         return v
     L = lambda P: length + np.clip(P[:, 1] - 1.66, 0, .2) * 1.0 + .02 * (P[:, 2] < -.05)
     a = ST(r, flow(dd, L, grav, lift, wave, wf, hug=.8, clear=not fringe), w, segs=segs, seed=3); lay = [cap(.005), a]
-    ft = roots(40, lambda P: P[:, 1] - 1.782, seed=5); lay.append(ST(ft, flow(dd, L, grav, lift * 1.5, wave, wf, hug=.8, clear=not fringe), w, segs=segs, seed=6))
-    hl = hairline_roots(34); lay.append(ST(hl, flow(dd, L, grav, .007, wave * .8, wf, hug=.8, clear=not fringe), w * .7, segs=segs, seed=7))
+    ft = roots(26, lambda P: P[:, 1] - 1.782, seed=5); lay.append(ST(ft, flow(dd, L, grav, lift * 1.5, wave, wf, hug=.8, clear=not fringe), w, segs=segs, seed=6))
+    hl = hairline_roots(30); lay.append(ST(hl, flow(dd, L, grav, .007, wave * .8, wf, hug=.8, clear=not fringe), w * .7, segs=segs, seed=7))
     if fringe: fr = roots(46, lambda P: np.minimum(P[:, 2] - .035, .050 - np.abs(P[:, 0])), seed=8); lay.append(ST(fr, flow(lambda p, r0, u: np.stack([r0[:, 0] * 3, -.55 - 1.2 * ss(1.80, 1.76, p[:, 1]), .8 - 1.0 * ss(1.79, 1.745, p[:, 1])], 1), .085, .6, .011), .020, segs=7, seed=9))
     hairs('hair_' + name, *lay)
 def hairline_roots(n, front=True):
@@ -59,36 +62,37 @@ def hairline_roots(n, front=True):
         if min(np.linalg.norm(P[i] - np.array(q), axis=1)) > .0052: q.append(P[i])
         if len(q) >= n: break
     return np.concatenate([np.array(q), np.array(q) * [-1, 1, 1]])
-flowing('bob', .150, curl=1.3, fringe=False); flowing('long', .330, n=190, w=.034, wave=.006, wf=1.3, segs=9, px=.0); flowing('waves', .260, n=180, w=.036, wave=.012, wf=2.2, lift=.014, segs=11, px=.024)
+flowing('bob', .150, curl=1.3, fringe=False); flowing('long', .330, n=110, w=.042, wave=.006, wf=1.3, segs=9, px=.0); flowing('waves', .260, n=105, w=.044, wave=.012, wf=2.2, lift=.014, segs=11, px=.024)
 def short(name, dirf, length, n, w=.011, lift=.010, segs=4, seed=1, jit=.13, hug=0., extra=None, capg=0., **k):
     if not on('hair_' + name): return
-    SHORT[0] = name != 'pixie'; r = roots(n, seed=seed); lay = [cap(.004, capg)]; lay.append(ST(r, flow(dirf, length, .2, lift, bodycol=False, jitter=jit, hug=hug), w, segs=segs, seed=seed + 1, **k)); hl = hairline_roots(70, False); lay.append(ST(hl, flow(dirf, lambda P: (length(P) if callable(length) else np.full(len(P), length)) * .7, .2, .005, bodycol=False, jitter=jit, hug=hug), w * .7, segs=segs, seed=seed + 2)); lay += extra() if extra else []; hairs('hair_' + name, *lay); SHORT[0] = False
+    SHORT[0] = name != 'pixie'; r = roots(n, seed=seed); lay = [cap(.004, capg)]; lay.append(ST(r, flow(dirf, length, .2, lift, bodycol=False, jitter=jit, hug=hug), w, segs=segs, seed=seed + 1, **k)); hl = hairline_roots(60, False); lay.append(ST(hl, flow(dirf, lambda P: (length(P) if callable(length) else np.full(len(P), length)) * .7, .2, .005, bodycol=False, jitter=jit, hug=hug), w * .7, segs=segs, seed=seed + 2)); lay += extra() if extra else []; hairs('hair_' + name, *lay); SHORT[0] = False
 def crop_dir(p, r, u): f = ss(1.74, 1.79, p[:, 1]); return np.stack([p[:, 0] * 2.5 * (1 - f) + .25 * f, -.9 * (1 - f) + .15 * f, np.where(r[:, 2] > -.02, .55, -.3) * f - .55 * (1 - f)], 1)
-short('crop', crop_dir, lambda P: np.interp(P[:, 1], [1.66, 1.74, 1.80], [.016, .024, .036]), 460, lift=lambda P: np.interp(P[:, 1], [1.66, 1.75, 1.80], [.003, .005, .008]), hug=.35)
-short('buzz', crop_dir, .008, 260, w=.008, lift=.0015, segs=2)
+short('crop', crop_dir, lambda P: np.interp(P[:, 1], [1.66, 1.74, 1.80], [.018, .028, .042]), 210, w=.021, lift=lambda P: np.interp(P[:, 1], [1.66, 1.75, 1.80], [.003, .005, .008]), hug=.35)
+
 quiff_dir = lambda p, r, u: np.stack([p[:, 0] * 1.5 + .1, np.where(r[:, 1] > 1.755, .95 - 1.1 * u, -1.), np.where(r[:, 1] > 1.755, .45 - 1.6 * u, -.55)], 1)
-short('quiff', quiff_dir, lambda P: np.interp(P[:, 1], [1.70, 1.752, 1.768, 1.80], [.020, .024, .078, .070]) * np.where(P[:, 1] > 1.755, np.interp(P[:, 2], [-.09, 0, .07], [.55, .85, 1.1]), 1), 360, w=.014, lift=lambda P: np.where(P[:, 1] > 1.755, np.interp(P[:, 2], [-.08, .02, .08], [.008, .018, .028]), .004), segs=5, jit=.09)
-pix = part(.03, back=.1); short('pixie', lambda p, r, u: pix(p, r, u) + np.stack([0 * u + p[:, 0] * 0, 0 * p[:, 0], np.where(r[:, 2] > .0, .9, -.1)], 1), lambda P: np.interp(P[:, 1], [1.66, 1.74, 1.80], [.030, .045, .085]), 330, w=.016, lift=.007, segs=5, hug=.75)
+short('quiff', quiff_dir, lambda P: np.interp(P[:, 1], [1.70, 1.752, 1.768, 1.80], [.020, .024, .078, .070]) * np.where(P[:, 1] > 1.755, np.interp(P[:, 2], [-.09, 0, .07], [.55, .85, 1.1]), 1), 190, w=.026, lift=lambda P: np.where(P[:, 1] > 1.755, np.interp(P[:, 2], [-.08, .02, .08], [.008, .018, .028]), .004), segs=5, jit=.09)
+pix = part(.03, back=.1); short('pixie', lambda p, r, u: pix(p, r, u) + np.stack([0 * u + p[:, 0] * 0, 0 * p[:, 0], np.where(r[:, 2] > .0, .9, -.1)], 1), lambda P: np.interp(P[:, 1], [1.66, 1.74, 1.80], [.034, .052, .095]), 170, w=.027, lift=.007, segs=5, hug=.75)
 def coils(P, L, turns, rad, seed=0, w=.012, segs=9, droop=.6):
     """springy curls: a spiral that leaves the head and droops"""
     def g(R0, u, rng):
         n = len(R0); o = (R0 - HC) / np.linalg.norm(R0 - HC, axis=1, keepdims=True); l = (L(R0) if callable(L) else np.full(n, L)) * rng.uniform(.75, 1.2, n); a = np.cross(o, [0, 0, 1.]); a /= np.linalg.norm(a, axis=1, keepdims=True); b = np.cross(o, a); ph = rng.uniform(0, 6.28, n)[:, None]; an = ph + u[None] * turns * 6.28; rr = rad * np.interp(u, [0, .3, 1], [.3, 1, .8])[None]; ax = o[:, None] * (l[:, None] * np.interp(u, [0, .5, 1], [0, .62, .85 if droop < .3 else .62]))[..., None] + np.array([0, -1., 0]) * (l[:, None] * droop * np.interp(u, [0, .35, 1], [0, .05, 1]))[..., None]; X_ = R0[:, None] + ax + a[:, None] * (np.cos(an) * rr)[..., None] + b[:, None] * (np.sin(an) * rr)[..., None]
         X2 = X_.reshape(-1, 3); s = scalp(X2 - HC); rd = np.linalg.norm(X2 - HC, axis=1); need = np.linalg.norm(s - HC, axis=1) + .005; X2 = HC + (X2 - HC) * np.maximum(1, need / rd)[:, None]; bd = body(X2); lowm = X2[:, 1] < 1.62; gd = grad(body, X2, 1e-3); X2 = X2 + gd * (np.maximum(.012 - bd, 0) * lowm)[:, None]; return X2.reshape(X_.shape)
     return ST(P, g, w, segs=segs, seed=seed, curve=.35, tipw=.5, normal_mix=.45)
-if on('hair_curls'): hairs('hair_curls', cap(.010), coils(roots(330, seed=1), lambda P: np.interp(P[:, 1], [1.64, 1.72, 1.80], [.105, .085, .055]), 1.35, .0115, 2, w=.030, segs=6), coils(hairline_roots(60, False), .042, 1.2, .008, 3, w=.013), coils(roots(90, top_, seed=5), .055, 1.4, .012, 4, w=.028, droop=.35))
+if on('hair_curls'): hairs('hair_curls', cap(.010), coils(roots(170, seed=1), lambda P: np.interp(P[:, 1], [1.64, 1.72, 1.80], [.105, .085, .055]), 1.35, .0115, 2, w=.034, segs=6), coils(hairline_roots(60, False), .042, 1.2, .008, 3, w=.013), coils(roots(40, top_, seed=5), .055, 1.4, .012, 4, w=.028, droop=.35))
 puffed = lambda P, d: HC + (P - HC) * (1 + d * ss(.0, .03, hairline(P)) / np.linalg.norm(P - HC, axis=1))[:, None]
+if on('hair_buzz'): hairs('hair_buzz', cap(.0045, 0, .0004))
 if on('hair_afro'):
     def puff(P): return .046 * ss(-.004, .030, hairline(P)) + .006 * np.sin(P[:, 0] * 190) * np.sin(P[:, 1] * 170 + 1) * np.sin(P[:, 2] * 180) + .002
-    hairs('hair_afro', cap(puff), coils(puffed(roots(420, seed=1), .026), .030, 1.1, .007, 2, w=.015, segs=4, droop=.05), coils(hairline_roots(80, False), .026, 1.0, .006, 3, w=.011, segs=4, droop=.05))
-def ball_bun(c, r, n=90, seed=3):
+    hairs('hair_afro', cap(puff), coils(puffed(roots(300, seed=1), .034), .020, .7, .005, 2, w=.026, segs=2, droop=.05), coils(hairline_roots(80, False), .026, 1.0, .006, 3, w=.011, segs=4, droop=.05))
+def ball_bun(c, r, n=36, seed=3):
     """cards wound round a ball"""
     rng = np.random.default_rng(seed); ax = rng.normal(size=(n, 3)) * [.35, .35, .35] + (c - HC) / np.linalg.norm(c - HC); ax /= np.linalg.norm(ax, axis=1, keepdims=True); lat = rng.uniform(-.9, .9, n); a = np.cross(ax, [0.1, 1, .2]); a /= np.linalg.norm(a, axis=1, keepdims=True); b = np.cross(ax, a); ph = rng.uniform(0, 6.28, n)
     def g(R0, u, rng2): t = ph[:, None] + u[None] * 2.4; h = lat[:, None] + .25 * (u - .5); s = np.sqrt(np.maximum(1 - h * h, .05)); return c + r * (ax[:, None] * h[..., None] + (a[:, None] * np.cos(t)[..., None] + b[:, None] * np.sin(t)[..., None]) * s[..., None])
     import wearkit; keep = wearkit.HC; wearkit.HC = c; m = ST(np.tile(c, (n, 1)), g, r * .55, segs=7, seed=seed, normal_mix=.6, curve=.3); wearkit.HC = keep; V, T = surface_nets(lambda p: np.linalg.norm(p - c, axis=1) - r * .93, c - r * 1.2, c + r * 1.2, r / 5, sym=False); b0, w0 = bindto(V); s = M(V, T, b0, w0); s.set(tip=0, shade=.6, solid=1, id=.4); return [s, m]
-def pulled(tie, n=170, w=.026):
+def pulled(tie, n=90, w=.034):
     dd = backwards(tie); L = lambda P: np.linalg.norm(P - tie, axis=1) * 1.18; r = roots(n, seed=4); return [cap(.004, .001), ST(r, flow(dd, L, 0, .008, jitter=.03, bodycol=False, hug=.6), w, segs=6, seed=5, tipw=.6), ST(hairline_roots(64, False), flow(dd, L, 0, .006, jitter=.03, bodycol=False, hug=.6), w * .6, segs=6, seed=6, tipw=.6)]
 if on('hair_bun'): t_ = scalp(V3_([0, .55, -.85]).reshape(1, 3), .012)[0]; hairs('hair_bun', *pulled(t_), *ball_bun(t_ + (t_ - HC) / np.linalg.norm(t_ - HC) * .026, .036))
-def tail_(t0, end, n=60, seed=7, w=.026, spread=.026, wave=.006, segs=9):
+def tail_(t0, end, n=34, seed=7, w=.034, spread=.026, wave=.006, segs=9):
     def g(R0, u, rng):
         n = len(R0); a = rng.uniform(0, 6.28, n); s = np.sqrt(rng.uniform(0, 1, n)); prof = np.interp(u, [0, .12, .45, .85, 1], [.35, .75, 1., .75, .45]); x = (np.cos(a) * s)[:, None] * prof * spread; z = (np.sin(a) * s)[:, None] * prof * spread; b1 = np.array(t0) + [0, .028, -.055]; b2 = np.array(end) + [0, .12, -.035]; q = u[:, None]; C = (1 - q)**3 * t0 + 3 * (1 - q)**2 * q * b1 + 3 * (1 - q) * q * q * b2 + q**3 * end; P = C[None] + np.stack([x, 0 * x + (rng.uniform(-.05, .02, n)[:, None] * u), z], 2); P[..., 0] += wave * np.sin(u * 9 + a[:, None] * .3) * u; X2 = P.reshape(-1, 3); bd = body(X2); gd = grad(body, X2, 1e-3); return (X2 + gd * np.maximum(.012 - bd, 0)[:, None]).reshape(P.shape)
     import wearkit; k = wearkit.HC; wearkit.HC = (np.array(t0) + end) / 2 + [0, 0, .03]; m = ST(np.tile(t0, (n, 1)), g, w, segs=segs, seed=seed, normal_mix=.35); wearkit.HC = k; return m
@@ -102,7 +106,7 @@ def braid(t0, t1, mid, r=.0125, turns=6.5):
     return out
 if on('hair_braids'):
     lay = [cap(.004, .0025)]
-    for s in (1, -1): t_ = V3_(s * .068, 1.640, -.030); dd = backwards(t_); r = roots(180, seed=4); r = r[r[:, 0] * s > -.001]; h = hairline_roots(80, False); h = h[h[:, 0] * s > 0]; L = lambda P, t_=t_: np.linalg.norm(P - t_, axis=1) * 1.25; lay += [ST(r, flow(dd, L, 0, .008, jitter=.03, bodycol=False, hug=.6), .026, segs=6, seed=5, tipw=.6), ST(h, flow(dd, L, 0, .006, jitter=.03, bodycol=False, hug=.6), .014, segs=6, seed=6, tipw=.6)] + braid(t_, V3_(s * .105, 1.33, .100), V3_(s * .100, 1.52, .03))
+    for s in (1, -1): t_ = V3_(s * .068, 1.640, -.030); dd = backwards(t_); r = roots(100, seed=4); r = r[r[:, 0] * s > -.001]; h = hairline_roots(80, False); h = h[h[:, 0] * s > 0]; L = lambda P, t_=t_: np.linalg.norm(P - t_, axis=1) * 1.25; lay += [ST(r, flow(dd, L, 0, .008, jitter=.03, bodycol=False, hug=.6), .034, segs=6, seed=5, tipw=.6), ST(h, flow(dd, L, 0, .006, jitter=.03, bodycol=False, hug=.6), .014, segs=6, seed=6, tipw=.6)] + braid(t_, V3_(s * .105, 1.33, .100), V3_(s * .100, 1.52, .03))
     hairs('hair_braids', *lay)
 # --- brows: short cards laid along the brow bone
 def face_surface(x, y): o = np.stack([x, y, np.full(len(x), .14)], 1); ids = np.unique(HT); T = HT; bi, bb, d = closest(SV, T[(SV[T][..., 2] > .02).all(1)], np.stack([x, y, 0 * x + .085], 1)); q = T[(SV[T][..., 2] > .02).all(1)][bi]; return (SV[q] * bb[..., None]).sum(1)
@@ -114,7 +118,7 @@ def brows(name, thick, arch, n=36, dens=1.):
         for row in (-.5, 0, .5): R0.append(np.stack([x, yb + row * th_, 0 * x], 1)); ang = np.interp(t, [0, .2, .6, 1], [1.2, .55, .10, -.35]) - row * .5; ln = .0088 * np.interp(t, [0, .5, 1], [.8, 1, .8]); E1.append(np.stack([x + np.cos(ang) * ln, yb + row * th_ + np.sin(ang) * ln, 0 * x], 1))
         R0, E1 = np.concatenate(R0), np.concatenate(E1); 
         def g(r, u, rng2): P = R0[:, None] * (1 - u[None, :, None]) + E1[:, None] * u[None, :, None]; F_ = face_surface(P[..., 0].ravel(), P[..., 1].ravel()).reshape(P.shape); P[..., 2] = F_[..., 2] + .0009 + .0008 * np.sin(u * np.pi)[None]; return P * [s, 1, 1]
-        out.append(ST(R0 * [s, 1, 1] + [0, 0, .08], g, .0042, segs=2, seed=2, curve=.05, tipw=.35, normal_mix=.7))
+        out.append(ST(R0 * [s, 1, 1] + [0, 0, .08], g, .0042, segs=2, solid_=False, seed=2, curve=.05, tipw=.35, normal_mix=.7))
     for m in out: b, w = bindto(m.V); m.bind, m.bw = b, w; m.set(tip=.5, solid=0, shade=.9)
     m = join(*out); m.uv = np.concatenate([o.uv for o in out]); m.N = np.concatenate([o.N for o in out]); m.uv[:, 0] = .2 + m.uv[:, 0] * .6; m.cards = lambda t, r: t if r > .3 else t.reshape(-1, 4, 3)[::3].reshape(-1, 3); D.add(name, 'brows', m, weights=at(m, W), face=True, near=False)
 brows('brows_0', .0036, .0036); brows('brows_1', .0048, .0018)
@@ -146,7 +150,7 @@ def beard(name, kind, length, n, w, off):
         if np.min(np.linalg.norm(p - np.array(q), axis=1)) > .0075: q.append(p)
     tri = a.V[a.T] if a is not None else m.V[m.T]; rng = np.random.default_rng(5); ar = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1); i = rng.choice(len(tri), n, p=ar / ar.sum()); u = rng.dirichlet([1, 1, 1], n); R0 = np.concatenate([(tri[i] * u[..., None]).sum(1), np.array(q)])
     def g(r, u, rng2): o = r - np.array([0, 1.66, .01]); o /= np.linalg.norm(o, axis=1, keepdims=True); mo_ = (r[:, 1] > 1.6525) * (np.abs(r[:, 0]) < .030); d = np.stack([np.sign(r[:, 0]) * (.1 + .9 * mo_), -np.ones(len(r)) * (1 - .55 * mo_), .25 + 0 * r[:, 1]], 1) + rng2.normal(0, .15, (len(r), 3)); d /= np.linalg.norm(d, axis=1, keepdims=True); l = length * rng2.uniform(.7, 1.2, len(r)) * np.interp(r[:, 1], [1.60, 1.63, 1.70], [1.2, 1, .55]) * (1 - (.62 if length > .012 else .35) * mo_); return r[:, None] + (o[:, None] * (np.sin(u * 1.8) * .26)[None, :, None] + d[:, None] * u[None, :, None]) * l[:, None, None]
-    c = ST(R0, g, w, segs=3, seed=4, tipw=.4, normal_mix=.5); lay = [m, c] if off > .0006 or True else [c]; V = join(*lay); V.uv = np.concatenate([np.stack([m.V[:, 0] * 25, .4 + 0 * m.V[:, 0]], 1), c.uv]); V.N = np.concatenate([mnormals(m), c.N]); nt = len(m.T); sq = np.array([0, 1, 6, 1, 7, 6]); V.cards = lambda t, r: np.concatenate([t[:nt:1 if r > .3 else 3], (len(m.V) + np.arange(0, len(R0), 1 if r > .3 else 4)[:, None] * 8 + sq).reshape(-1, 3)]); D.add('beard_' + name, 'beard', V, weights=at(V, W), face=True)
+    c = ST(R0, g, w * 1.5, segs=2, seed=4, normal_mix=.6); lay = [m, c] if off > .0006 or True else [c]; V = join(*lay); V.uv = np.concatenate([np.stack([m.V[:, 0] * 25, .4 + 0 * m.V[:, 0]], 1), c.uv]); V.N = np.concatenate([mnormals(m), c.N]); nt = len(m.T); sq = np.array([0, 1, 6, 1, 7, 6, 1, 2, 7, 2, 8, 7]); V.cards = lambda t, r: np.concatenate([t[:nt], (len(m.V) + np.arange(0, len(R0), 1 if r > .3 else 3)[:, None] * 9 + sq[:12 if r > .3 else 6]).reshape(-1, 3)]); D.add('beard_' + name, 'beard', V, weights=at(V, W), face=True)
 beard('short_beard', 'full', .0075, 300, .0048, .0010); beard('full_beard', 'full', .022, 320, .0075, .0035); beard('moustache', 'moustache', .011, 110, .0045, .0008)
 # stubble and the shade under a beard, and the lips, are masks on the body's vertices
 D.w.j['extras'] = {'beard': D.w.acc(np.round(255 * ss(-.004, .004, beard_field('full')) * (S.part <= 0)).astype(np.uint8), 'SCALAR'), 'lip': D.w.acc(np.round(255 * np.clip(masks_at(S, S.V, None)[1], 0, 1) * (S.part <= 0)).astype(np.uint8), 'SCALAR')}

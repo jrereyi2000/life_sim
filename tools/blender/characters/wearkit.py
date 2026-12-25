@@ -118,9 +118,24 @@ def strands(roots, guide, width, segs=8, seed=0, curve=.25, tipw=.25, normal_mix
     T = np.array(T); T = (T[None] + np.arange(n)[:, None, None] * per).reshape(-1, 3); nn = np.repeat(o2[:, :, None], 2, 2) + B_[:, :, None] * np.array([-.45, .45])[None, None, :, None]; ball = P - HC; ball /= np.linalg.norm(ball, axis=1, keepdims=True); N = nn.reshape(-1, 3) * (1 - normal_mix) + ball * normal_mix; N /= np.linalg.norm(N, axis=1, keepdims=True)
     uv = np.stack([np.tile([0., 1.], n * (segs + 1)), np.tile(np.repeat(u, 2), n)], 1); b, w = bindto(P); b0, w0 = bindto(np.repeat(roots, per, 0)); far = np.linalg.norm(P - SV[b[:, 0]], axis=1) > .05; b[far] = b0[far]; w[far] = w0[far]
     m = M(P, T, b, w); d = rng.uniform(.84, 1.0, n); m.set(tip=1, solid=0); m.a['id'] = np.repeat(rng.random(n), per); m.a['shade'] = np.repeat(d if shade is None else d * shade(roots), per) ; m.uv = uv; m.N = N; return m
+def locks(roots, guide, width, segs=8, seed=0, curve=.25, tipw=.06, normal_mix=.45, shade=None, thick=.30):
+    """solid locks of hair: three columns, the middle one raised, pointed at the end. Opaque, so outlines stay clean"""
+    rng = np.random.default_rng(seed); n = len(roots); G = guide(roots, np.linspace(0, 1, segs + 1), rng); T_ = np.gradient(G, axis=1); T_ /= np.linalg.norm(T_, axis=2, keepdims=True) + 1e-9; out = G - HC; low = ss(1.70, 1.56, G[..., 1])[..., None]; out = out * (1 - low) + (out * [1, 0, 1]) * low; out -= T_ * (out * T_).sum(2, keepdims=True); out /= np.linalg.norm(out, axis=2, keepdims=True) + 1e-9
+    roll = rng.normal(0, .16, n)[:, None, None]; B_ = np.cross(T_, out); o2 = out * np.cos(roll) + B_ * np.sin(roll); B_ = np.cross(T_, o2); u = np.linspace(0, 1, segs + 1); wd = width * rng.uniform(.8, 1.25, n)[:, None] * np.interp(u, [0, .12, .60, .85, 1], [.55, 1, .92, .55, tipw])[None]
+    rows = [G + B_ * (wd * k / 2)[..., None] + o2 * (wd * thick * (1 if k == 0 else -.45))[..., None] for k in (-1, 0, 1)]; P = np.stack(rows, 2).reshape(-1, 3); per = (segs + 1) * 3; T = []
+    for a in range(segs):
+        for c in range(2): i = a * 3 + c; T += [[i, i + 1, i + 3], [i + 1, i + 4, i + 3]]
+    T = (np.array(T)[None] + np.arange(n)[:, None, None] * per).reshape(-1, 3); nn = np.repeat(o2[:, :, None], 3, 2) + B_[:, :, None] * np.array([-1.05, 0, 1.05])[None, None, :, None]; nn /= np.linalg.norm(nn, axis=3, keepdims=True); ball = P - HC; ball /= np.linalg.norm(ball, axis=1, keepdims=True); N = nn.reshape(-1, 3) * (1 - normal_mix) + ball * normal_mix; N /= np.linalg.norm(N, axis=1, keepdims=True)
+    uv = np.stack([np.tile([0., .5, 1.], n * (segs + 1)), np.tile(np.repeat(u, 3), n)], 1); b, w = bindto(P); b0, w0 = bindto(np.repeat(roots, per, 0)); far = np.linalg.norm(P - SV[b[:, 0]], axis=1) > .05; b[far] = b0[far]; w[far] = w0[far]
+    m = M(P, T, b, w); d = rng.uniform(.80, 1.0, n); m.set(tip=1, solid=1); m.a['id'] = np.repeat(rng.random(n), per); m.a['shade'] = np.repeat(d if shade is None else d * shade(roots), per); m.uv = uv; m.N = N; return m
 def roots(n, field=None, seed=0, lo=0.):
     """even points on the hairy scalp, left right symmetric noise"""
-    i = np.arange(n * 6) + .5; ph = np.pi * (1 + 5**.5) * i; z = 1 - 2 * i / (n * 6); d = np.stack([np.cos(ph) * np.sqrt(1 - z * z), z, np.sin(ph) * np.sqrt(1 - z * z)], 1); P = scalp(d, .002); f = hairline(P) if field is None else np.minimum(hairline(P), field(P)); P = P[f > lo]; rng = np.random.default_rng(seed); return P[rng.permutation(len(P))[:n]] if len(P) > n else P
+    i = np.arange(n * 6) + .5; ph = np.pi * (1 + 5**.5) * i; z = 1 - 2 * i / (n * 6); d = np.stack([np.cos(ph) * np.sqrt(1 - z * z), z, np.sin(ph) * np.sqrt(1 - z * z)], 1); P = scalp(d, .002); f = hairline(P) if field is None else np.minimum(hairline(P), field(P)); P = P[f > lo]; rng = np.random.default_rng(seed); P = P[rng.permutation(len(P))]; return P[spread_(P, n)] if len(P) > n else P
+def spread_(P, n):
+    """n points as far apart as possible"""
+    k = [0]; d = np.linalg.norm(P - P[0], axis=1)
+    for _ in range(n - 1): i = int(d.argmax()); k.append(i); d = np.minimum(d, np.linalg.norm(P - P[i], axis=1))
+    return np.random.default_rng(n).permutation(k)
 def flow(dirf, length, step_grav=.0, lift=.006, wave=0., wfreq=3., jitter=.12, bodycol=True, spread=0., hug=0., clear=False):
     """guide that walks along a direction field over the head and falls outside it"""
     def g(R0, u, rng):
