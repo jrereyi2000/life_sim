@@ -1,0 +1,346 @@
+//! Answers for panels, menus and tools. Nothing here changes the world. Examples: docs/API.md.
+use crate::clock::*;
+use crate::defs::*;
+use crate::keys::*;
+use crate::person::*;
+use crate::place::ItemLoc;
+use crate::state::World;
+use serde_json::{json, Value};
+
+fn r1(x: f32) -> f64 {
+    ((x * 10.0).round() / 10.0) as f64
+}
+
+impl World {
+    pub fn answer(&mut self, d: &Defs, q: &Value) -> Result<Value, String> {
+        let num = |k: &str| q.get(k).and_then(|v| v.as_u64()).unwrap_or(0) as u32;
+        let flt = |k: &str| q.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+        let txt = |k: &str| q.get(k).and_then(|v| v.as_str()).unwrap_or("");
+        match txt("q") {
+            "static" => Ok(self.q_static(num("lot"))),
+            "world" => Ok(self.q_world()),
+            "home" => self.q_home(d, num("id")),
+            "person" => self.q_person(d, num("id")),
+            "object" => self.q_object(d, num("id")),
+            "menu" => {
+                let t = match (num("object"), num("item"), num("target")) {
+                    (o, _, _) if o != 0 => Target::Object(o),
+                    (_, i, _) if i != 0 => Target::Item(i),
+                    (_, _, p) if p != 0 && p != num("person") => Target::Person(p),
+                    _ => Target::None,
+                };
+                self.q_menu(d, num("person"), t)
+            }
+            "fit" => {
+                let def = ObjKey::find(&d.names, txt("def")).ok_or("There is no such object")?;
+                Ok(match self.fit(d, num("lot"), def, num("level") as u8, flt("x"), flt("z"), num("rot") as u8, num("object")) {
+                    Ok((x, z, y, parent, _)) => json!({"ok": true, "x": x, "z": z, "y": y, "parent": parent}),
+                    Err(why) => json!({"ok": false, "why": why}),
+                })
+            }
+            "jobs" => {
+                self.alive(num("person"))?;
+                let l: Vec<Value> = self
+                    .job_offers(d, num("person"))
+                    .into_iter()
+                    .map(|(k, x)| {
+                        let c = &d.careers[k.i()];
+                        let r = &c.ranks[0];
+                        json!({"id": c.id, "name": c.name, "desc": c.desc, "title": r.title, "pay": r.pay, "hours": r.hours, "days": r.days, "suits": r1(x)})
+                    })
+                    .collect();
+                Ok(json!(l))
+            }
+            "family" => self.q_family(num("id")),
+            "notices" => Ok(json!(self.notices)),
+            "observe" => self.observe(d, num("person")),
+            "undo" => Ok(json!({"undo": self.undo.len(), "redo": self.redo.len()})),
+            "counters" => Ok(json!(self.count)),
+            other => Err(format!(
+                "There is no query \"{other}\". Known: static, world, home, person, object, menu, fit, jobs, family, notices, observe, undo, counters"
+            )),
+        }
+    }
+
+    /// Walls, floors and placements; `lot` 0 = all of them.
+    fn q_static(&self, lot: u32) -> Value {
+        let lots: Vec<Value> = self.lots.iter().filter(|l| lot == 0 || l.id == lot).map(|l| json!(l)).collect();
+        let objects: Vec<Value> = self
+            .objects
+            .iter()
+            .filter(|o| lot == 0 || o.lot == lot)
+            .map(|o| {
+                json!({"id": o.id, "def": o.def, "lot": o.lot, "level": o.level, "x": o.x, "z": o.z, "y": o.y, "rot": o.rot,
+                    "swatch": o.swatch, "parent": o.parent, "label": o.label})
+            })
+            .collect();
+        json!({"rev": self.rev, "name": self.name, "lots": lots, "objects": objects, "street": self.street})
+    }
+
+    fn q_world(&self) -> Value {
+        let homes: Vec<Value> = self
+            .homes
+            .iter()
+            .map(|h| json!({"id": h.id, "name": h.name, "lot": h.lot, "members": h.members, "funds": h.funds}))
+            .collect();
+        let people: Vec<Value> = self
+            .people
+            .iter()
+            .map(|p| {
+                json!({"id": p.id, "first": p.first, "last": p.last, "pronoun": p.pronoun, "stage": p.stage.id(), "home": p.home,
+                    "dead": p.dead, "appearance": p.appearance, "parents": p.parents, "partner": p.partner})
+            })
+            .collect();
+        json!({"name": self.name, "tick": self.tick, "day": day(self.tick), "weekday": DAY_NAMES[weekday(self.tick)],
+            "clock": hhmm(self.tick), "season": SEASONS[season(self.tick)], "rev": self.rev, "settings": self.settings,
+            "homes": homes, "people": people})
+    }
+
+    fn q_home(&self, d: &Defs, id: u32) -> Result<Value, String> {
+        let h = self.homes.get(id).ok_or("There is no such household")?;
+        Ok(json!({"id": h.id, "name": h.name, "lot": h.lot, "members": h.members, "funds": h.funds, "bills": h.bills, "debt": h.debt,
+            "power": h.power, "water": h.water, "autonomy": h.autonomy, "value": self.property_value(d, h.lot),
+            "ledger": h.ledger.iter().rev().map(|l| json!({"t": l.0, "amount": l.1, "why": l.2})).collect::<Vec<_>>()}))
+    }
+
+    /// "cooking dinner", "talking to Ines", "at work"...
+    pub fn doing(&self, d: &Defs, pid: u32) -> String {
+        let p = self.p(pid);
+        if p.out {
+            let school = p.job.as_ref().is_some_and(|j| d.careers[j.career.i()].kind == "school");
+            return match p.job.as_ref().is_some_and(|j| j.until != 0) {
+                true if school => "at school".into(),
+                true => "at work".into(),
+                false => "out".into(),
+            };
+        }
+        let talk = || {
+            let c = self.convs.get(p.conv)?;
+            let l: Vec<&str> = c.members.iter().filter(|m| m.id != pid).map(|m| self.p(m.id).first.as_str()).collect();
+            Some(format!("talking to {}", l.join(" and ")))
+        };
+        match &p.action {
+            Some(a) => {
+                let it = d.act(a.order.act);
+                if self.is_talk(d, a.order.act) {
+                    return talk().unwrap_or(it.doing.clone());
+                }
+                match talk() {
+                    Some(t) => format!("{} and {t}", it.doing),
+                    None => it.doing.clone(),
+                }
+            }
+            None => talk().unwrap_or(if p.walk.is_some() { "taking a stroll".into() } else { "standing about".into() }),
+        }
+    }
+
+    fn order_json(&self, d: &Defs, o: &Order) -> Value {
+        let it = d.act(o.act);
+        json!({"id": o.id, "act": it.id, "name": it.name, "icon": it.icon, "by": o.source, "target": o.target.id(), "on": self.target_name(d, o.target)})
+    }
+
+    fn q_person(&self, d: &Defs, pid: u32) -> Result<Value, String> {
+        let p = self.people.get(pid).ok_or("There is no such person")?;
+        let needs: serde_json::Map<String, Value> = NEEDS.iter().map(|n| (n.id().to_string(), json!(r1(p.needs[n.i()])))).collect();
+        let moodlets: Vec<Value> = p
+            .buffs
+            .iter()
+            .map(|b| {
+                let def = &d.moodlets[b.def.i()];
+                json!({"id": def.id, "name": def.name, "mood": d.moods[def.mood.i()].id, "strength": r1(b.n), "icon": def.icon,
+                    "why": self.buff_text(d, pid, b.def, b.who, &b.what),
+                    "left": if b.until == 0 { Value::Null } else { json!((b.until.saturating_sub(self.tick)) / TICKS_PER_MIN) }})
+            })
+            .collect();
+        let skills: Vec<Value> = d
+            .skills
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| p.skills.get(*i).copied().unwrap_or(0.0) > 0.0)
+            .map(|(i, s)| {
+                let m = p.skills[i];
+                let l = level_of(m) as usize;
+                let lo = if l == 0 { 0.0 } else { LEVELS[l - 1] };
+                let part = if l >= 10 { 1.0 } else { (m - lo) / (LEVELS[l] - lo) };
+                json!({"id": s.id, "name": s.name, "level": l, "progress": (part * 100.0).round() / 100.0,
+                    "next": s.unlocks.get(l), "unlocked": s.unlocks.iter().take(l).collect::<Vec<_>>()})
+            })
+            .collect();
+        let job = p.job.as_ref().map(|j| {
+            let c = &d.careers[j.career.i()];
+            let r = self.rank(d, j);
+            let needs: Vec<Value> = r
+                .needs
+                .iter()
+                .map(|(s, l)| json!({"skill": d.skills[s.i()].name, "level": l, "have": p.skill(*s)}))
+                .collect();
+            json!({"career": c.id, "name": c.name, "kind": c.kind, "title": r.title, "rank": j.rank + 1, "ranks": c.ranks.len(), "pay": r.pay,
+                "hours": r.hours, "days": r.days, "performance": r1(j.performance), "best_mood": d.moods[c.mood.i()].name,
+                "task": {"text": c.task.text, "done": r1(j.task.min(c.task.minutes)), "of": c.task.minutes},
+                "next_title": c.ranks.get(j.rank + 1).map(|r| r.title.clone()), "needs": needs, "at_work": j.until != 0,
+                "days_off": j.leave, "homework": r1(j.homework), "warnings": j.warnings})
+        });
+        let ties: Vec<Value> = self
+            .rels
+            .iter()
+            .filter(|r| r.a == pid || r.b == pid)
+            .filter_map(|r| {
+                let q = self.people.get(if r.a == pid { r.b } else { r.a })?;
+                Some(json!({"id": q.id, "name": q.name(), "label": self.label(pid, q.id), "friend": r1(r.friend), "romance": r1(r.romance),
+                    "bond": r.bond, "dead": q.dead,
+                    "feelings": r.feelings.iter().map(|f| json!({"id": d.feelings[f.def.i()].id, "name": d.feelings[f.def.i()].name, "mine": f.of == pid, "why": f.cause})).collect::<Vec<_>>()}))
+            })
+            .collect();
+        let conv = self.convs.get(p.conv).map(|c| {
+            json!({"id": c.id, "tone": crate::talk::tone_label(&c.tone), "with": c.members.iter().map(|m| m.id).filter(|m| *m != pid).collect::<Vec<_>>()})
+        });
+        let mood = &d.moods[p.mood.i()];
+        Ok(json!({
+            "id": p.id, "first": p.first, "last": p.last, "pronoun": p.pronoun, "home": p.home, "stage": p.stage.id(),
+            "stage_name": d.stages[p.stage as usize].name, "age": p.age, "days_in_stage": d.stages[p.stage as usize].days,
+            "dead": p.dead, "cause": p.cause, "appearance": p.appearance, "outfit": p.outfit, "out": p.out, "lot": p.lot,
+            "traits": p.traits.iter().map(|t| { let t = &d.traits[t.i()]; json!({"id": t.id, "name": t.name, "desc": t.desc}) }).collect::<Vec<_>>(),
+            "needs": needs, "mood": {"id": mood.id, "name": mood.name, "strength": p.ms, "color": mood.color}, "moodlets": moodlets,
+            "skills": skills, "job": job, "sparks": p.sparks,
+            "wants": p.wants.iter().map(|w| { let x = &d.wants[w.def.i()]; json!({"id": x.id, "text": x.text, "sparks": x.sparks.max(10), "pinned": w.pinned, "got": w.got}) }).collect::<Vec<_>>(),
+            "ties": ties, "partner": p.partner, "parents": p.parents, "children": p.children,
+            "due_in": if p.due > self.tick { json!((p.due - self.tick) / TICKS_PER_HOUR) } else { Value::Null },
+            "diary": p.diary.iter().rev().map(|e| json!({"t": e.t, "day": day(e.t), "clock": hhmm(e.t), "weight": e.w, "text": e.text})).collect::<Vec<_>>(),
+            "doing": if p.dead { "resting".into() } else { self.doing(d, pid) },
+            "now": p.action.as_ref().map(|a| self.order_json(d, &a.order)),
+            "queue": p.queue.iter().map(|o| self.order_json(d, o)).collect::<Vec<_>>(),
+            "conversation": conv, "autonomy": self.autonomy_of(pid), "minded": p.minded,
+            "pieces": p.pieces.iter().map(|x| json!({"kind": x.kind, "progress": (x.progress * 100.0).round() / 100.0})).collect::<Vec<_>>(),
+        }))
+    }
+
+    fn q_object(&self, d: &Defs, id: u32) -> Result<Value, String> {
+        let o = self.objects.get(id).ok_or("There is no such object")?;
+        let def = d.obj(o.def);
+        let name = |p: &u32| self.people.get(*p).map(|p| p.first.clone());
+        let items: Vec<Value> = self
+            .items
+            .iter()
+            .filter(|i| matches!(i.loc, ItemLoc::On(x, _, _) | ItemLoc::In(x) if x == id))
+            .map(|i| {
+                let r = d.recipes.get(i.recipe.i()).map(|r| r.name.clone());
+                json!({"id": i.id, "def": i.def, "name": r.unwrap_or(d.item(i.def).name.clone()), "quality": r1(i.quality), "inside": matches!(i.loc, ItemLoc::In(_)),
+                    "spoils_in": if i.spoils > self.tick { json!((i.spoils - self.tick) / TICKS_PER_HOUR) } else { Value::Null }})
+            })
+            .collect();
+        Ok(json!({"id": id, "def": def.id, "name": def.name, "desc": def.desc, "swatch": o.swatch, "swatches": def.swatches, "dirt": o.dirt.round(),
+            "broken": o.broken, "wear": r1(o.wear), "state": o.state, "label": o.label, "sell": self.sell_price(d, o),
+            "owners": o.owners.iter().filter_map(name).collect::<Vec<_>>(), "users": o.used.iter().filter(|u| **u != 0).filter_map(name).collect::<Vec<_>>(),
+            "items": items, "problem": self.usable(d, o).err()}))
+    }
+
+    /// What `pid` could do with a target. Disabled lines carry the reason.
+    fn q_menu(&self, d: &Defs, pid: u32, t: Target) -> Result<Value, String> {
+        self.alive(pid)?;
+        let mut acts: Vec<ActKey> = vec![];
+        match t {
+            Target::Object(o) => {
+                let o = self.objects.get(o).ok_or("It is gone")?;
+                for t in &d.obj(o.def).tags {
+                    acts.extend(d.by_tag[t.i()].iter().filter(|a| matches!(d.act(**a).on, On::Tag(_))));
+                }
+                if o.broken {
+                    acts.extend(&d.on_broken);
+                }
+            }
+            Target::Item(i) => {
+                let i = self.items.get(i).ok_or("It is gone")?;
+                for t in &d.item(i.def).tags {
+                    acts.extend(d.by_tag[t.i()].iter().filter(|a| matches!(d.act(**a).on, On::Item(_))));
+                }
+            }
+            Target::Person(q) => {
+                self.people.get(q).ok_or("There is no such person")?;
+                acts.extend(&d.on_person);
+            }
+            Target::None => acts.extend(&d.on_me),
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        acts.retain(|a| seen.insert(*a));
+        let stage = self.p(pid).stage;
+        let mut out = vec![];
+        for a in acts {
+            let it = d.act(a);
+            if it.hidden || !it.ages.contains(&stage) {
+                continue;
+            }
+            let why = self.available(d, pid, a, t).err();
+            let mut line = json!({"id": it.id, "name": it.name, "desc": it.desc, "icon": it.icon, "enabled": why.is_none(), "why": why});
+            if let Some(kind) = it.choices.strip_prefix("recipe:") {
+                let lv = self.p(pid).skill(d.skill("cooking"));
+                let funds = self.home_of(pid).map(|h| h.funds).unwrap_or(0);
+                line["choices"] = d
+                    .recipes
+                    .iter()
+                    .filter(|r| r.kind == kind)
+                    .map(|r| {
+                        let why = if r.level > lv {
+                            Some(format!("Needs cooking level {}", r.level))
+                        } else if r.cost > funds {
+                            Some("There is no money for that".to_string())
+                        } else {
+                            None
+                        };
+                        json!({"id": r.id, "name": r.name, "desc": r.desc, "cost": r.cost, "enabled": why.is_none(), "why": why})
+                    })
+                    .collect::<Vec<_>>()
+                    .into();
+            }
+            out.push(line);
+        }
+        let mut socials = vec![];
+        if let Target::Person(q) = t {
+            let o = self.p(q);
+            let (p, conv) = (self.p(pid), self.p(pid).conv);
+            for (i, s) in d.socials.iter().enumerate() {
+                if !s.ages.contains(&p.stage) || !s.to.contains(&o.stage) {
+                    continue;
+                }
+                let mut why = self.unmet(d, pid, t, &s.when);
+                if why.is_none() && (o.out || o.asleep || o.dead) {
+                    why = Some(format!("{} is {}", o.first, if o.asleep { "asleep" } else { "not here" }));
+                }
+                let c = self.chance_of(d, conv, pid, q, SocialKey(i as u16));
+                let hint = match c {
+                    c if c > 0.75 => "sure",
+                    c if c > 0.5 => "likely",
+                    c if c > 0.28 => "risky",
+                    _ => "unlikely",
+                };
+                socials.push(json!({"id": s.id, "name": s.name, "desc": s.desc, "tone": s.tone, "icon": s.icon, "enabled": why.is_none(), "why": why, "hint": hint}));
+            }
+        }
+        Ok(json!({"title": match t { Target::None => self.p(pid).first.clone(), t => self.target_name(d, t) }, "actions": out, "socials": socials}))
+    }
+
+    /// The tree around a person: ancestors and descendants, everybody by permanent id.
+    fn q_family(&self, id: u32) -> Result<Value, String> {
+        self.people.get(id).ok_or("There is no such person")?;
+        let mut all = std::collections::BTreeSet::from([id]);
+        let mut todo = vec![id];
+        while let Some(x) = todo.pop() {
+            let Some(p) = self.people.get(x) else { continue };
+            let exes = self.rels.iter().filter(|r| r.kissed && (r.a == x || r.b == x) && r.bond != crate::state::Bond::None);
+            let couple: Vec<u32> = exes.map(|r| if r.a == x { r.b } else { r.a }).filter(|q| p.partner == *q).collect();
+            for q in p.parents.iter().chain(&p.children).chain(&couple) {
+                if all.insert(*q) {
+                    todo.push(*q);
+                }
+            }
+        }
+        let people: Vec<Value> = all
+            .iter()
+            .filter_map(|i| self.people.get(*i))
+            .map(|p| {
+                json!({"id": p.id, "name": p.name(), "pronoun": p.pronoun, "stage": p.stage.id(), "dead": p.dead, "parents": p.parents,
+                    "children": p.children, "partner": p.partner, "is": if p.id == id { "self".into() } else { self.label(id, p.id) }})
+            })
+            .collect();
+        Ok(json!({"person": id, "people": people}))
+    }
+}

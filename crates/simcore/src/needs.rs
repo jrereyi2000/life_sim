@@ -356,9 +356,9 @@ impl World {
             return;
         }
         if p.needs[Need::Bathroom.i()] <= 0.0 {
-            self.count.accidents += 1;
             let (lot, l, q) = (p.lot, p.l, p.pos());
             let small = p.stage == Stage::Toddler;
+            self.count.accidents += 1;
             let p = self.pm(pid);
             p.needs[Need::Bathroom.i()] = 100.0;
             p.needs[Need::Clean.i()] = (p.needs[Need::Clean.i()] - 60.0).max(0.0);

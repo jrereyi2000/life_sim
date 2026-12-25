@@ -58,14 +58,13 @@ impl World {
         if p.dead {
             return;
         }
-        let id = p.id;
+        let (id, due, c) = (p.id, p.due, p.carrier);
         let m = self.tick / TICKS_PER_MIN + id;
-        if p.due != 0 {
+        if due != 0 {
             self.check_due(d, id);
         }
-        if p.carrier != 0 {
+        if c != 0 {
             // Carried babies go where their carrier goes.
-            let c = p.carrier;
             if let Some(q) = self.people.get(c) {
                 let (lot, l, x, z) = (q.lot, q.l, q.x, q.z);
                 let p = &mut self.people.0[i];

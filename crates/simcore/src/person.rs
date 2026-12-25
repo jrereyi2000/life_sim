@@ -321,6 +321,9 @@ pub struct Person {
     pub minded: bool,
     /// 0 none, 1 needs only, 2 full, 255 = as the household setting
     pub autonomy: u8,
+    /// Words an outside mind wants said next.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub line: String,
     /// Next tick at which the action or the wits need attention.
     pub next: u32,
     /// Work that was interrupted: interaction, target, minutes already done, expiry.

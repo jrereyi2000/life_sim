@@ -1,0 +1,153 @@
+//! The front door: one `Sim` owns the definitions and the world. The C interface, the CLI and the tests use only this.
+use crate::command::Command;
+use crate::defs::Defs;
+use crate::keys::{take_missing, with_names};
+use crate::state::{World, SAVE_VERSION};
+use serde_json::{json, Value};
+use std::sync::Arc;
+
+pub struct Sim {
+    pub d: Arc<Defs>,
+    pub w: World,
+    /// Objects the reader of snapshots has not seen yet: everything, once.
+    pub fresh: bool,
+}
+
+impl Sim {
+    /// A new game from the data bundle's "world".
+    pub fn new(bundle: &str, seed: u64) -> Result<Sim, String> {
+        let d = Defs::from_bundle_str(bundle)?;
+        Sim::start(Arc::new(d), seed)
+    }
+
+    pub fn start(d: Arc<Defs>, seed: u64) -> Result<Sim, String> {
+        if d.world.is_null() {
+            return Err("the bundle has no \"world\"".into());
+        }
+        let mut w = World::from_file(&d, &d.world, seed)?;
+        w.listen = true;
+        Ok(Sim { d, w, fresh: true })
+    }
+
+    pub fn load(bundle: &str, save: &str) -> Result<Sim, String> {
+        let d = Defs::from_bundle_str(bundle)?;
+        Sim::resume(Arc::new(d), save)
+    }
+
+    pub fn resume(d: Arc<Defs>, save: &str) -> Result<Sim, String> {
+        let head: Value = serde_json::from_str(save).map_err(|e| format!("the save file is damaged: {e}"))?;
+        let v = head.get("version").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
+        if v > SAVE_VERSION {
+            return Err("the save file comes from a newer version of the game".into());
+        }
+        take_missing();
+        let mut w: World = with_names(&d.names, || serde_json::from_value(head)).map_err(|e| format!("the save file is damaged: {e}"))?;
+        // Things that no longer exist in the data are dropped, not fatal.
+        take_missing();
+        w.mend(&d);
+        w.rebuild(&d);
+        for id in w.people.iter().map(|p| p.id).collect::<Vec<_>>() {
+            w.refresh_person(&d, id);
+        }
+        w.listen = true;
+        Ok(Sim { d, w, fresh: true })
+    }
+
+    pub fn step(&mut self, ticks: u32) {
+        let d = self.d.clone();
+        self.w.step(&d, ticks);
+    }
+
+    /// Run a command given as JSON. Ok(answer) or Err(sentence for the player).
+    pub fn command(&mut self, json: &str) -> Result<Value, String> {
+        let d = self.d.clone();
+        with_names(&d.names, || {
+            take_missing();
+            let c: Command = serde_json::from_str(json).map_err(|e| format!("bad command: {e}"))?;
+            if let Some(m) = take_missing().first() {
+                return Err(m.clone());
+            }
+            self.w.run(&d, c)
+        })
+    }
+
+    pub fn query(&mut self, json: &str) -> Result<Value, String> {
+        let d = self.d.clone();
+        let q: Value = serde_json::from_str(json).map_err(|e| format!("bad query: {e}"))?;
+        with_names(&d.names, || {
+            take_missing();
+            self.w.answer(&d, &q)
+        })
+    }
+
+    pub fn snapshot(&mut self) -> String {
+        let d = self.d.clone();
+        let all = std::mem::take(&mut self.fresh);
+        self.w.snapshot(&d, all)
+    }
+
+    pub fn events(&mut self) -> Vec<Value> {
+        std::mem::take(&mut self.w.events)
+    }
+
+    pub fn save(&self) -> String {
+        with_names(&self.d.names, || serde_json::to_string(&self.w)).unwrap_or_else(|e| json!({"error": e.to_string()}).to_string())
+    }
+
+    /// Fingerprint of everything that is saved.
+    pub fn hash(&self) -> u64 {
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for b in self.save().as_bytes() {
+            h = (h ^ *b as u64).wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        h
+    }
+}
+
+impl World {
+    /// After loading with changed data: forget what refers to definitions that are gone.
+    fn mend(&mut self, d: &Defs) {
+        self.objects.0.retain(|o| !o.def.is_none());
+        self.items.0.retain(|i| !i.def.is_none());
+        for l in self.lots.iter_mut() {
+            for w in &mut l.walls {
+                if w.open.as_ref().is_some_and(|o| o.def.is_none()) {
+                    w.open = None;
+                }
+            }
+        }
+        for o in self.objects.iter_mut() {
+            o.used.resize(d.obj(o.def).slots.len(), 0);
+        }
+        for p in self.people.iter_mut() {
+            p.traits.retain(|t| !t.is_none());
+            p.buffs.retain(|b| !b.def.is_none());
+            p.wants.retain(|w| !w.def.is_none());
+            p.queue.retain(|o| !o.act.is_none());
+            p.recent.retain(|r| !r.act.is_none() && !r.activity.is_none());
+            p.unfinished.retain(|u| !u.0.is_none());
+            p.avoid.retain(|u| !u.0.is_none());
+            if p.job.as_ref().is_some_and(|j| j.career.is_none()) {
+                p.job = None;
+            }
+            if p.mood.is_none() {
+                p.mood = d.k.fine;
+            }
+            if p.anim.as_ref().is_some_and(|a| a.id.is_none()) {
+                p.anim = None;
+            }
+            if p.up.as_ref().is_some_and(|a| a.id.is_none()) {
+                p.up = None;
+            }
+            let gone = p.action.as_ref().is_some_and(|a| a.order.act.is_none());
+            if gone {
+                p.action = None;
+                p.next = 0;
+            }
+        }
+        for r in &mut self.rels {
+            r.feelings.retain(|f| !f.def.is_none());
+            r.recent.retain(|x| !x.0.is_none());
+        }
+    }
+}

@@ -242,21 +242,7 @@ impl World {
                     (0, 0, p) => Target::Person(p),
                     _ => return Err("Give one of object, item or target".into()),
                 };
-                let fits = match &d.act(act).on {
-                    On::Me => t == Target::None,
-                    On::Person => matches!(t, Target::Person(_)),
-                    On::Broken => matches!(t, Target::Object(o) if self.objects.get(o).is_some_and(|o| o.broken)),
-                    On::Tag(l) => match t {
-                        Target::Object(o) => self.objects.get(o).is_some_and(|o| l.list().iter().any(|x| d.obj(o.def).has(*x))),
-                        _ => false,
-                    },
-                    On::Item(l) => match t {
-                        Target::Item(i) => {
-                            self.items.get(i).is_some_and(|i| l.list().iter().any(|x| d.item(i.def).tags.contains(x)))
-                        }
-                        _ => false,
-                    },
-                };
+                let fits = self.fits(d, act, t);
                 if !fits {
                     return Err(format!("\"{}\" does not work on that", d.act(act).name));
                 }
@@ -584,6 +570,21 @@ impl World {
             }
             Command::Mind { person, act } => self.mind_act(d, person, act),
             Command::Debug { what, person, home, key, value } => self.debug(d, &what, person, home, &key, value),
+        }
+    }
+
+    /// Is this the kind of thing the interaction works on?
+    pub fn fits(&self, d: &Defs, act: ActKey, t: Target) -> bool {
+        match (&d.act(act).on, t) {
+            (On::Me, Target::None) | (On::Person, Target::Person(_)) => true,
+            (On::Broken, Target::Object(o)) => self.objects.get(o).is_some_and(|o| o.broken),
+            (On::Tag(l), Target::Object(o)) => {
+                self.objects.get(o).is_some_and(|o| l.list().iter().any(|x| d.obj(o.def).has(*x)))
+            }
+            (On::Item(l), Target::Item(i)) => {
+                self.items.get(i).is_some_and(|i| l.list().iter().any(|x| d.item(i.def).tags.contains(x)))
+            }
+            _ => false,
         }
     }
 

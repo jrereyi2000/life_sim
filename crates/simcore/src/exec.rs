@@ -51,7 +51,7 @@ impl World {
                 return;
             }
             let pc = a.pc;
-            match self.step(d, pid) {
+            match self.run_op(d, pid) {
                 Flow::Next => self.goto_pc(pid, pc + 1),
                 Flow::Jump(to) => self.goto_pc(pid, to),
                 Flow::Wait(until) => {
@@ -275,7 +275,7 @@ impl World {
         self.want_done(d, pid, act, it.activity);
     }
 
-    fn step(&mut self, d: &Defs, pid: u32) -> Flow {
+    fn run_op(&mut self, d: &Defs, pid: u32) -> Flow {
         let t = self.tick;
         let p = self.p(pid);
         let a = p.action.as_ref().unwrap();

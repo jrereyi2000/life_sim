@@ -86,10 +86,10 @@ impl World {
         // The one spoken to stops what cannot be done while talking.
         self.make_listen(d, b);
         let id = self.new_id();
+        let span = self.rng.range(180.0, 420.0) as u32;
         let (pa, pb) = (self.p(a), self.p(b));
         let mid = pa.pos().lerp(pb.pos(), 0.5);
         let members = vec![self.member(d, a), self.member(d, b)];
-        let span = self.rng.range(180.0, 420.0) as u32;
         self.convs.insert(Conv {
             id,
             lot: pa.lot,
@@ -630,11 +630,13 @@ impl World {
         if !self.listen {
             // Keep the dice in step whether or not anybody is watching.
             self.rng.u32();
+            self.pm(me).line.clear();
             return;
         }
         let def = &d.socials[s.i()];
         let i = self.rng.below(def.lines.len());
-        let text = self.fill(d, me, to, &def.lines[i]);
+        let own = std::mem::take(&mut self.pm(me).line);
+        let text = if own.is_empty() { self.fill(d, me, to, &def.lines[i]) } else { own };
         self.event(json!({"t": self.tick, "k": "say", "who": me, "to": to, "icon": def.icon, "text": text, "tone": def.tone, "social": def.id}));
     }
 

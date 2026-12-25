@@ -1,0 +1,11 @@
+[package]
+name = "simffi"
+version.workspace = true
+edition.workspace = true
+description = "C interface to simcore, native and wasm. Header: include/alderwick.h"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+simcore = { path = "../simcore" }

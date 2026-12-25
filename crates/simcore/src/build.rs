@@ -409,7 +409,7 @@ impl World {
     }
 
     /// Edges of a straight run between two grid corners.
-    fn run(&self, lot: u32, from: [i32; 2], to: [i32; 2]) -> Result<Vec<(u8, u16, u16)>, String> {
+    fn edges(&self, lot: u32, from: [i32; 2], to: [i32; 2]) -> Result<Vec<(u8, u16, u16)>, String> {
         let l = self.lot(lot).ok_or("There is no such lot")?;
         let ok = |p: [i32; 2]| p[0] >= 0 && p[1] >= 0 && p[0] <= l.w as i32 && p[1] <= l.d as i32;
         if !ok(from) || !ok(to) {
@@ -429,7 +429,7 @@ impl World {
     }
 
     pub fn build_wall(&mut self, d: &Defs, lot: u32, level: u8, from: [i32; 2], to: [i32; 2], paint: [SurfKey; 2]) -> Built {
-        let edges = self.run(lot, from, to)?;
+        let edges = self.edges(lot, from, to)?;
         let l = self.lot(lot).unwrap();
         if level >= l.levels {
             return Err("There is no floor at that height".into());
@@ -457,7 +457,7 @@ impl World {
     }
 
     pub fn unbuild_wall(&mut self, d: &Defs, lot: u32, level: u8, from: [i32; 2], to: [i32; 2]) -> Built {
-        let edges = self.run(lot, from, to)?;
+        let edges = self.edges(lot, from, to)?;
         let mut back = 0;
         let mut any = false;
         for (dir, x, z) in edges {
@@ -576,7 +576,7 @@ impl World {
     pub fn paint_run(&mut self, d: &Defs, lot: u32, level: u8, from: [i32; 2], to: [i32; 2], side: usize, mat: SurfKey) -> Built {
         let price = self.wall_paint(d, mat)?;
         let mut cost = 0;
-        for (dir, x, z) in self.run(lot, from, to)? {
+        for (dir, x, z) in self.edges(lot, from, to)? {
             let l = self.lots.get_mut(lot).unwrap();
             if let Ok(i) = l.wall_ix(level, dir, x, z) {
                 if l.walls[i].paint[side.min(1)] != mat {

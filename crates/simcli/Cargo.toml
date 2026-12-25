@@ -1,0 +1,9 @@
+[package]
+name = "simcli"
+version.workspace = true
+edition.workspace = true
+description = "Headless runner: watch a household, soak tests, hashes, data checks"
+
+[dependencies]
+simcore = { path = "../simcore" }
+serde_json = "1"

@@ -267,6 +267,7 @@ impl World {
     /// Pay, performance, a story to tell.
     fn end_shift(&mut self, d: &Defs, pid: u32) {
         let t = self.tick;
+        let luck = self.rng.range(-2.5, 3.0);
         let p = self.p(pid);
         let j = p.job.clone().unwrap();
         let c = &d.careers[j.career.i()];
@@ -293,7 +294,7 @@ impl World {
         if school && j.homework > 0.0 {
             perf -= 6.0;
         }
-        perf += self.rng.range(-2.5, 3.0);
+        perf += luck;
         // Skills asked for by the next step make the work go well.
         for (s, l) in &r.needs {
             perf += if p.skill(*s) >= *l { 1.2 } else { 0.0 };
