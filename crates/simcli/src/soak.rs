@@ -298,7 +298,14 @@ fn report(d: &Defs, all: &[Out], days: u32, verbose: bool) {
     println!("speed: {:.2} us per person-tick; slowest tick per household: median {} us, max {} us; save {} kB",
         ns as f64 / pt.max(1) as f64 / 1000.0, worst[worst.len() / 2] / 1000, worst[worst.len() - 1] / 1000, all.iter().map(|o| o.end_size).max().unwrap_or(0) / 1000);
     let deaths: Vec<&String> = all.iter().flat_map(|o| &o.deaths).collect();
-    println!("deaths: {} {:?}", deaths.len(), &deaths[..deaths.len().min(12)]);
+    let mut causes: BTreeMap<String, u32> = BTreeMap::new();
+    for x in &deaths {
+        *causes.entry(x.split(" (").next().unwrap_or("").to_string()).or_default() += 1;
+    }
+    println!("deaths: {} by cause {causes:?}", deaths.len());
+    for x in deaths.iter().filter(|x| !x.starts_with("old age")) {
+        println!("  {x}");
+    }
     println!("counters: {:?}", sum(&|o| o.count.clone()));
     let need = ["food", "rest", "bathroom", "clean", "fun", "company"];
     let low: Vec<String> = (0..6)
