@@ -18,7 +18,7 @@ export class Phone {
   private tab = 'people'; private who = ''; private plan: { kind: string; guests: Set<number>; lot: number; hours: number } | null = null; private body: HTMLElement | null = null; private shown = 0;
   constructor(private ui: UI) {}
   get on() { return !!this.body?.isConnected; }
-  open(tab = this.tab) { if (tab !== 'party') this.plan = null; this.tab = tab; this.body = this.ui.dialog('Telephone', '<nav class="tabs"></nav><div class="page"></div>', true); this.body.classList.add('phone'); this.body.onclick = e => this.press(e); this.body.oninput = e => this.typed(e); this.draw(); }
+  open(tab = this.tab) { this.ui.refresh(); if (tab !== 'party') this.plan = null; this.tab = tab; this.body = this.ui.dialog('Telephone', '<nav class="tabs"></nav><div class="page"></div>', true); this.body.classList.add('phone'); this.body.onclick = e => this.press(e); this.body.oninput = e => this.typed(e); this.draw(); }
   frame() { if (this.on && performance.now() - this.faces > 300) { this.faces = performance.now(); this.body!.querySelectorAll<HTMLElement>('[data-face]').forEach(f => { if (!f.style.backgroundImage) { const u = this.ui.portrait(Number(f.dataset.face)); if (u) f.style.backgroundImage = `url(${u})`; } }); }
     if (this.on && performance.now() - this.shown > 4000 && this.tab !== 'party' && !this.body!.contains(document.activeElement?.closest('input,select') ?? null)) this.draw(); }
 

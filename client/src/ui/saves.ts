@@ -36,7 +36,8 @@ export class Saves {
     if (d !== this.lastDay) { this.lastDay = d; if (!first && d > 0 && this.ui.settings.autosave && !this.ui.loop.sim.mock) void this.auto(d % 2 ? 'b' : 'a', 'Morning copy').catch(() => this.ui.toast('The browser refused to keep the morning copy.', 'save')); }
   }
   async openDialog() {
-    const all = await tx<Slot[]>('readonly', x => x.getAll()).catch(() => [] as Slot[]), by = new Map(all.map(s => [s.id, s]));
+    const wait = this.ui.dialog('Saved games', '<p class="none saves">Looking through the drawer...</p>'); // the drawer opens at once, however full it is
+    const all = await tx<Slot[]>('readonly', x => x.getAll()).catch(() => [] as Slot[]), by = new Map(all.map(s => [s.id, s])); if (!wait.isConnected) return;
     const row = (id: string, fixed?: string) => { const s = by.get(id); if (!s && fixed) return ''; return `<li><div><b>${esc(s?.name ?? 'Empty page')}</b><span>${s ? `${esc(s.name === s.home || s.note.startsWith(`${s.name}, `) ? `Day ${s.day + 1}` : s.note)} · ${new Date(s.when).toLocaleString()}` : ''}</span></div>${fixed ? '' : `<button data-save="${id}">${icon('save', 16)} Save</button>`}${s ? `<button data-load="${id}">Open</button><button data-file="${id}" title="Keep as a file">${icon('drop', 16)}</button>` : ''}</li>`; };
     const autos = (l: Slot[], title: string) => (l.length ? `<h3>${title}</h3><ul class="saves autos">${l.sort((a, b) => b.when - a.when).map(s => row(s.id, 'x')).join('')}</ul>` : '');
     const b = this.ui.dialog('Saved games', `<ul class="saves">${['1', '2', '3', '4', '5'].map(i => row(i)).join('')}</ul>${autos(all.filter(s => isAuto(s.id) && s.game === this.game), 'Copies of this town')}${autos(all.filter(s => isAuto(s.id) && s.game !== this.game), 'Copies of other towns')}<p><button data-import>Open a file</button> <button data-export>Keep this town as a file</button></p>`);
