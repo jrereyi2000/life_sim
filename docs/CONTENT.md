@@ -13,7 +13,7 @@ numbers (prices, sizes, factors, chances, levels 0 to 10, hours 0 to 24, weekday
 stats, outfits, party `hit`s, lists in `texts.json`, words in braces), empty `steps`, branches, goals and lists, tags that nothing asks for, file names nobody reads, casts and worlds (people, traits, jobs, ties),
 blueprints, and whether the models are in `assets/` (`--assets DIR` when they are elsewhere). It cannot see whether something is fun, or whether anybody will ever want to do it: that is what `sweep`, `watch` and `soak` are for.
 The rules are the table at the top of `crates/simcore/src/defs/check.rs`. A tag that only describes a thing goes into `TAGS` there.
- The exact field lists, with comments, are the structs in `crates/simcore/src/defs/`.
+The exact field lists, with comments, are the structs in `crates/simcore/src/defs/`.
 
 | File | One entry is |
 |---|---|
