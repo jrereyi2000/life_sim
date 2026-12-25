@@ -165,6 +165,19 @@ def tubes(L, **a):
     for P, r, *k in L: v, t = tube(np.asarray(P, float), r, *k); V.append(v); T.append(t + n); n += len(v)
     V = np.concatenate(V); b, w = bindto(V); return M(V, np.concatenate(T), b, w)
 # ---- export
+def cloth_lod(m, src, tris, uv, r):
+    """fewer triangles over the same vertices: hems and colour borders stay, layers are treated one by one, corners keep their side of a seam"""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    w = weld_(m.V); T = w[m.T]; ok = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2]); e = np.concatenate([T[:, [0, 1]], T[:, [1, 2]]]); n = len(m.V); _, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), False); tz = m.a['zone'][m.T].mean(1); zv = m.a['zone'][src]
+    by = {}; [by.setdefault(int(w[a]), []).append(i) for i, a in enumerate(src)]; small = len(T) > 900; out = []
+    for c in np.unique(lab[T[:, 0]]):
+        k = np.nonzero((lab[T[:, 0]] == c) & ok)[0]
+        if len(k) < 160 and small:   # buttons, pockets
+            if r > .3 and len(k) < 60: out.append(tris[k])
+            continue
+        q, at_ = collapse(m.V, T[k], int(len(k) * r), tz[k])
+        for a, g in zip(q.tolist(), k[at_]): z = tz[g]; ru = uv[tris[g]].mean(0); out.append(np.array([[min(by[x], key=lambda i: abs(zv[i] - z) * 9 + ((uv[i] - ru)**2).sum()) for x in a]]))
+    return np.concatenate(out)
 class Wardrobe:
     def __init__(s): s.w = Writer(); s.w.j['meshes'] = []; s.log = []
     def add(s, name, slot, m, lods=(.55, .20), hide=None, weights=None, face=False, near=False, hung=False, lock=None, **meta):
@@ -174,16 +187,20 @@ class Wardrobe:
             src = np.arange(len(m.V)); tris = m.T; uv = m.uv if hasattr(m, 'uv') else np.stack([np.arctan2(m.V[:, 0], m.V[:, 2]) * 4, .3 + 0 * m.V[:, 0]], 1); N = m.N if hasattr(m, 'N') else mnormals(m); aux = np.stack([m.a['id'], m.a['tip'], np.clip(m.a['shade'], 0, 1), m.a['solid']], 1)
         else:
             tc, UV = uvs(m, hung); src, tris, uv = split(m.T, tc, UV); N = None; ar, yy = ARM[m.bind[:, 0]], m.V[:, 1]; aw_ = at(m, AW) > .5; k = np.where(aw_, np.exp(-((ar - .46) / .09)**2) + .8 * np.exp(-((ar - .22) / .07)**2) + .6 * np.exp(-((ar - .64) / .05)**2), np.exp(-((yy - 1.05) / .09)**2) + .7 * np.exp(-((yy - .52) / .10)**2) + .8 * np.exp(-((yy - .86) / .05)**2) + .8 * np.exp(-((yy - .13) / .06)**2)); m.a['fold'] = np.clip(m.a['fold'] * np.where(hung & (yy < 1.03) & ~aw_, .10, .30 + .85 * k), 0, 1); aux = np.stack([0 * m.a['rough'], m.a['rough'], m.a['weave'], m.a['fold']], 1)[src]
+        L0 = None
+        if not hairy and len(m.T) > 700:
+            L0 = [cloth_lod(m, src, tris, uv, r) for r in (.64, .42, .17)]; u, inv = np.unique(np.concatenate([t.ravel() for t in L0]), return_inverse=True); src, uv, aux = src[u], uv[u], aux[u]; k = np.cumsum([0] + [t.size for t in L0]); L0 = [inv.ravel()[a:b].reshape(-1, 3) for a, b in zip(k[:-1], k[1:])]; tris = L0[0]
         ww = at(m, W) if weights is None else weights
         if lock: ww = np.zeros_like(ww); ww[:, IX[lock]] = 1
         QUV = 4000 if np.abs(uv - np.floor(uv.mean(0))).max() < 8 else 1000; ww = top4(ww); o = np.argsort(-ww, 1)[:, :4]; q = np.round(np.take_along_axis(ww, o, 1) * 255).astype(int); q[:, 0] += 255 - q.sum(1); V = m.V[src]; w = s.w; idx = lambda a: w.acc(np.asarray(a).reshape(-1).astype(np.uint16), 'SCALAR', 34963)
         A = {'POSITION': w.acc(np.round(V * 16000).astype(np.int16), 'VEC3'), 'TEXCOORD_0': w.acc(np.round((uv - np.floor(uv.mean(0))) * QUV).astype(np.int16), 'VEC2'), 'JOINTS_0': w.acc(o[src].astype(np.uint8), 'VEC4', 34962), 'WEIGHTS_0': w.acc(q[src].astype(np.uint8), 'VEC4', 34962, norm=True), '_BIND': w.acc(m.bind[src].astype(np.uint16), 'VEC3'), '_BW': w.acc(np.round(m.bw[src] * 255).astype(np.uint8), 'VEC3'), '_AUX': w.acc(np.round(np.clip(aux, 0, 1) * 255).astype(np.uint8), 'VEC4'), '_ZONE': w.acc(np.round(np.clip(m.a['zone'][src], 0, 1) * 255).astype(np.uint8), 'SCALAR')}
         if N is not None: A['NORMAL'] = w.acc(np.round(N[src] / np.maximum(np.linalg.norm(N[src], axis=1, keepdims=True), 1e-9) * 127).astype(np.int8), 'VEC3')
         ex_q = [16000, QUV, 127, 255]; L = []
-        for r in lods:
+        for r in lods if L0 is None else []:
             if hasattr(m, 'cards'): L.append(m.cards(tris, r))
+            elif not hairy: L.append(cloth_lod(m, src, tris, uv, r))
             else: dv, dt = decimate(m.V, m.T, max(60, int(len(m.T) * r))); near_ = cKDTree(V).query(dv)[1]; t = near_[dt]; L.append(t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])])
-        ex = {'slot': slot, 'lods': [idx(t) for t in L], 'q': ex_q, **meta}
+        L = L or L0[1:]; ex = {'slot': slot, 'lods': [idx(t) for t in L], 'q': ex_q, **meta}
         if hide is not None: ex['hide'] = w.acc((hide & (S.part <= 1)).astype(np.uint8), 'SCALAR')
         if face: ex['face'] = True
         if near: ex['near'] = True

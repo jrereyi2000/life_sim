@@ -17,6 +17,55 @@ def decimate(V, T, target, weight=None, factor=1.0):
     dg = bpy.context.evaluated_depsgraph_get(); e = ob.evaluated_get(dg); m = e.to_mesh()
     W = np.empty(len(m.vertices) * 3); m.vertices.foreach_get('co', W); m.calc_loop_triangles(); F = np.empty(len(m.loop_triangles) * 3, int); m.loop_triangles.foreach_get('vertices', F)
     e.to_mesh_clear(); bpy.data.objects.remove(ob); bpy.data.meshes.remove(me); return W.reshape(-1, 3), F.reshape(-1, 3)
+def collapse(V, T, target, zone=None):
+    """quadric edge collapse onto existing vertices. Open edges and edges between triangles of different zone survive as curves. Returns triangles over the same vertices"""
+    import heapq
+    T = [list(map(int, t)) for t in T]; tz = np.zeros(len(T)) if zone is None else zone; ef = {}
+    for i, t in enumerate(T):
+        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])): ef.setdefault((min(a, b), max(a, b)), []).append(i)
+    feat = {k for k, f in ef.items() if len(f) != 2 or abs(tz[f[0]] - tz[f[1]]) > .3}; deg = {}
+    for a, b in feat: deg[a] = deg.get(a, 0) + 1; deg[b] = deg.get(b, 0) + 1
+    vt = {}; [vt.setdefault(v, set()).add(i) for i, t in enumerate(T) for v in t]; Q = {v: np.zeros((4, 4)) for v in vt}
+    def nrm(a, b, c): n = np.cross(V[b] - V[a], V[c] - V[a]); return n, np.linalg.norm(n)
+    for t in T:
+        n, l = nrm(*t)
+        if l < 1e-14: continue
+        p = np.append(n / l, -(n / l) @ V[t[0]]); K = np.outer(p, p) * l
+        for v in t: Q[v] += K
+    for a, b in feat:
+        f = ef[(a, b)][0]; n, l = nrm(*T[f]); d = V[b] - V[a]; m = np.cross(d, n); k = np.linalg.norm(m)
+        if k < 1e-14: continue
+        p = np.append(m / k, -(m / k) @ V[a]); K = np.outer(p, p) * (d @ d) * 6; Q[a] += K; Q[b] += K
+    ver = dict.fromkeys(vt, 0); H = []; nb = lambda v: {x for i in vt[v] for x in T[i]} - {v}
+    def push(u, v):
+        f = (min(u, v), max(u, v)) in feat
+        if deg.get(u, 0) and not (f and deg[u] == 2): return
+        p = np.append(V[v], 1.); heapq.heappush(H, (float(p @ (Q[u] + Q[v]) @ p) + 1e-9 * float(((V[u] - V[v])**2).sum()), u, v, ver[u], ver[v]))
+    for a, b in ef: push(a, b); push(b, a)
+    alive = len(T); dead = [False] * len(T)
+    while alive > target and H:
+        _, u, v, a, b = heapq.heappop(H)
+        if ver.get(u) != a or ver.get(v) != b: continue
+        sh = vt[u] & vt[v]; f = (min(u, v), max(u, v)) in feat
+        if not sh or len(nb(u) & nb(v)) != len(sh): continue
+        ok = True
+        for i in vt[u] - sh:
+            t = T[i]; n0, l0 = nrm(*t); n1, l1 = nrm(*[v if x == u else x for x in t])
+            if l1 < 1e-12 or n0 @ n1 < .3 * l0 * l1: ok = False; break
+        if not ok: continue
+        if deg.get(u, 0):
+            for x in nb(u):
+                k = (min(u, x), max(u, x))
+                if k in feat:
+                    feat.discard(k)
+                    if x != v: feat.add((min(v, x), max(v, x)))
+        for i in sh:
+            dead[i] = True; alive -= 1
+            for x in T[i]: vt[x].discard(i)
+        for i in list(vt[u]): T[i] = [v if x == u else x for x in T[i]]; vt[v].add(i)
+        Q[v] = Q[v] + Q[u]; del vt[u]; del ver[u]; ver[v] += 1
+        for x in nb(v): push(x, v); push(v, x)
+    k = [i for i in range(len(T)) if not dead[i]]; return np.array([T[i] for i in k]), np.array(k)
 def edges(T): e = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); return e
 def boundary_loops(T):
     e = edges(T); k = {tuple(x) for x in e.tolist()}; nx = {a: b for a, b in k if (b, a) not in k}; out = []
