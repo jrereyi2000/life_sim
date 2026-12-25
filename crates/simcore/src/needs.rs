@@ -498,7 +498,7 @@ impl World {
         let other = NEEDS.iter().any(|n| {
             *n != need && *n as usize <= 2 && p.needs[n.i()] < 32.0 && d.act(a.order.act).auto.as_ref().is_some_and(|x| x.offers.get(n).copied().unwrap_or(0.0) >= 20.0)
         });
-        if other && a_source == Source::Auto && !(need == Need::Food && p.starving > 12.0) {
+        if other && a_source == Source::Auto && !(need == Need::Food && p.starving > 1.0) {
             return;
         }
         if self.autonomy_of(pid) == 0 {

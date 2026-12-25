@@ -104,8 +104,7 @@ impl World {
         let start = (hours[0] * 60.0) as i32;
         let now = minute(t) as i32;
         let school = d.careers[j.career.i()].kind == "school";
-        let shop = self.workplace(d, j.career);
-        let lead = d.tune("commute_minutes", 25.0) as i32 + self.trip_minutes(p.lot, shop);
+        let lead = self.lead(d, pid);
         let away = p.out;
         if away {
             return;
@@ -201,6 +200,18 @@ impl World {
                 self.buff(d, pid, d.buff("fired"), 0, "");
             }
         }
+    }
+
+    /// Minutes one leaves before work begins.
+    fn lead(&self, d: &Defs, pid: u32) -> i32 {
+        let p = self.p(pid);
+        let shop = p.job.as_ref().map(|j| self.workplace(d, j.career)).unwrap_or(0);
+        d.tune("commute_minutes", 25.0) as i32 + self.trip_minutes(p.lot, shop)
+    }
+
+    /// Too late to lie down again: the alarm has rung, or is about to.
+    pub fn time_to_rise(&self, d: &Defs, pid: u32) -> bool {
+        self.work_in(d, pid).is_some_and(|h| h < 1.7 || h < 4.0 && h * 60.0 <= (self.lead(d, pid) + 60) as f32)
     }
 
     /// Hours until their next shift begins today, if there is one still to come.

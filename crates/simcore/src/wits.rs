@@ -169,7 +169,7 @@ impl World {
 
     fn sleepiness(&self, d: &Defs, pid: u32, hour: f32) -> f32 {
         let since = (hour - self.bedtime(d, pid) + 24.0) % 24.0;
-        if self.work_in(d, pid).is_some_and(|h| h < 1.7) {
+        if self.time_to_rise(d, pid) {
             // Up now.
             0.01
         } else if since < 7.5 {
@@ -302,7 +302,10 @@ impl World {
             // One does not go out on somebody one has asked round.
             return 0.0;
         }
-        if (it.activity == d.activity("visit") || Some(act) == d.k.go_out) && self.party_soon(p.id, 2_700, 1_500) {
+        if (it.activity == d.activity("visit") || Some(act) == d.k.go_out) && (p.needs[2] < 22.0 || self.party_soon(p.id, 2_700, 1_500)) {
+            return 0.0;
+        }
+        if it.choices.strip_prefix("recipe:").is_some_and(|k| !self.can_shop(d, p.id, k)) {
             return 0.0;
         }
         if p.party == 0 && p.needs[0] > 30.0 && matches!(d.activities[it.activity.i()].id.as_str(), "eat" | "cook") && self.party_soon(p.id, 1_800, 1_500) {
@@ -357,6 +360,9 @@ impl World {
             x *= m.sleepy;
             if p.needs[1] < 7.0 {
                 x = x.max(1.2);
+            } else if p.needs[0] < 14.0 && p.stage > Stage::Toddler {
+                // Nobody sleeps well on an empty stomach.
+                x *= 0.2;
             }
         }
         if !au.skill.is_none() {
@@ -409,6 +415,10 @@ impl World {
             x *= 1.0 + 0.22 * m.mess.saturating_sub(1).min(9) as f32;
         }
         if p.avoid.iter().any(|a| a.0 == act && (a.1 == target.id()) && a.2 > self.tick) {
+            return 0.0;
+        }
+        let urgent = matches!(target, Target::Person(q) if au.for_them.keys().any(|n| *n != Need::Rest && self.p(q).needs[n.i()] < 25.0));
+        if self.just_did(act, target.id(), urgent) {
             return 0.0;
         }
         if !it.group.is_empty() && au.limit > 0 {

@@ -131,7 +131,9 @@ impl World {
         let Some(ci) = self.cache.iter().position(|c| c.lot == from.lot) else { return false };
         let nav = &self.cache[ci].nav;
         let Some(a) = nav.snap(from.l, from.p() - org, 1.3) else { return false };
-        let Some(b) = nav.snap(l, to - org, 0.6) else { return false };
+        // Something may stand right in the gate (old saves): then one squeezes past.
+        let gate = self.lot(from.lot).is_some_and(|x| x.gates.iter().chain([&x.gate]).any(|g| v2(g[0], g[1]).dist2(to - org) < 0.01));
+        let Some(b) = nav.snap(l, to - org, if gate { 1.5 } else { 0.6 }) else { return false };
         let Some(pts) = nav.path(&mut self.scratch, a, b, &crowd) else { return false };
         for (i, s) in pts.iter().enumerate() {
             // The first cell is where they already are, unless they must first step clear of furniture.

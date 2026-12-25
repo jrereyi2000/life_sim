@@ -141,6 +141,7 @@ impl World {
         for o in self.objects.iter_mut() {
             o.used.resize(d.obj(o.def).slots.len(), 0);
         }
+        self.tried.retain(|x| !x.act.is_none());
         for p in self.people.iter_mut() {
             p.traits.retain(|t| !t.is_none());
             p.buffs.retain(|b| !b.def.is_none());

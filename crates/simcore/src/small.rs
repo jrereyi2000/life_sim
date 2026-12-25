@@ -5,11 +5,16 @@ use crate::exec::Flow;
 use crate::keys::*;
 use crate::math::*;
 use crate::person::*;
-use crate::state::World;
+use crate::state::{Tried, World};
 use serde_json::json;
 
 /// What may be done with somebody small in one's arms.
 const WITH_ARMS_FULL: &[&str] = &["go_here", "go_home", "go_out", "visit", "panic", "settle_small", "pick_up_small", "put_to_bed", "put_down_small"];
+
+/// Ticks to leave it alone after so many tries in vain: 20 minutes, then 40, up to more than five hours.
+fn rest_after(n: u8) -> u32 {
+    200 << n.min(4) as u32
+}
 
 impl World {
     /// The small one in somebody's arms, 0 = none.
@@ -127,11 +132,35 @@ impl World {
         self.event(json!({"t": t, "k": "lifted", "who": b, "by": pid}));
     }
 
-    /// Time for a crib or a bed?
+    /// Time for a crib or a bed? Not for somebody wide awake, whatever the clock says.
     pub fn sleepy_time(&self, b: u32) -> bool {
         let q = self.p(b);
         let h = self.hour();
-        q.asleep || q.needs[1] < 40.0 || !(6.5..19.5).contains(&h)
+        q.asleep || q.needs[1] < 40.0 || !(6.5..19.5).contains(&h) && q.needs[1] < 82.0
+    }
+
+    /// Caring, cleaning and mending are done for a reason; called for again soon after, they did not help.
+    pub fn remember_try(&mut self, d: &Defs, act: ActKey, target: u32, started: u32) {
+        let kind = d.activities[d.act(act).activity.i()].id.as_str();
+        if target == 0 || !matches!(kind, "care" | "clean" | "repair") {
+            return;
+        }
+        let t = self.tick;
+        // Long enough ago to count as a new occasion.
+        self.tried.retain(|x| t - x.t < 7_200 || x.act == act && x.target == target);
+        match self.tried.iter_mut().find(|x| x.act == act && x.target == target) {
+            Some(x) => {
+                x.n = if started.saturating_sub(x.t) < 1_800 + rest_after(x.n) { (x.n + 1).min(4) } else { 0 };
+                x.t = t;
+            }
+            None => self.tried.push(Tried { act, target, t, n: 0 }),
+        }
+    }
+
+    /// Was this done a moment ago, by whomever, and is it too soon to try again? Each time in vain the wait doubles.
+    /// Hunger does not wait that long.
+    pub fn just_did(&self, act: ActKey, target: u32, urgent: bool) -> bool {
+        self.tried.iter().any(|x| x.act == act && x.target == target && self.tick - x.t < rest_after(if urgent { 0 } else { x.n }))
     }
 
     /// Step "seek_cot": find the crib or bed for the one in the arms and bind it to a role. Result 1 = found, 0 = a rug will do.
@@ -468,6 +497,9 @@ impl World {
     /// The baby needs somebody: whoever is free, or else the best rested, gets up.
     pub fn call_carer(&mut self, d: &Defs, baby: u32, what: &str) {
         let Some(act) = d.act_named(what) else { return };
+        if what == "put_to_bed" && self.just_did(act, baby, false) {
+            return;
+        }
         let b = self.p(baby);
         let Some(h) = self.homes.get(b.home) else { return };
         let mut best: Option<(f32, u32)> = None;

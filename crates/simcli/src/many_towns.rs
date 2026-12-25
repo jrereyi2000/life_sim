@@ -51,9 +51,14 @@ struct Town {
     love: Vec<i32>,
     like: Vec<i32>,
     save: usize,
+    /// How often one person did the same thing to the same target in one day.
+    again: BTreeMap<(u32, u64, String, u64), u32>,
 }
 
 fn one(d: &Arc<Defs>, seed: u64, days: u32, shuffle: bool) -> Town {
+    // AW_TRACE=5748,1109 prints what these people do.
+    let trace: Vec<u64> = std::env::var("AW_TRACE").unwrap_or_default().split(',').filter_map(|x| x.parse().ok()).collect();
+    let mut faults = std::collections::BTreeSet::new();
     let mut s = Sim::start(d.clone(), seed).unwrap();
     let mut o = Town { seed, ..Default::default() };
     if shuffle {
@@ -88,12 +93,26 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32, shuffle: bool) -> Town {
         }
         o.slow[[1.0, 2.0, 4.0, 8.0, 16.0].iter().position(|x| ms < *x).unwrap_or(5)] += 1;
         for e in std::mem::take(&mut s.w.events) {
+            if trace.contains(&e["who"].as_u64().unwrap_or(0)) && matches!(e["k"].as_str(), Some("start" | "failed" | "end")) {
+                let p = s.w.p(e["who"].as_u64().unwrap() as u32);
+                println!("{seed} day {} {} {} {} {}{} {:?} lot {} l{} {:.1},{:.1} home {}", day(s.w.tick), hhmm(s.w.tick), p.first, e["k"].as_str().unwrap(), e["act"].as_str().unwrap_or(""), if e["done"] == false { " (cut short)" } else { e["why"].as_str().unwrap_or("") }, p.needs.map(|n| n as i32), p.lot, p.l, p.x, p.z, s.w.home_lot(p.id));
+            }
+            if e["k"] == "failed" && e["why"] == "there is no way home" && trace.contains(&e["who"].as_u64().unwrap()) {
+                let lot = s.w.p(e["who"].as_u64().unwrap() as u32).lot;
+                println!("CROWD {:?}", s.w.people.iter().filter(|p| p.lot == lot && p.present()).map(|p| (p.first.clone(), p.id, p.x, p.z, p.l, p.posture, p.carrier, s.w.doing(d, p.id), p.walk.is_some())).collect::<Vec<_>>());
+                let g = s.w.lot(lot).unwrap().gate_world();
+                println!("GATE {g:?} {:?}", s.w.objects.iter().filter(|o| o.lot == lot && o.pos().dist(g) < 2.5).map(|o| (o.id, d.obj(o.def).id.clone(), o.x, o.z, o.level, o.rot)).collect::<Vec<_>>());
+                println!("LOT {:?} {:?}", s.w.lot(lot).map(|l| (l.name.clone(), l.kind.clone(), l.gate, l.x, l.z, l.w, l.d)), s.w.cache(lot).map(|c| (c.main, c.door, c.nav.links.len())));
+            }
             if let ("start" | "stop" | "failed" | "end", Some(w)) = (e["k"].as_str().unwrap_or(""), e["who"].as_u64()) {
                 let l = ring.entry(w).or_default();
                 l.push(format!("{} {} {}{}", hhmm(s.w.tick), e["k"].as_str().unwrap(), e["act"].as_str().unwrap_or(""), if e["done"] == false { " (cut short)" } else { "" }));
                 if l.len() > 40 {
                     l.remove(0);
                 }
+            }
+            if e["k"] == "start" && e["by"] != "player" && e["target"].as_u64().unwrap_or(0) != 0 && d.act_named(e["act"].as_str().unwrap_or("")).is_some_and(|a| d.act(a).activity != d.k.work) {
+                *o.again.entry((day(s.w.tick), e["who"].as_u64().unwrap_or(0), e["act"].as_str().unwrap_or("").into(), e["target"].as_u64().unwrap())).or_default() += 1;
             }
             if e["k"] == "start" && e["by"] == "auto" {
                 *lives.entry(e["who"].as_u64().unwrap_or(0) as u32).or_default().habits.entry(e["act"].as_str().unwrap_or("").into()).or_default() += 1;
@@ -149,6 +168,14 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32, shuffle: bool) -> Town {
         }
         if k % TICKS_PER_HOUR == 0 && o.audit.len() < 5 {
             o.audit.extend(s.w.audit(d));
+        }
+        if !trace.is_empty() && k % 100 == 0 {
+            for f in s.w.lots.iter().flat_map(|l| s.w.faults(d, l.id).into_iter().map(|f| (l.id, f))).map(|f| format!("{f:?}")) {
+                if !faults.contains(&f) {
+                    println!("{seed} FAULT day {} {} {f}", day(s.w.tick), hhmm(s.w.tick));
+                    faults.insert(f);
+                }
+            }
         }
         if k % TICKS_PER_DAY == 0 {
             o.pop.push(s.w.population());
@@ -267,6 +294,12 @@ pub fn run(d: Arc<Defs>, a: &Args) {
         for (k, v) in &t.deaths {
             *deaths.entry(k.clone()).or_default() += v;
         }
+    }
+    let mut again: Vec<_> = all.iter().flat_map(|t| t.again.iter().map(|(k, n)| (*n, t.seed, k))).filter(|x| x.0 >= 8).collect();
+    again.sort_by(|a, b| b.0.cmp(&a.0).then(a.cmp(b)));
+    println!("the same thing done to the same target 8 times or more in a day: {}", again.len());
+    for (n, seed, (day, who, act, target)) in again.iter().take(8) {
+        println!("  {n}x {act} on {target} by {who}, day {day}, seed {seed}");
     }
     let per = (n as f32 * days as f32).max(1.0);
     println!("deaths by cause: {deaths:?}");

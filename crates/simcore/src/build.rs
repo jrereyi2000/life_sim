@@ -301,6 +301,9 @@ impl World {
                 return Err("There is no floor under it".into());
             }
         }
+        if level == 0 && o.blocks() && l.gates.iter().chain([&l.gate]).any(|g| t.dist_to(d, org + v2(g[0], g[1])) < 0.55) {
+            return Err("That would stand in the way in from the street".into());
+        }
         let nav = &self.cache(lot).ok_or("There is no such lot")?.nav;
         let mut y = 0.0;
         match o.place {

@@ -98,8 +98,11 @@ impl World {
         let (act, target, src) = (a.order.act, a.order.target.id(), a.order.source);
         self.event(json!({"t": t, "k": "failed", "who": pid, "act": d.act(act).id, "why": why}));
         let p = self.pm(pid);
-        p.avoid.retain(|x| x.2 > t);
-        p.avoid.push((act, target, t + 600));
+        // What has failed twice running gets a longer rest.
+        p.avoid.retain(|x| x.2 + 1_200 > t);
+        let again = p.avoid.iter().any(|x| x.0 == act && x.1 == target);
+        p.avoid.retain(|x| x.0 != act || x.1 != target);
+        p.avoid.push((act, target, t + if again { 2_400 } else { 600 }));
         if src == Source::Player || src == Source::Mind {
             let text = format!("{} could not {}: {}", self.p(pid).first, d.act(act).name.to_lowercase(), why);
             self.notice("failed", pid, text);
@@ -265,6 +268,9 @@ impl World {
         if done {
             self.count.finished_actions += 1;
             self.after_action(d, pid, &a, minutes);
+            if a.order.source != Source::Player {
+                self.remember_try(d, a.order.act, a.order.target.id(), a.started);
+            }
         } else if it.resume && minutes > 8.0 {
             let p = self.pm(pid);
             p.unfinished.retain(|u| u.3 > t && u.0 != a.order.act);

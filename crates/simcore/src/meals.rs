@@ -47,6 +47,9 @@ impl World {
         let party = self.party_at(self.p(pid).lot).map(|p| (p.guests.len() + self.homes.get(p.home).map(|h| h.members.len()).unwrap_or(1)) as i32);
         let serves = if kind == "meal" { serves.max(party.unwrap_or(0).min(10)) } else { serves };
         let funds = self.home_of(pid).map(|h| h.funds + h.pantry).unwrap_or(0);
+        // When money is short, one cooks for fewer.
+        let least = list.iter().map(|k| d.recipes[k.i()].cost).min().unwrap_or(0).max(1);
+        let serves = if least * serves > funds { (funds / least).clamp(1, serves) } else { serves };
         let hour = meal_name(self.hour());
         let lv = self.p(pid).skill(d.skill("cooking"));
         let pick = match RecipeKey::find(&d.names, &choice).filter(|k| list.contains(k)) {
@@ -84,6 +87,12 @@ impl World {
         a.tries = serves as u8;
         self.event(json!({"t": self.tick, "k": "recipe", "who": pid, "recipe": r.id, "name": r.name, "serves": serves}));
         Flow::Next
+    }
+
+    /// Is there anything in the cupboard, or money for the simplest dish?
+    pub fn can_shop(&self, d: &Defs, pid: u32, kind: &str) -> bool {
+        let least = d.recipes.iter().filter(|r| r.level == 0 && r.kind == kind).map(|r| r.cost).min().unwrap_or(0);
+        self.home_of(pid).is_none_or(|h| h.funds + h.pantry >= least)
     }
 
     /// Decide how it turned out. Result: 1 fine, 2 burnt.

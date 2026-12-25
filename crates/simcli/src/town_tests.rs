@@ -493,6 +493,10 @@ fn love_by_order() {
     }
     ask_until(&mut s, a, b, "break_up", 8, |s| s.w.rel(a, b).unwrap().bond == Bond::Ex);
     // Who leaves the player's house is for the player to say.
+    if s.w.vacant_lots().is_empty() {
+        let other = s.w.homes.iter().find(|h| h.lot != 0 && h.id != s.w.p(a).home).unwrap().id;
+        cmd(&mut s, json!({"cmd":"move_out","home":other,"homeless":true}));
+    }
     cmd(&mut s, json!({"cmd":"split_household","people":[b],"lot":0,"name":""}));
     assert_ne!(s.w.p(a).home, s.w.p(b).home, "still under one roof");
     assert_eq!(s.w.count.more.get("divorces"), Some(&1));

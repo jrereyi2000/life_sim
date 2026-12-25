@@ -265,6 +265,16 @@ pub struct Notice {
     pub home: u32,
 }
 
+/// Something done to somebody or something unasked: whose turn it was does not matter, only that it was done.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Tried {
+    pub act: ActKey,
+    pub target: u32,
+    pub t: u32,
+    /// How often in a row it was called for again soon after.
+    pub n: u8,
+}
+
 #[derive(Default, Serialize, Deserialize)]
 pub struct World {
     pub version: u32,
@@ -305,6 +315,9 @@ pub struct World {
     pub decisions: Vec<crate::decide::Decision>,
     #[serde(default)]
     pub asked: Vec<(String, u32, u32, u32)>,
+    /// Caring and tidying done lately, so that nobody does in vain what was done a moment ago.
+    #[serde(default)]
+    pub tried: Vec<Tried>,
     pub count: Counters,
 
     /// What the last build command has spoilt.
