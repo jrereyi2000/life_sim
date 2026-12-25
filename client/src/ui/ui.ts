@@ -30,7 +30,7 @@ function aboutThing(t: ThingQ, tags: string[]): string[] {
   return out;
 }
 /** pictures for what the sim makes them do */
-const DUTY: Record<string, string> = { go_to_work: 'briefcase', go_to_school: 'book', go_home: 'home', travel: 'walk', go: 'walk', go_here: 'walk' };
+const DUTY: Record<string, string> = { go_to_work: 'briefcase', go_to_school: 'book', go_home: 'home', travel: 'walk', go: 'walk', go_here: 'walk', work_serve: 'coffee', work_espresso: 'coffee', work_shelf: 'box', work_patient: 'heart', work_teach: 'book', work_board: 'pencil', work_files: 'paper', work_desk: 'computer', work_bench: 'hammer', work_easel: 'paint', work_train: 'sport', work_sing: 'music', work_kitchen: 'pot', work_books: 'book', work_coach: 'sport', work_piano: 'piano', listen: 'ear', answer_door: 'door', phone_up: 'phone', pick_up_small: 'baby', settle_small: 'baby', collapse: 'moon', join_chess: 'chess', carry_home: 'basket', give_present: 'gift', lunch_break: 'fork', sit_in_class: 'book', gather_round: 'people', take_vows: 'ring', slip_away: 'moon', plead: 'heart', mourn_together: 'moon', panic: 'bolt' };
 interface Bubble { e: HTMLElement; who: number; until: number; born: number; w?: number; h?: number; up?: number; on?: boolean }
 
 export class UI {
