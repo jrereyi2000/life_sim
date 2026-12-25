@@ -8,6 +8,8 @@ use std::sync::Arc;
 
 mod soak;
 mod test_room;
+#[cfg(test)]
+mod tests;
 
 /// All of data/ as one JSON object, exactly as the client builds it.
 pub fn bundle(data: &Path, world: &str) -> Result<Value, String> {

@@ -84,10 +84,16 @@ impl World {
         .into()
     }
 
+    pub fn both_grown(&self, a: u32, b: u32) -> bool {
+        [a, b].iter().all(|p| self.people.get(*p).is_some_and(|p| p.stage.grown()))
+    }
+
     pub fn befriend(&mut self, d: &Defs, a: u32, b: u32, friend: f32, romance: f32) {
         if friend == 0.0 && romance == 0.0 {
             return;
         }
+        // Love is for grown-ups; the data already says so, this makes sure.
+        let romance = if self.both_grown(a, b) { romance } else { 0.0 };
         let before = self.label(a, b);
         let r = self.rel_mut(a, b);
         // The last stretch to either end is the hardest.

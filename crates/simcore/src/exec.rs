@@ -477,8 +477,11 @@ impl World {
                     let t2 = if a_item_target(d, *act) { Target::Item(self.last_item(pid)) } else { target };
                     // What follows never outranks what the player asked for next.
                     let o = Order { id, act: *act, target: t2, source: if src == Source::Player { Source::Auto } else { src }, ..Default::default() };
+                    // The player's waiting orders go before tidying up.
                     let n = self.pm(pid);
-                    n.queue.insert(0, o);
+                    if !(*tidy && n.queue.iter().any(|q| q.source == Source::Player)) {
+                        n.queue.insert(0, o);
+                    }
                 }
                 Flow::Next
             }

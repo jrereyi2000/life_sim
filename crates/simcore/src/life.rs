@@ -79,6 +79,9 @@ impl World {
 
     /// Two grown-ups decide to have a child: a pregnancy if that is possible for them, else adoption.
     pub fn try_for_baby(&mut self, d: &Defs, a: u32, b: u32) {
+        if !self.both_grown(a, b) || self.kinship(a, b).is_some() {
+            return;
+        }
         let home = self.p(a).home;
         if self.p(b).home != home || self.homes.get(home).is_none_or(|h| h.members.len() >= 8) {
             return;

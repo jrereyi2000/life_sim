@@ -234,6 +234,9 @@ impl World {
             let (Some(a), Some(b)) = (ids.get(t.between[0]).copied(), ids.get(t.between[1]).copied()) else {
                 return Err(format!("household \"{}\": a tie names a person who is not there", h.name));
             };
+            if (t.romance > 0.0 || t.bond != Bond::None) && !self.both_grown(a, b) {
+                return Err(format!("household \"{}\": love is for grown-ups", h.name));
+            }
             let r = self.rel_mut(a, b);
             (r.friend, r.romance, r.bond) = (t.friend, t.romance, t.bond);
             r.kissed = matches!(t.bond, Bond::Dating | Bond::Engaged | Bond::Married);

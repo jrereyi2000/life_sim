@@ -601,7 +601,7 @@ impl World {
 
     /// Set-up shortcuts for tests, tools and cheats.
     fn debug(&mut self, d: &Defs, what: &str, pid: u32, home: u32, key: &str, v: f32) -> Result<Value, String> {
-        if pid != 0 {
+        if pid != 0 || ["need", "skill", "moodlet", "birthday", "die", "due", "friend", "romance", "break"].contains(&what) {
             self.alive(pid)?;
         }
         match what {
@@ -623,6 +623,9 @@ impl World {
             "die" => self.die(d, pid, if key.is_empty() { "old age" } else { key }),
             "due" => {
                 let other = self.p(pid).partner;
+                if other == 0 {
+                    return Err("There is no partner".into());
+                }
                 self.try_for_baby(d, pid, other);
                 let t = self.tick;
                 for q in [pid, other] {
@@ -636,6 +639,9 @@ impl World {
             "friend" | "romance" => {
                 let to: u32 = key.parse().map_err(|_| "key must be the other person's id")?;
                 self.alive(to)?;
+                if what == "romance" && !self.both_grown(pid, to) {
+                    return Err("Only between grown-ups".into());
+                }
                 let r = self.rel_mut(pid, to);
                 if what == "friend" {
                     r.friend = v;
