@@ -234,6 +234,9 @@ pub struct InteractionDef {
     /// Usable although the object is broken, dirty or unpowered.
     #[serde(default)]
     pub anyway: bool,
+    /// Works without power: bread does not need a plug.
+    #[serde(default)]
+    pub cold: bool,
     #[serde(default)]
     pub roles: BTreeMap<String, RoleDef>,
     pub steps: Vec<StepDef>,

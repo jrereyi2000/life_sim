@@ -106,7 +106,7 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32, shuffle: bool) -> Town {
                 let p = s.w.p(id);
                 o.hungry = o.hungry.max(p.starving);
                 if p.starving > 5.0 && h % 3 == 0 && k % 600 == 0 && o.famished.len() < 8 {
-                    o.famished.push(format!("day {} {h} h: {} ({}, {}) {:.0} h without food, {} at {place}, money {}, autonomy {}, dying {}", day(s.w.tick), p.first, p.stage.id(), p.home, p.starving, s.w.doing(d, id), s.w.home_of(id).map(|h| h.funds).unwrap_or(0), s.w.autonomy_of(id), p.dying));
+                    o.famished.push(format!("day {} {h} h: {} ({}, {}) {:.0} h without food, {} at {place}, money {}, autonomy {}, kitchen {}, offers {}", day(s.w.tick), p.first, p.stage.id(), p.home, p.starving, s.w.doing(d, id), s.w.home_of(id).map(|h| h.funds).unwrap_or(0), s.w.autonomy_of(id), kitchen(&s, id), s.w.offers(d, id, 5).iter().map(|o| format!("{} {:.2}", d.act(o.act).id, o.score)).collect::<Vec<_>>().join(" ")));
                 }
                 let l = lives.entry(id).or_default();
                 l.samples += 1;
@@ -162,6 +162,19 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32, shuffle: bool) -> Town {
     }
     o.save = s.save().len();
     o
+}
+
+/// What a hungry person has to cook on, and in what state.
+fn kitchen(s: &Sim, id: u32) -> String {
+    let home = s.w.home_lot(id);
+    s.w.objects
+        .iter()
+        .filter(|o| o.lot == home && ["fridge", "stove"].iter().any(|t| s.d.obj(o.def).has(s.d.tag(t))))
+        .map(|o| {
+            format!("{}{}{}", s.d.obj(o.def).id, if o.broken { " broken" } else { "" }, if o.fire > 0.0 { " burning" } else { "" })
+        })
+        .collect::<Vec<_>>()
+        .join("+")
 }
 
 /// Interactions people do with themselves alone: the quirks one sees.

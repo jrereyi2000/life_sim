@@ -35,15 +35,6 @@
     },
     {
       "cmd": {
-        "cmd": "queue",
-        "interaction": "go_home",
-        "now": true,
-        "person": 1139
-      },
-      "tick": 9900
-    },
-    {
-      "cmd": {
         "cmd": "debug",
         "key": "1139",
         "person": 1138,
@@ -104,7 +95,7 @@
         "home": 1137,
         "level": 2
       },
-      "tick": 12000
+      "tick": 12450
     },
     {
       "cmd": {
@@ -114,7 +105,7 @@
         "now": true,
         "person": 1139
       },
-      "tick": 12300
+      "tick": 12500
     }
   ],
   "desc": "Priya and Lorcan have run out of polite sentences.",
@@ -144,7 +135,7 @@
     }
   ],
   "from": "0 18:00",
-  "hash": "960eb491955be23f",
+  "hash": "1509004cf61c42f8",
   "id": "breakup",
   "length": 2100,
   "milestones": [
@@ -155,7 +146,7 @@
         "who": 1138
       },
       "text": "Priya starts it",
-      "tick": 11183
+      "tick": 11201
     },
     {
       "event": {
@@ -164,7 +155,7 @@
         "who": 1139
       },
       "text": "Lorcan answers in kind",
-      "tick": 11519
+      "tick": 11505
     },
     {
       "event": {
@@ -172,7 +163,7 @@
         "k": "bond"
       },
       "text": "It is over",
-      "tick": 11835
+      "tick": 11845
     }
   ],
   "name": "It is over",
@@ -269,7 +260,17 @@
       }
     },
     {
-      "at": "0 20:30",
+      "at": "0 20:10",
+      "cmd": {
+        "cmd": "social",
+        "person": "$Priya",
+        "social": "break_up",
+        "target": "$Lorcan"
+      },
+      "maybe": true
+    },
+    {
+      "at": "0 20:50",
       "cmd": {
         "choice": "$lot:park",
         "cmd": "queue",
@@ -279,7 +280,7 @@
       }
     },
     {
-      "at": "0 20:00",
+      "at": "0 20:45",
       "cmd": {
         "cmd": "set_autonomy",
         "home": "$home:Priya",

@@ -81,7 +81,10 @@ impl World {
                     return Err("Built for somebody much smaller".into());
                 }
                 if !it.anyway {
-                    self.usable(d, o)?;
+                    match self.usable(d, o) {
+                        Err(why) if it.cold && why.starts_with("The power") => {}
+                        r => r?,
+                    }
                 }
                 self.may_use(d, pid, o)?;
                 if let Some(want) = World::target_want(it) {

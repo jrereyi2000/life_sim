@@ -549,3 +549,10 @@ fn switches_are_obeyed() {
         assert_eq!(s.w.p(id).home, h, "{} moved", s.w.p(id).first);
     }
 }
+
+/// Can one tell who somebody is by watching: what they do, what they say, where and with whom? Moods do not count.
+#[test]
+fn traits_can_be_read() {
+    let (avg, text) = crate::many_towns::readability(&defs(), 9, 16);
+    assert!(avg > 0.7, "{text}");
+}

@@ -209,6 +209,9 @@ impl World {
         let Some(c) = self.convs.remove(id) else { return };
         let tone = tone_label(&c.tone);
         for m in &c.members {
+            for (s, to) in &m.asked {
+                self.ask_again(d, m.id, *to, *s);
+            }
             if self.p(m.id).conv == id {
                 self.pm(m.id).conv = 0;
                 let t = self.tick;
@@ -380,6 +383,7 @@ impl World {
         let (me, to, social, ordered) = if let Some((me, s, to)) = asked {
             if !c.members.iter().any(|m| m.id == to) {
                 self.pop_asked(id, me);
+                self.ask_again(d, me, to, s);
                 self.convs.get_mut(id).unwrap().until = t + 2;
                 return;
             }
@@ -469,6 +473,17 @@ impl World {
         let c = self.convs.get_mut(id).unwrap();
         c.phase = 1;
         c.until = t + dur + 2;
+    }
+
+    /// The other one got away before it was said: go after them.
+    fn ask_again(&mut self, d: &Defs, me: u32, to: u32, social: SocialKey) {
+        let Some(act) = d.act_named("chat") else { return };
+        if self.people.get(to).is_none_or(|q| q.dead) || self.p(me).dead {
+            return;
+        }
+        let id = self.new_id();
+        let expires = self.tick + 900;
+        self.pm(me).queue.push(Order { id, act, target: Target::Person(to), source: Source::Player, social, expires, ..Default::default() });
     }
 
     fn pop_asked(&mut self, conv: u32, who: u32) {

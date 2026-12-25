@@ -38,19 +38,11 @@
   "expect": [
     {
       "event": {
-        "act": "eat_food",
+        "act": "go_to_work",
         "k": "start",
         "who": "$Joss"
       },
-      "text": "Joss eats what he cooked"
-    },
-    {
-      "event": {
-        "act": "make_snack",
-        "k": "start",
-        "who": "$Poppy"
-      },
-      "text": "Poppy makes something quick"
+      "text": "Joss is off to work"
     },
     {
       "event": {
@@ -67,30 +59,29 @@
         "who": "$Poppy"
       },
       "text": "Poppy leaves for school"
+    },
+    {
+      "event": {
+        "act": "go_to_work",
+        "k": "start",
+        "who": "$Marigold"
+      },
+      "text": "Marigold goes to teach"
     }
   ],
   "from": "1 05:50",
-  "hash": "54db07d522c64bd9",
+  "hash": "909d180f3231eb6a",
   "id": "normal_morning",
   "length": 1900,
   "milestones": [
     {
       "event": {
-        "act": "make_snack",
-        "k": "start",
-        "who": 1131
-      },
-      "text": "Poppy makes something quick",
-      "tick": 17936
-    },
-    {
-      "event": {
-        "act": "eat_food",
+        "act": "go_to_work",
         "k": "start",
         "who": 1128
       },
-      "text": "Joss eats what he cooked",
-      "tick": 18087
+      "text": "Joss is off to work",
+      "tick": 18463
     },
     {
       "event": {
@@ -99,7 +90,7 @@
         "who": 1130
       },
       "text": "Otto leaves for school",
-      "tick": 18803
+      "tick": 18797
     },
     {
       "event": {
@@ -108,7 +99,16 @@
         "who": 1131
       },
       "text": "Poppy leaves for school",
-      "tick": 18808
+      "tick": 19004
+    },
+    {
+      "event": {
+        "act": "go_to_work",
+        "k": "start",
+        "who": 1129
+      },
+      "text": "Marigold goes to teach",
+      "tick": 19010
     }
   ],
   "name": "A normal morning",

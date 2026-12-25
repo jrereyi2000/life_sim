@@ -77,6 +77,11 @@ impl World {
             return;
         }
         let days = (t - h.bills.since) as f32 / TICKS_PER_DAY as f32;
+        // Neighbours post their cheques themselves, sooner or later.
+        if days >= 2.0 && id != self.settings.active && h.funds >= h.bills.due + 20 {
+            let _ = self.pay_bills(d, id);
+            return;
+        }
         let want = if days >= d.tune("plan_days", 10.0) {
             4
         } else if days >= d.tune("water_days", 7.0) {

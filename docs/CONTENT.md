@@ -38,7 +38,7 @@ Every file is a list `[{"id": ...}, ...]` (except `tuning`, `names`, `texts`). I
  "auto":{"offers":{"fun":30},"base":0.03,"hours":[[22,8,0.1]],"moods":{"inspired":1.6},"traits":{"musical":3},"cooldown":120,"skill":"music"}}
 ```
 - `on`: `{"tag":...}` objects, `{"item":...}` loose things, `"person"`, `"me"`, `"broken"`. A new object with the tag gets the interaction at once.
-- `ages` default: teen and older. `private`: others keep out of the room. `anyway`: works on broken or dirty objects. `hidden`: never in menus. `choices`: `recipe:meal` or `career`.
+- `ages` default: teen and older. `private`: others keep out of the room. `anyway`: works on broken or dirty objects. `cold`: works without power. `hidden`: never in menus. `choices`: `recipe:meal` or `career`.
 - `roles`: further objects found nearby. `slot` a slot id or kind, `"near"` = stand beside it. `later` = a call step picks it. `table` = seat with a free place at a table.
 - `auto`: left out = nobody does it unasked. `offers` = promised gain per need; `for_them` = for the person cared for; `base` = pull without need; `hours` `[from, to, factor]`, first match counts; `only_below`; `limit` per household and `group`. Typical `base`: 0.02 to 0.1 for hobbies, 0.2 to 0.4 for chores.
 
