@@ -64,6 +64,11 @@ impl World {
             CondKind::HasTag { tag } => self.cache(p.lot).is_some_and(|c| !c.tagged(*tag).is_empty()),
             CondKind::Job { has } => p.job.is_some() == *has,
             CondKind::Homework { due } => p.job.as_ref().is_some_and(|j| j.homework > 0.0) == *due,
+            CondKind::SomebodyIn { is } => {
+                self.homes.iter().any(|h| {
+                    h.lot != 0 && h.lot != p.lot && h.id != p.home && h.members.iter().any(|m| self.people.get(*m).is_some_and(|q| q.present() && q.lot == h.lot && !q.asleep && !q.stage.small()))
+                }) == *is
+            }
             CondKind::AtHome { is } => (p.lot != 0 && self.home_lot(pid) == p.lot) == *is,
             CondKind::Indoors { is } => !self.outside(p.lot, self.person_room(pid)) == *is,
             CondKind::BillsDue { is } => self.home_of(pid).is_some_and(|h| h.bills.due > 0) == *is,
@@ -159,6 +164,7 @@ impl World {
             CondKind::Job { has: true } => "Needs a job first".into(),
             CondKind::Job { has: false } => format!("{} has a job already", p.first),
             CondKind::Homework { .. } => "No homework to do".into(),
+            CondKind::SomebodyIn { .. } => "Nobody is at home anywhere".into(),
             CondKind::AtHome { is: true } => "Only at home".into(),
             CondKind::AtHome { .. } => "Not at home".into(),
             CondKind::Indoors { is: true } => "Only indoors".into(),

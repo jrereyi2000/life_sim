@@ -61,7 +61,8 @@ fn data_dir(a: &Args) -> PathBuf {
 const HELP: &str = "simcli <command> [--data DIR] [--world NAME] [--seed N]
   check                         read all data and report mistakes
   bundle OUT.json               write the data bundle
-  watch  --days D [--talk] [--needs] [--who NAME] [--quiet]   print what everybody does
+  watch  --days D [--talk] [--needs] [--who NAME] [--quiet] [--family]   print what everybody does
+                                (--family: the random family of soak seed N)
   hash   --days D               state hashes at fixed ticks (compare with tools/wasm_hash.mjs)
   save   OUT.json --days D      run and write a save file
   ask    JSON [--days D]        run, then answer a query
@@ -103,7 +104,7 @@ fn run(cmd: &str, a: &Args) -> Result<(), String> {
                 }
             }
         }
-        "watch" => watch(Sim::start(d, seed)?, a, days),
+        "watch" => watch(if a.has("family") { soak::family(&d, seed) } else { Sim::start(d, seed)? }, a, days),
         "hash" => {
             let mut s = Sim::start(d, seed)?;
             for i in 1..=(days * 8.0) as u32 {
@@ -117,7 +118,7 @@ fn run(cmd: &str, a: &Args) -> Result<(), String> {
             std::fs::write(a.0.get(1).ok_or("where to?")?, s.save()).map_err(|e| e.to_string())?;
         }
         "ask" => {
-            let mut s = Sim::start(d, seed)?;
+            let mut s = if a.has("family") { soak::family(&d, seed) } else { Sim::start(d, seed)? };
             s.step((days * TICKS_PER_DAY as f64) as u32);
             let q = a.0.get(1).ok_or("what?")?;
             println!("{}", if q == "snapshot" { s.snapshot() } else { serde_json::to_string_pretty(&s.query(q)?).unwrap() });
@@ -159,7 +160,10 @@ fn watch(mut s: Sim, a: &Args, days: f64) {
                     let needs = if a.has("needs") { format!("  {:?} {}", p.needs.map(|n| n as i32), s.d.moods[p.mood.i()].id) } else { String::new() };
                     format!("{:<8} {} [{}]{}{}", who, e["doing"].as_str().unwrap(), e["by"].as_str().unwrap_or(""), target.map(|t| format!(" @ {t}")).unwrap_or_default(), needs)
                 }
-                "failed" => format!("{:<8} !!! {}: {}", who, e["act"].as_str().unwrap(), e["why"].as_str().unwrap()),
+                "failed" => {
+                    let p = s.w.p(e["who"].as_u64().unwrap() as u32);
+                    format!("{:<8} !!! {}: {} (at {:.1},{:.1} {:?})", who, e["act"].as_str().unwrap(), e["why"].as_str().unwrap(), p.x, p.z, p.posture)
+                }
                 "end" if e["done"] == false => format!("{:<8} ... stopped: {}", who, e["act"].as_str().unwrap()),
                 "say" if talk => format!("{:<8}   \"{}\" ({}{})", who, e["text"].as_str().unwrap(), e["social"].as_str().unwrap(), if e["reply"] == true { if e["landed"] == true { " +" } else { " -" } } else { "" }),
                 "notice" => format!("  ** {}", e["text"].as_str().unwrap()),
@@ -180,7 +184,7 @@ fn watch(mut s: Sim, a: &Args, days: f64) {
         let mut use_: Vec<(u32, &str)> = p.time_use.iter().enumerate().map(|(i, m)| (*m, s.d.activities[i].id.as_str())).filter(|x| x.0 > 0).collect();
         use_.sort_by(|a, b| b.cmp(a));
         let l: Vec<String> = use_.iter().map(|(m, n)| format!("{n} {:.1}", *m as f64 / 60.0 / days)).collect();
-        println!("{} needs {:?} {} | h/day: {}", p.first, p.needs.map(|n| n as i32), s.d.moods[p.mood.i()].id, l.join(", "));
+        println!("{} ({} {}) needs {:?} {} | h/day: {}", p.first, p.stage.id(), p.traits.iter().map(|t| s.d.traits[t.i()].id.as_str()).collect::<Vec<_>>().join(" "), p.needs.map(|n| n as i32), s.d.moods[p.mood.i()].id, l.join(", "));
     }
     println!("{}", serde_json::to_string(&s.w.count).unwrap());
     for h in s.w.homes.iter() {

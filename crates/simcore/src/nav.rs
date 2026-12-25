@@ -263,6 +263,10 @@ impl Nav {
 
     /// Nearest free cell to a point from which one can step to it without passing through a wall.
     pub fn snap(&self, l: u8, p: V2, reach: f32) -> Option<usize> {
+        self.snap_in(l, p, reach, 0)
+    }
+    /// Nearest free cell, in one connected area unless that is 0.
+    pub fn snap_in(&self, l: u8, p: V2, reach: f32, area: u16) -> Option<usize> {
         let r = (reach / CELL) as i32 + 1;
         let (cx, cz) = ((p.x / CELL).floor() as i32, (p.z / CELL).floor() as i32);
         let mut best: Option<(f32, usize)> = None;
@@ -272,7 +276,7 @@ impl Nav {
         for z in (cz - r).max(0)..=(cz + r).min(self.d as i32 - 1) {
             for x in (cx - r).max(0)..=(cx + r).min(self.w as i32 - 1) {
                 let i = l as usize * self.w * self.d + z as usize * self.w + x as usize;
-                if self.cells[i] & BLOCKED != 0 {
+                if self.cells[i] & BLOCKED != 0 || (area != 0 && self.area[i] != area) {
                     continue;
                 }
                 let c = centre(x as usize, z as usize);

@@ -626,7 +626,7 @@ impl World {
             1 => {
                 let o = self.objects.get(obj).unwrap();
                 let (lot, l, at) = (o.lot, o.level, o.pos());
-                let reach = d.obj(o.def).half().len() + 0.6;
+                let reach = d.obj(o.def).half().len() + 1.0;
                 let Some(dest) = self.stand_by(pid, lot, l, at, reach) else {
                     return Flow::Fail("there is no way to it".into());
                 };
@@ -649,11 +649,8 @@ impl World {
     pub fn stand_by(&self, pid: u32, lot: u32, l: u8, at: V2, reach: f32) -> Option<Dest> {
         let c = self.cache(lot)?;
         let org = self.lot(lot)?.origin();
-        let cell = c.nav.snap(l, at - org, reach)?;
         let area = if self.people.get(pid).is_some_and(|p| p.lot == lot) { self.area_of(pid) } else { 0 };
-        if area != 0 && c.nav.area[cell] != area {
-            return None;
-        }
+        let cell = c.nav.snap_in(l, at - org, reach, area)?;
         let q = c.nav.spot(cell).p + org;
         Some(Dest { lot, l, near: q, end: q })
     }

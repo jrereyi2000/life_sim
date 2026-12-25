@@ -137,6 +137,7 @@ impl World {
         let lot = self.p(pid).lot;
         let mut spots: Vec<(u32, u8, u8)> = vec![];
         if table != 0 {
+            self.clear_table(d, table);
             for (_, _, places) in self.dining_seats(d, lot) {
                 if let Some(p) = places.iter().find(|p| p.0 == table && self.point_free(p.0, p.1, p.2) && !spots.contains(p)) {
                     spots.push(*p);
@@ -177,6 +178,27 @@ impl World {
             self.write_diary(pid, 2, format!("Made {} today. It was, frankly, excellent.", name.to_lowercase()));
         }
         Flow::Next
+    }
+
+    /// Old plates make room for new ones: they land on the floor beside the table.
+    fn clear_table(&mut self, d: &Defs, table: u32) {
+        let old: Vec<u32> = self
+            .items_on(table)
+            .filter(|i| i.claim == 0 && !d.item(i.def).tags.contains(&d.k.tag_food) && d.item(i.def).mess > 0.0)
+            .map(|i| i.id)
+            .collect();
+        if old.len() < 3 {
+            return;
+        }
+        let o = self.objects.get(table).unwrap();
+        let (lot, level, at) = (o.lot, o.level, o.pos());
+        let org = self.lot(lot).unwrap().origin();
+        for (k, id) in old.into_iter().enumerate() {
+            let side = at + crate::math::forward(k as f32 * 2.1) * 1.0;
+            let cell = self.cache(lot).and_then(|c| c.nav.snap_in(level, side - org, 1.4, c.main).map(|i| c.nav.spot(i).p + org));
+            let q = cell.unwrap_or(side);
+            self.place_item(id, ItemLoc::Floor { lot, level, x: q.x, z: q.z });
+        }
     }
 
     /// Dinner is ready: everyone hungry at home comes, each to a plate of their own.

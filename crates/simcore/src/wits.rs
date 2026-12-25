@@ -24,6 +24,8 @@ struct Mind<'a> {
     at_home: bool,
     /// Multiplier for going to bed now.
     sleepy: f32,
+    /// Dirty dishes and rubbish lying about here.
+    mess: usize,
 }
 
 /// 0 for a full meter, about 1 at half, rising steeply when nearly empty.
@@ -114,6 +116,7 @@ impl World {
             level: self.autonomy_of(pid),
             at_home: p.lot != 0 && self.home_lot(pid) == p.lot,
             sleepy: self.sleepiness(d, pid, hour),
+            mess: self.items.iter().filter(|i| i.lot == p.lot && d.item(i.def).mess > 0.0 && !matches!(i.loc, ItemLoc::Hand(_))).count(),
         }
     }
 
@@ -298,18 +301,30 @@ impl World {
         }
         // Variety and patience.
         let act_def = &d.activities[it.activity.i()];
+        let (mut first, mut today) = (true, 0);
         for r in p.recent.iter().rev() {
             let ago = (self.tick - r.t) as f32 / 10.0;
-            if r.act == act && ago < au.cooldown {
-                return 0.0;
+            if r.act == act {
+                if ago < au.cooldown {
+                    return 0.0;
+                }
+                today += (ago < 900.0) as u32;
             }
-            if r.activity == it.activity && act_def.stale > 0.0 {
+            if first && r.activity == it.activity && act_def.stale > 0.0 {
+                first = false;
                 let k = ago / (act_def.stale * 60.0);
                 if k < 1.0 {
                     x *= 0.22 + 0.78 * k;
                 }
-                break;
             }
+        }
+        if act_def.stale > 0.0 {
+            // The third time in a day is never as good as the first.
+            x /= 1.0 + 0.3 * today as f32;
+        }
+        if matches!(target, Target::Item(_)) && act_def.id == "clean" {
+            // One plate can wait; eight plates are a situation.
+            x *= 1.0 + 0.22 * m.mess.saturating_sub(1).min(9) as f32;
         }
         if p.avoid.iter().any(|a| a.0 == act && (a.1 == target.id()) && a.2 > self.tick) {
             return 0.0;
