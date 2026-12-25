@@ -107,7 +107,7 @@ def scalp(d, extra=0.):
 def hairline(P):
     """signed distance-like field: > 0 on the hairy scalp"""
     x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]; fr = np.interp(x, [0, .025, .042, .056, .066, .08], [1.7765, 1.779, 1.774, 1.757, 1.728, 1.712]); bk = np.interp(z, [-.10, -.07, -.045, -.022, -.004, .012, .035, .06], [1.634, 1.634, 1.648, 1.672, 1.727, 1.728, 1.722, 1.75]); t = ss(.0, .045, z); line = bk * (1 - t) + fr * t; return y - line
-def cap(off=.004, grow=0., rag=.004, bald=None):
+def cap(off=.004, grow=0., rag=.0012, bald=None):
     f = hairline(SV) + grow + rag * np.sin(SV[:, 0] * 900) * np.sin(SV[:, 2] * 800 + SV[:, 1] * 500); f = np.where(SV[:, 1] < 1.6, -1, f); f = np.minimum(f, bald(SV)) if bald else f; m = shell(f, off if callable(off) else (lambda P: np.maximum(.0018, np.full(len(P), off) * ss(-.004, .012, hairline(P) + grow))), 1, .0008); m.set(tip=0, shade=.62, solid=1, id=.5); m.cap = True; return m
 def strands(roots, guide, width, segs=8, seed=0, curve=.25, tipw=.25, normal_mix=.55, shade=None):
     """hair cards. guide(root point (n,3), u in 0..1, rng dict) -> (n, segs+1, 3) path; card faces away from the head"""

@@ -117,7 +117,7 @@ floor_ = lambda d, q: smax(d, -q[:, 1] + .0005, .004); sole = lambda q, t=.018, 
 low = lambda q, a=.075, b=.050: q[:, 1] - np.interp(q[:, 2], [-.08, -.03, .03, .07, .12], [a, a - .010, b + .006, b + .004, .07])
 shoe('sneakers', lambda q: smin(floor_(smax(last(q, .001), q[:, 1] - np.interp(q[:, 2], [-.09, -.03, .05, .09], [.088, .078, .082, .06]), .006), q), sole(q, .024, .006), .003), zone=[under(.022)], hide=(FQ[:, 1] < .062) & FOOT)
 shoe('boots', lambda q: smin(smin(floor_(last(q, .002), q), cone(q, (.089, .06, -.036), (.095, .215, -.040), .047, .056), .03), sole(q, .024, .005), .003) if True else 0, y1=.27, tris=760, zone=[under(.022)], hide=(Y < .19) & FOOT)
-if False: pass
+shoe('boots_low', lambda q: smin(smax(smin(floor_(last(q, .002), q), cone(q, (.089, .06, -.036), (.093, .13, -.038), .043, .043), .03), q[:, 1] - .125, .004), sole(q, .024, .005), .003), y1=.17, tris=620, zone=[under(.022)], hide=(Y < .10) & FOOT)   # under trousers
 shoe('loafers', lambda q: smin(floor_(smax(last(q, -.001, .004), low(q, .072, .044), .004), q), sole(q, .016, .003, .004), .003), zone=[under(.013)], hide=((FQ[:, 2] > .085) | (FQ[:, 1] < .035)) & FOOT, rough=.35)
 shoe('heels', lambda q: smin(floor_(smax(last(q, -.004, .010), low(q, .066, .034), .003), q), sole(q, .010, -.001, .010), .003), zone=[under(.008)], hide=((FQ[:, 2] > .095) | (FQ[:, 1] < .028)) & FOOT, rough=.25)
 shoe('slippers', lambda q: smin(smax(floor_(last(q, .004), q), .035 - q[:, 2], .006), sole(q, .018, .005), .004), zone=[under(.014)], hide=((FQ[:, 2] > .070) & (FQ[:, 1] < .2)) & FOOT, rough=.95)

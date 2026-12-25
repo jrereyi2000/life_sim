@@ -154,7 +154,8 @@ export class Person3D {
     for (const x of ['r', 'l'] as const) {
       const o = (x === 'r' ? s.heldR : s.heldL) ?? null, G = this.held[x]; if (o !== this.heldObj[x]) { const was = this.heldObj[x]; if (was && was.parent === G) G.remove(was); if (o) G.add(o); this.heldObj[x] = o; } if (!o) continue;
       const i = rig.ix['prop_' + x], e = o.userData.extras ?? o.userData, grip = e.grip as number[] | undefined, nm = o.name || o.userData.model || '', level = !!grip && !/^(mug|glass|coffee|guitar|book|phone|knife|fork|spoon)/.test(nm) || BIG.test(nm);
-      if (level) { const sd = x === 'r' ? 1 : -1, r = grip ? Math.min(.16, Math.hypot(grip[0], grip[2])) : .1; M.makeTranslation(P[i * 3] + sd * r * .8, P[i * 3 + 1] + (name === 'walk_carry' || this.carry[x] > .5 ? .03 : -.02), P[i * 3 + 2] + .03); }
+      if (nm === 'baby' && name === 'comfort_baby') { const l = rig.ix.prop_l * 3, r = rig.ix.prop_r * 3; M.makeRotationZ(.16); M.setPosition((P[l] + P[r]) / 2 + .05, (P[l + 1] + P[r + 1]) / 2 - .06, (P[l + 2] + P[r + 2]) / 2 - .075); } // cradled, head at the left elbow
+      else if (level) { const sd = x === 'r' ? 1 : -1, r = grip ? Math.min(.16, Math.hypot(grip[0], grip[2])) : .1; M.makeTranslation(P[i * 3] + sd * r * .8, P[i * 3 + 1] + (name === 'walk_carry' || this.carry[x] > .5 ? .03 : -.02), P[i * 3 + 2] + .03); }
       else { M.compose(TV.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), TQ.set(Q[i * 4], Q[i * 4 + 1], Q[i * 4 + 2], Q[i * 4 + 3]), ONE); const g = grip ?? (/^(mug|glass|coffee)/.test(nm) ? [-.05, .05, 0] : [0, 0, 0]); M.multiply(M2.makeTranslation(-g[0], -g[1], -g[2])); }
       G.matrix.copy(M); G.matrixWorldNeedsUpdate = true;
     }

@@ -72,6 +72,7 @@ export function outfit(a0: Appearance, name: string, stage: string): Worn[] {
     case 'apron': put('tee', wh); put('chinos', dk); put('apron', a.top_color); put('sneakers', dk); break;
     default: if (a.dress && a.dress !== 'none') put(a.dress, tc, a.top_color2, a.pattern ?? 0); else { put(a.top, tc, a.top_color2, a.pattern ?? 0); put(a.bottom, bc, a.bottom_color2); } put(a.shoes ?? 'sneakers', a.shoes_color, wh);
   }
+  if (out.some(w => /^(jeans|chinos|joggers|scrubs_bottom|pyjama_bottom)$/.test(w.part))) for (const w of out) if (w.part === 'boots') w.part = 'boots_low';
   if (stage !== 'baby') { put(a.glasses ? 'glasses_' + a.glasses : undefined, hex('#2a2320')); if (name !== 'bath' && name !== 'sleep' && name !== 'swim') put(a.hat ? 'hat_' + a.hat : undefined, a.hat_color ?? '#7a5b3a'); }
   return out;
 }

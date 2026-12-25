@@ -2,10 +2,11 @@
 import * as THREE from 'three/webgpu';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { pass } from 'three/tsl';
-import { CharacterFactory, Person3D, randomAppearance, type AnimState, type Appearance } from './index';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { CharacterFactory, Person3D, importCharacter, type Imported, randomAppearance, type AnimState, type Appearance } from './index';
 import type { Tier } from './types';
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => (q.has(k) ? Number(q.get(k)) : d), status = document.getElementById('s')!;
-export interface Cell { a?: Partial<Appearance>; seed?: number; stage?: string; outfit?: string; clip?: string; t?: number; up?: string; upT?: number; mood?: string; ms?: number; expr?: Record<string, number>; yaw?: number; pitch?: number; cam?: string; lod?: number; b?: Cell; posture?: string; speed?: number; hips?: [number, number, number]; look?: [number, number, number]; box?: [number, number, number, number, number, number][] }
+export interface Cell { a?: Partial<Appearance>; seed?: number; stage?: string; outfit?: string; clip?: string; t?: number; up?: string; upT?: number; mood?: string; ms?: number; expr?: Record<string, number>; yaw?: number; pitch?: number; cam?: string; lod?: number; b?: Cell; posture?: string; /** item names from assets/items for the hands */ R?: string; L?: string; /** url of an outside glTF person to import, shown beside */ imp?: string; speed?: number; hips?: [number, number, number]; look?: [number, number, number]; box?: [number, number, number, number, number, number][] }
 const rng = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 async function main() {
   const canvas = document.getElementById('c') as HTMLCanvasElement, r = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: q.has('gl') }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.25; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; await r.init();
@@ -14,7 +15,9 @@ async function main() {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8).rotateX(-Math.PI / 2), new THREE.MeshStandardNodeMaterial({ color: '#8d8a86', roughness: .9 })); floor.receiveShadow = true; scene.add(floor);
   const cam = new THREE.PerspectiveCamera(24, 1, .05, 50); f.camera = cam; const stage = new THREE.Group(); scene.add(stage); const people = new Map<string, Person3D>();
   const person = (c: Cell, slot: number) => { const key = JSON.stringify([c.a ?? null, c.seed ?? 1, c.stage, c.outfit, slot]); let p = people.get(key); if (!p) { if (people.size > 6) { for (const x of people.values()) x.dispose(); people.clear(); } p = new Person3D(f, { ...randomAppearance(rng(c.seed ?? 1), c.stage ?? 'adult', c.a?.body), ...c.a }, c.stage ?? 'adult', c.outfit ?? 'everyday'); people.set(key, p); scene.add(p.object); } return p; };
-  const state = (c: Cell, pos: THREE.Vector3, yaw: number): AnimState => { const m = f.bank.get(c.clip ?? 'idle').meta, posture = (c.posture ?? (m.group === 'sit' ? 'sit' : m.group === 'lie' ? 'lie' : 'stand')) as AnimState['posture']; return { pos, yaw, speed: c.speed ?? 0, clip: c.clip ?? 'idle', clipTime: (c.t ?? 0) * m.duration, loop: m.loop, upperClip: c.up ?? null, upperTime: c.upT ?? 1, posture, hips: c.hips ? new THREE.Vector3(...c.hips) : null, look: c.look ? new THREE.Vector3(...c.look) : null, mood: c.mood ?? 'fine', moodStrength: c.ms ?? 1, heldR: null, heldL: null, talking: false }; };
+  const items = new Map<string, THREE.Object3D>(), G = new GLTFLoader(), fetchItems = async (cs: Cell[]) => { for (const c of cs) { for (const n of [c.R, c.L, c.b?.R, c.b?.L]) if (n && !items.has(n)) { const o = (await G.loadAsync(`assets/items/${n}.glb`)).scene; o.name = n; let ex: any = null; o.traverse(x => { ex ??= x.userData.grip ? x.userData : null; }); if (ex) Object.assign(o.userData, ex); items.set(n, o); } if (c.imp && !imported) { imported = importCharacter(await G.loadAsync(c.imp) as any, f, 1.75); scene.add(imported.object); } } };
+  let imported: Imported | null = null;
+  const state = (c: Cell, pos: THREE.Vector3, yaw: number): AnimState => { const m = f.bank.get(c.clip ?? 'idle').meta, posture = (c.posture ?? (m.group === 'sit' ? 'sit' : m.group === 'lie' ? 'lie' : 'stand')) as AnimState['posture']; return { pos, yaw, speed: c.speed ?? 0, clip: c.clip ?? 'idle', clipTime: (c.t ?? 0) * m.duration, loop: m.loop, upperClip: c.up ?? null, upperTime: c.upT ?? 1, posture, hips: c.hips ? new THREE.Vector3(...c.hips) : null, look: c.look ? new THREE.Vector3(...c.look) : null, mood: c.mood ?? 'fine', moodStrength: c.ms ?? 1, heldR: c.R ? items.get(c.R) ?? null : null, heldL: c.L ? items.get(c.L) ?? null : null, talking: false }; };
   const boxMat = new THREE.MeshStandardNodeMaterial({ color: '#9b7d5c', roughness: .7 });
   const place = (c: Cell, dt = 0) => {
     for (const p of people.values()) p.object.visible = false; const p = person(c, 0), d = c.b ? f.bank.get(c.clip ?? 'idle').meta.distance ?? .8 : 0; const set = (x: Cell, who: Person3D, pos: THREE.Vector3, yaw: number) => { who.object.visible = true; who.expression = x.expr ?? null; who.forceLod = x.lod ?? null; const s = state(x, pos, yaw); if (dt) who.update(dt, s); else for (let i = 0; i < 14; i++) who.update(.1, s); };
@@ -27,7 +30,9 @@ async function main() {
   const sheet = async (cells: Cell[], cols: number, w: number, h: number, quality = .82) => {
     const out = document.createElement('canvas'), rows = Math.ceil(cells.length / cols); out.width = cols * w; out.height = rows * h; const g = out.getContext('2d')!; r.setPixelRatio(1); r.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); let i = 0;
     const rt = new THREE.RenderTarget(w, h, { type: THREE.UnsignedByteType, depthBuffer: false }), sp: any = pass(scene, cam, { samples: 4 } as any), pipe = new THREE.RenderPipeline(r); pipe.outputNode = sp;
+    await fetchItems(cells);
     for (const c of cells) {
+      if (imported) { imported.object.visible = !!c.imp; if (c.imp) imported.update(.016, state(c, new THREE.Vector3(.8, 0, 0), 0)); }
       place(c); r.setRenderTarget(rt); pipe.render(); r.setRenderTarget(null); const px = await r.readRenderTargetPixelsAsync(rt, 0, 0, w, h) as Uint8Array, row = px.length === w * h * 4 ? w * 4 : Math.ceil(w * 4 / 256) * 256, im = g.createImageData(w, h);
       for (let y = 0; y < h; y++) im.data.set(px.subarray(y * row, y * row + w * 4), y * w * 4); g.putImageData(im, (i % cols) * w, Math.floor(i / cols) * h); i++;
     }

@@ -30,8 +30,8 @@ export function makeMaterials(t: CharacterTextures, tier: Tier): CharacterMateri
   const skinCol = Fn(() => {
     const m = texture(t.masks, uv()).rgb, base = tint(), blood = m.r.sub(.22), mel = m.g.sub(.5), light = dot(base, vec3(.3, .5, .2)).add(.12).clamp(0, 1), wet = aux.x; // aux.x: 1 = teeth and mouth
     const flush = base.mul(mix(vec3(1), vec3(1.22, .62, .60), blood.mul(1.35).mul(light.mul(.6).add(.5)).clamp(-.25, 1))).mul(float(1).sub(mel.mul(1.1)));
-    const lip = aux.y, freck = aux.z; const f = smoothstep(.55, .9, sin(uv().x.mul(913).add(sin(uv().y.mul(701)).mul(2))).mul(sin(uv().y.mul(877).add(sin(uv().x.mul(577)).mul(2))))).mul(freck);
-    return mix(mix(flush, flush.mul(vec3(.94, .56, .56)), lip), flush.mul(vec3(.72, .55, .42)), f).mul(1).add(wet.mul(0));
+    const lip = aux.y, freck = aux.z; const f = smoothstep(.55, .9, sin(uv().x.mul(613).add(sin(uv().y.mul(211)).mul(1.7))).mul(sin(uv().y.mul(577).add(sin(uv().x.mul(193)).mul(1.7))))).mul(freck);
+    return mix(mix(flush, flush.mul(vec3(.94, .56, .56)), lip), flush.mul(vec3(.80, .66, .55)), f).mul(1).add(wet.mul(0));
   });
   const skin: any = hi ? new SkinMaterial() : new THREE.MeshStandardNodeMaterial(); skin.name = 'person skin'; const sc = skinCol().toVar(); skin.colorNode = sc; if (hi) skin.skinTone = tint();
   const gloss = texture(t.masks, uv()).b; skin.roughnessNode = mix(float(.72), float(.30), gloss).sub(aux.y.mul(.06)).clamp(.2, .9); if (hi) skin.normalNode = normalMap(texture(t.normal, uv()), vec2(.85, .85)); skin.metalness = 0;
