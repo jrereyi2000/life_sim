@@ -107,7 +107,7 @@ export class UI {
     this.parts.view.onclick = e => { const v = (e.target as HTMLElement).closest<HTMLElement>('[data-v]')?.dataset.v; if (v) this.act(v); };
   }
   /** Panels grow with the window; the setting comes on top. */
-  private fit() { this.root.style.setProperty('--scale', (this.settings.uiScale * Math.min(1.7, Math.max(0.94, Math.min(innerHeight / 860, innerWidth / 1500)))).toFixed(3)); }
+  private fit() { const want = this.settings.uiScale * Math.min(1.7, Math.max(0.94, Math.min(innerHeight / 860, innerWidth / 1500))), k = Math.min(want, innerWidth / 13.5 / 62); this.root.style.setProperty('--scale', k.toFixed(3)); this.root.classList.toggle('narrow', innerWidth / 13.5 / k < 90); }
   act(v: string) {
     const w = this.world;
     if (v === 'up') { const max = Math.max(1, this.loop.static.lots.find(l => l.id === w.activeLot)?.levels ?? 1); if (w.cam.level < max - 1) w.cam.level++; else w.showRoof = true; }
