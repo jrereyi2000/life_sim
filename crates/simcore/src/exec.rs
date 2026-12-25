@@ -92,6 +92,7 @@ impl World {
         self.count.failed_actions += 1;
         let Some(a) = &self.p(pid).action else { return };
         let (act, target, src) = (a.order.act, a.order.target.id(), a.order.source);
+        self.event(json!({"t": t, "k": "failed", "who": pid, "act": d.act(act).id, "why": why}));
         let p = self.pm(pid);
         p.avoid.retain(|x| x.2 > t);
         p.avoid.push((act, target, t + 600));
@@ -197,6 +198,9 @@ impl World {
             }
         }
         for i in &a.made {
+            if let Some(x) = self.items.get_mut(*i) {
+                x.claim = 0;
+            }
             let loose = self.items.get(*i).is_some_and(|x| !matches!(x.loc, ItemLoc::Hand(_)));
             if !done && loose {
                 self.abandon(d, pid, *i);
@@ -646,7 +650,7 @@ impl World {
         let c = self.cache(lot)?;
         let org = self.lot(lot)?.origin();
         let cell = c.nav.snap(l, at - org, reach)?;
-        let area = if self.p(pid).lot == lot { self.area_of(pid) } else { 0 };
+        let area = if self.people.get(pid).is_some_and(|p| p.lot == lot) { self.area_of(pid) } else { 0 };
         if area != 0 && c.nav.area[cell] != area {
             return None;
         }

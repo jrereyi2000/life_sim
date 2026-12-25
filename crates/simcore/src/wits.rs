@@ -4,6 +4,7 @@ use crate::defs::*;
 use crate::exec::Flow;
 use crate::keys::*;
 use crate::person::*;
+use crate::place::ItemLoc;
 use crate::state::*;
 
 /// A thing one could do, with its appeal.
@@ -191,7 +192,7 @@ impl World {
                 }
             }
         }
-        for i in self.items.iter().filter(|i| i.lot == lot && (i.claim == 0 || i.claim == pid)) {
+        for i in self.items.iter().filter(|i| i.lot == lot && (i.claim == 0 || i.claim == pid) && !matches!(i.loc, ItemLoc::In(_) | ItemLoc::Hand(_))) {
             for tag in &d.item(i.def).tags {
                 for a in &d.by_tag[tag.i()] {
                     let it = d.act(*a);
@@ -456,7 +457,7 @@ impl World {
                 }
             }
         }
-        for i in self.items.iter().filter(|i| i.lot == lot) {
+        for i in self.items.iter().filter(|i| i.lot == lot && !matches!(i.loc, ItemLoc::In(_) | ItemLoc::Hand(_))) {
             for tag in &d.item(i.def).tags {
                 for a in &d.by_tag[tag.i()] {
                     let g = gain(*a);

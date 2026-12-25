@@ -159,6 +159,7 @@ fn watch(mut s: Sim, a: &Args, days: f64) {
                     let needs = if a.has("needs") { format!("  {:?} {}", p.needs.map(|n| n as i32), s.d.moods[p.mood.i()].id) } else { String::new() };
                     format!("{:<8} {} [{}]{}{}", who, e["doing"].as_str().unwrap(), e["by"].as_str().unwrap_or(""), target.map(|t| format!(" @ {t}")).unwrap_or_default(), needs)
                 }
+                "failed" => format!("{:<8} !!! {}: {}", who, e["act"].as_str().unwrap(), e["why"].as_str().unwrap()),
                 "end" if e["done"] == false => format!("{:<8} ... stopped: {}", who, e["act"].as_str().unwrap()),
                 "say" if talk => format!("{:<8}   \"{}\" ({}{})", who, e["text"].as_str().unwrap(), e["social"].as_str().unwrap(), if e["reply"] == true { if e["landed"] == true { " +" } else { " -" } } else { "" }),
                 "notice" => format!("  ** {}", e["text"].as_str().unwrap()),

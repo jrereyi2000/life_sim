@@ -16,6 +16,8 @@ pub struct Room {
 pub struct LotCache {
     pub lot: u32,
     pub nav: Nav,
+    /// The connected area that leads to the gate.
+    pub main: u16,
     /// Room index per level and tile.
     pub room_of: Vec<Vec<u16>>,
     pub rooms: Vec<Room>,
@@ -31,6 +33,7 @@ pub struct LotCache {
 impl LotCache {
     pub fn build(d: &Defs, lot: &Lot, objects: &[&Object]) -> LotCache {
         let mut c = LotCache { lot: lot.id, nav: Nav::build(d, lot, objects), ..Default::default() };
+        c.main = c.nav.snap(0, v2(lot.gate[0], lot.gate[1]), 1.5).map(|i| c.nav.area[i]).unwrap_or(0);
         c.find_rooms(lot);
         for o in objects {
             let room = c.room_at(o.level, o.pos() - lot.origin());

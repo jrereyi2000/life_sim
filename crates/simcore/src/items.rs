@@ -295,6 +295,19 @@ impl World {
             .filter(|i| i.spoils != 0 && i.spoils <= t && i.claim == 0)
             .map(|i| (i.id, matches!(i.loc, ItemLoc::In(_))))
             .collect();
+        // Plates kept for people who found something else to do.
+        for k in 0..self.items.0.len() {
+            let i = &self.items.0[k];
+            if i.claim != 0 {
+                let wanted = self.people.get(i.claim).is_some_and(|p| {
+                    let same = |o: &crate::person::Order| o.target == crate::person::Target::Item(i.id);
+                    !p.dead && (p.queue.iter().any(same) || p.action.as_ref().is_some_and(|a| same(&a.order) || a.item == i.id))
+                });
+                if !wanted {
+                    self.items.0[k].claim = 0;
+                }
+            }
+        }
         for (i, inside) in list {
             if inside {
                 // The fridge is cleared out quietly.

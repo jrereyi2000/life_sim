@@ -447,7 +447,11 @@ impl World {
         if let Some((o, s)) = p.slot {
             let doors = self.slot_doors(d, o, s);
             let free = |v: V2| !self.spots.iter().any(|q| q.here && q.id != pid && q.lot == p.lot && q.p.dist2(v) < 0.2);
-            if let Some(e) = doors.iter().find(|x| free(x.0)).or(doors.first()) {
+            // Not into the pocket between desk and wall.
+            let main = self.cache(p.lot).map(|c| c.main).unwrap_or(0);
+            let leads = |cell: usize| self.cache(p.lot).is_some_and(|c| c.nav.area[cell] == main);
+            let pick = doors.iter().find(|x| leads(x.1) && free(x.0)).or(doors.iter().find(|x| leads(x.1)));
+            if let Some(e) = pick.or(doors.iter().find(|x| free(x.0))).or(doors.first()) {
                 out = e.0;
             }
             if let Some(ob) = self.objects.get(o) {
