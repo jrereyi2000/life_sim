@@ -123,10 +123,13 @@ export class View {
     const nearZ = THREE.MathUtils.clamp(dist * 0.03, 0.25, 3); if (Math.abs(nearZ - this.camera.near) > 0.02 * nearZ) { this.camera.near = nearZ; this.camera.updateProjectionMatrix(); }
     s.rings.fit(target, dist, s.toSun, 96, this.still);
     this.uExposure.value = s.exposure; this.renderer.toneMappingExposure = s.exposure * 1.32;
-    this.renderer.info.reset();
+    this.renderer.info.reset(); const t0 = performance.now();
     if (this.offscreen) this.renderer.setRenderTarget(this.offscreen);
     if (this.pipe) this.pipe.render(); else this.renderer.render(this.scene, this.camera);
+    this.cpu = performance.now() - t0;
   }
+  /** Milliseconds it took to hand the last frame to the graphics card. */
+  cpu = 0;
   /** Set by the screenshot tool: headless Chromium's software WebGPU crashes when it presents a canvas, so never touch it. */
   offscreen: THREE.RenderTarget | null = null;
   /** Read the last off-screen picture back and lay it over the view. */

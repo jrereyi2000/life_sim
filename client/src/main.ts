@@ -9,6 +9,7 @@ import { figures } from './people/figures';
 import { UI } from './ui/ui';
 import { loadSettings } from './ui/settings';
 import { debugApi } from './debug';
+import { Bench, benchTier } from './bench/bench';
 
 const url = new URLSearchParams(location.search);
 const boot = document.createElement('div');
@@ -18,7 +19,7 @@ const say = (s: string) => { boot.querySelector('p')!.textContent = s; };
 
 async function start() {
   const settings = loadSettings();
-  const tier = (url.get('q') ?? settings.quality) as Tier, q = { ...(TIERS[tier] ?? TIERS.high) };
+  const bench = url.has('bench'), born = performance.now(); const tier = (bench ? benchTier(url) : url.get('q') ?? settings.quality) as Tier, q = { ...(TIERS[tier] ?? TIERS.high) };
   if (!('gpu' in navigator) || url.has('webgl')) { q.webgl = true; q.pcss = false; }
   if (url.has('set')) Object.assign(q, JSON.parse(url.get('set')!));
   const bundle = await (await fetch('data.json')).json();
@@ -40,6 +41,7 @@ async function start() {
   const ui = new UI(document.getElementById('ui')!, world, loop, mod, bundle, settings);
   if (url.has('noui')) document.getElementById('ui')!.style.display = 'none';
   ui.focusHome();
+  const back = sessionStorage.getItem('alderwick.resume'); if (back && !bench) { sessionStorage.removeItem('alderwick.resume'); await ui.saves.load(back).catch(() => {}); }
   addEventListener('resize', () => world.view.resize());
   const api = debugApi(world, loop, ui, bundle);
   (window as any).__aw = api;
@@ -54,6 +56,7 @@ async function start() {
   say('Nearly there'); await world.settled(8000); await ui.faces(6000);
   boot.classList.add('gone'); setTimeout(() => boot.remove(), 700);
   api.ready = true;
+  if (bench) { await Bench.run(ui, url, performance.now() - born); if (location.search && new URLSearchParams(location.search).has('manual')) return; }
   tick();
 }
 start().catch(e => { console.error(e); boot.querySelector('p')!.textContent = `Could not start: ${e.message ?? e}`; });

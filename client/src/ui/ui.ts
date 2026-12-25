@@ -273,7 +273,8 @@ export class UI {
       <label><input type="checkbox" name="death"${w.death ? ' checked' : ''}> People can die</label>
       <label><input type="checkbox" name="neighbours"${w.neighbours ? ' checked' : ''}> Neighbours' lives move on</label>
       <h3>Keys</h3><dl class="keys">${[['W A S D, arrows', 'move the view'], ['Q E, right drag', 'turn the view'], ['Wheel', 'closer, further'], ['Space, 1 2 3', 'pause, speeds'], ['Tab', 'next person'], ['F', 'follow'], ['Page Up, Page Down', 'floors'], ['Home', 'walls'], ['R', 'roof'], ['B', 'build and buy'], ['H', 'households'], ['N', 'notebook'], ['Shift + click', 'do it at once'], ['F3', 'drawing numbers']].map(([k, t]) => `<dt>${k}</dt><dd>${t}</dd>`).join('')}</dl>
-      <p><button data-tutorial>Show the first steps again</button></p></div>`);
+      <p><button data-tutorial>Show the first steps again</button> <button data-bench>Measure this computer</button></p></div>`);
+    b.querySelector<HTMLElement>('[data-bench]')!.onclick = () => { this.saves.quick(); setTimeout(() => { location.search = 'bench=1'; }, 400); };
     b.onchange = e => {
       const i = e.target as HTMLInputElement, n = i.name as keyof Settings, v = i.type === 'checkbox' ? i.checked : i.type === 'range' ? Number(i.value) : i.value;
       if (['autonomy', 'lifespan', 'death', 'neighbours'].includes(n)) { const r = this.loop.command({ cmd: 'settings', [n]: n === ('autonomy' as any) ? Number(v) : v }); if (!r.ok) this.toast(r.error!, 'gear'); this.loop.refreshStatic(); return; }
