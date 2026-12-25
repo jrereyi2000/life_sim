@@ -11,7 +11,9 @@ export function el<T extends HTMLElement = HTMLElement>(sel: string, props: Prop
 export function html(s: string): Node { const t = document.createElement('template'); t.innerHTML = s; return t.content; }
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 /** Replace children only when the markup changed, so hover states and scroll positions survive. */
-export function put(e: HTMLElement, markup: string) { if ((e as any).__m !== markup) { (e as any).__m = markup; e.innerHTML = markup; } }
+/** What the mouse button went down on: it is not redrawn before the button is up again, or the click would be lost. */
+let held: Node | null = null; addEventListener('pointerdown', e => { held = e.target as Node; }, true); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => setTimeout(() => { held = null; }, 0), true);
+export function put(e: HTMLElement, markup: string) { if (held && held.isConnected && e.contains(held) && e !== held) return; if ((e as any).__m !== markup) { (e as any).__m = markup; e.innerHTML = markup; } }
 export const money = (n: number) => `${n < 0 ? '-' : ''}${Math.abs(Math.round(n)).toLocaleString('en')}`;
 export const hhmm = (min: number) => { const m = Math.floor(((min % 1440) + 1440) % 1440); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 /** "Line cook" in the middle of a sentence: a line cook. */
