@@ -26,7 +26,7 @@ export class Saves {
   /** The newest of them all. */
   async last(): Promise<Slot | undefined> { return (await tx<Slot[]>('readonly', x => x.getAll()).catch(() => [] as Slot[])).sort((a, b) => b.when - a.when)[0]; }
   /** Another town in place of this one. */
-  swap(sim: Sim, game = newGame()) { const ui = this.ui, was = new Map(ui.loop.world.people.map(p => [p.id, JSON.stringify([p.appearance, p.stage])])); this.game = game; ui.loop.replace(sim); for (const p of ui.loop.world.people) if (was.get(p.id) !== JSON.stringify([p.appearance, p.stage])) ui.forget(p.id); ui.world.people.remakeAll(); ui.world.ghosts.clear(); ui.world.people.sync(ui.loop.world.people); this.lastDay = -1; ui.log.length = 0; }
+  swap(sim: Sim, game = newGame()) { const ui = this.ui, was = new Map(ui.loop.world.people.map(p => [p.id, JSON.stringify([p.appearance, p.stage])])); this.game = game; ui.loop.replace(sim); ui.minds.fresh(); for (const p of ui.loop.world.people) if (was.get(p.id) !== JSON.stringify([p.appearance, p.stage])) ui.forget(p.id); ui.world.people.remakeAll(); ui.world.ghosts.clear(); ui.world.people.sync(ui.loop.world.people); this.lastDay = -1; ui.log.length = 0; }
   restore(data: string, game?: string) {
     const ui = this.ui; if (!ui.mod) { ui.toast('There is no real town to load into.', 'save'); return; }
     try { this.swap(ui.mod.restore(data), game); ui.focusHome(); ui.closeDialog(); ui.title.close(); ui.toast('Welcome back.', 'home'); } catch (e) { ui.toast(`That save cannot be opened: ${(e as Error).message}`, 'save', 8000); }

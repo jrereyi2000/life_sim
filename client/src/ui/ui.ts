@@ -13,6 +13,7 @@ import { panel } from './panel';
 import { Creator } from '../creator/creator';
 import { Phone, familyTree } from './phone';
 import { Live } from './live';
+import { Minds } from '../mind/minds';
 import { LifeBook } from './life';
 import { Title } from './title';
 import { ACTIONS, actionOf, codeOf, keyName, rebind, setKeys } from './keys';
@@ -43,6 +44,7 @@ export class UI {
   readonly creator: Creator;
   readonly phone: Phone;
   readonly live: Live;
+  readonly minds: Minds;
   readonly book: LifeBook;
   readonly title: Title;
   readonly sound: Sound;
@@ -65,7 +67,7 @@ export class UI {
     this.sound = new Sound(this); world.heard = (id, open) => this.sound.door(id, open); this.studio = new Studio(world); this.saves = new Saves(this); this.build = new BuildMode(this); this.creator = new Creator(this);
     this.fit(); addEventListener('resize', () => this.fit()); world.cam.edge = settings.edgeTurn;
     root.append(this.parts.bubbles = el('section.bubbles'), this.parts.day = el('section.day'), this.parts.house = el('section.house'), this.parts.doing = el('section.doing'), this.parts.panel = el('section.panel'), this.parts.view = el('section.viewbar'), this.parts.toasts = el('section.toasts', { role: 'log', 'aria-live': 'polite' }), this.hover = el('div.hover'), this.parts.tips = el('section.tips'));
-    this.phone = new Phone(this); this.live = new Live(this); this.book = new LifeBook(this); this.title = new Title(this); setKeys(settings.keys); root.classList.toggle('safe', settings.safeColours); root.classList.toggle('calm', settings.reducedMotion); this.dayBar(); this.viewBar(); this.input();
+    this.phone = new Phone(this); this.live = new Live(this); this.minds = new Minds(this); this.book = new LifeBook(this); this.title = new Title(this); setKeys(settings.keys); root.classList.toggle('safe', settings.safeColours); root.classList.toggle('calm', settings.reducedMotion); this.dayBar(); this.viewBar(); this.input();
     this.parts.panel.onclick = e => this.panelClick(e); this.parts.house.onclick = e => this.houseClick(e); this.parts.doing.onclick = e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-cancel]'); if (b) { this.loop.command({ cmd: 'cancel', person: this.selected, order: Number(b.dataset.cancel) }); this.refresh(); } };
     // the marker: a soft ring of light on the floor, in the colour of the mood
     const mark = (r: number, w: number, o: number) => { const m = new THREE.Mesh(new THREE.RingGeometry(r, r + w, 48), new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: o, depthWrite: false, color: '#ffe9b8' })); m.rotation.x = -Math.PI / 2; m.renderOrder = 3; m.visible = false; world.view.scene.add(m); return m; };
@@ -89,7 +91,7 @@ export class UI {
   }
   /** From now on one leads this household. Those left behind look after themselves again: nobody starves because an order was forgotten. */
   play(home: number): boolean {
-    const L = this.loop, old = this.home; if (old && old.id !== home) for (const i of old.members) { let a = 2; try { a = L.query<PersonQ>({ q: 'person', id: i }).autonomy; } catch { /* gone */ } if (a < 1) L.command({ cmd: 'set_autonomy', person: i, level: 2 }); }
+    const L = this.loop, old = this.home; if (old?.id !== home) this.minds.leaveAll(); if (old && old.id !== home) for (const i of old.members) { let a = 2; try { a = L.query<PersonQ>({ q: 'person', id: i }).autonomy; } catch { /* gone */ } if (a < 1) L.command({ cmd: 'set_autonomy', person: i, level: 2 }); }
     const r = L.command({ cmd: 'settings', active: home }); L.refreshStatic(); if (!r.ok) this.toast(r.error!, 'home', 4000); return r.ok;
   }
   select(id: number, go = true) {
@@ -192,13 +194,14 @@ export class UI {
   }
 
   private panelClick(e: Event) {
-    const t = e.target as HTMLElement, d = t.closest<HTMLElement>('[data-tab],[data-pin],[data-drop],[data-goto],[data-auto],[data-jobs],[data-job],[data-quit],[data-close],[data-looks],[data-tree],[data-phone],[data-life]')?.dataset; if (!d) return;
+    const t = e.target as HTMLElement, d = t.closest<HTMLElement>('[data-tab],[data-pin],[data-drop],[data-goto],[data-auto],[data-mind],[data-jobs],[data-job],[data-quit],[data-close],[data-looks],[data-tree],[data-phone],[data-life]')?.dataset; if (!d) return;
     if (d.tab) { if (this.tab === d.tab && this.open) this.open = false; else { this.tab = d.tab; this.open = true; } }
     if (d.close !== undefined) this.open = false;
     if (d.pin) this.loop.command({ cmd: 'pin_want', person: this.selected, want: d.pin, pinned: d.on !== '1' });
     if (d.drop) this.loop.command({ cmd: 'drop_want', person: this.selected, want: d.drop });
     if (d.goto) this.select(Number(d.goto));
     if (d.auto) this.loop.command({ cmd: 'set_autonomy', person: this.selected, level: Number(d.auto) });
+    if (d.mind !== undefined) { if (this.minds.of(this.selected)) this.minds.release(this.selected); else { const no = this.minds.attach(this.selected); if (no) this.toast(no, 'idea'); } }
     if (d.quit !== undefined && this.sure(t.closest('button')!, 'Really resign?')) { const r = this.loop.command({ cmd: 'quit_job', person: this.selected }); if (!r.ok) this.toast(r.error!, 'briefcase'); }
     if (d.life) this.book.open(d.life); if (d.tree !== undefined) familyTree(this, this.selected); if (d.phone !== undefined) this.phone.open('people'); if (d.jobs !== undefined) this.jobs(); if (d.looks !== undefined) this.creator.open({ person: this.selected });
     this.refresh();
@@ -390,7 +393,7 @@ export class UI {
   frame(dt: number) {
     this.count(dt); this.life += dt * 1000; this.sound.frame(dt);
     this.clock += dt;
-    if (this.clock > 0.4 && (!this.loop.busy || this.clock > 1)) { this.clock = 0; this.hurry(); this.refresh(); tipsFrame(this, this.parts.tips); }
+    if (this.clock > 0.4 && (!this.loop.busy || this.clock > 1)) { this.clock = 0; this.minds.frame(); this.hurry(); this.refresh(); tipsFrame(this, this.parts.tips); }
     void this.studio.pump(); this.signs();
     const v = new THREE.Vector3(), cam = this.world.view.camera, n = this.life, laid: { x: number; y: number; w: number; h: number }[] = [], show: { b: Bubble; x: number; y: number }[] = [];
     for (const b of this.bubbles) {
