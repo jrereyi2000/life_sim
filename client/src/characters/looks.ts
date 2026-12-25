@@ -1,0 +1,76 @@
+/** Appearance: defaults, random people, inheritance, and the translation of an appearance into morph weights, parts and proportions. */
+import type { Appearance, Stage } from './types';
+import { clamp } from './rig';
+export const HAIR = ['bob', 'crop', 'curls', 'bun', 'long', 'waves', 'buzz', 'braids', 'ponytail', 'quiff', 'afro', 'pixie', 'bald'];
+export const BEARDS = ['none', 'stubble', 'short_beard', 'full_beard', 'moustache'];
+export const HAIR_COLORS = ['#1d1512', '#3a2417', '#5b3a20', '#8a5a2b', '#b9843f', '#d9b36c', '#7a2e1a', '#9a9a9a', '#2b2b33'];
+export const EYES = ['#4a2f1b', '#6b4a2a', '#3f6b4f', '#3f6f9a', '#7a8a92', '#2a1d14'];
+export const TOPS = ['tee', 'shirt', 'sweater', 'hoodie', 'blouse', 'cardigan', 'tank', 'blazer', 'polo']; export const BOTTOMS = ['jeans', 'chinos', 'skirt', 'leggings', 'shorts', 'joggers', 'long_skirt']; export const DRESSES = ['sundress', 'long_dress', 'sheath']; export const SHOES = ['sneakers', 'boots', 'loafers', 'sandals', 'heels', 'slippers'];
+export const CLOTH = ['#c96f4a', '#46637f', '#6d8b6a', '#d8b46a', '#8a4f6d', '#efe6d6', '#33363d', '#7fa6a1', '#a34740', '#5a5f8a'];
+/** face and body morphs that may appear in appearance.shape, -1..1 */
+export const SLIDERS = ['hips', 'shoulders', 'chest', 'glute', 'belly', 'jawWidth', 'jawAngle', 'chinLength', 'chinWidth', 'chinForward', 'chinCleft', 'cheekbones', 'cheekFullness', 'faceLength', 'faceWidth', 'foreheadHeight', 'foreheadSlope', 'browRidge', 'noseLength', 'noseWidth', 'noseBridge', 'noseBridgeWidth', 'noseTip', 'noseTipSize', 'noseSize', 'noseHump', 'eyeSize', 'eyeSpacing', 'eyeHeight', 'eyeDepth', 'eyeTilt', 'eyeOpen', 'eyeRound', 'browHeight', 'lipUpper', 'lipLower', 'mouthWidth', 'mouthHeight', 'mouthCorners', 'lipProtrude', 'philtrum', 'earSize', 'earAngle', 'neckWidth', 'adamsApple', 'asymmetry'];
+export const DEFAULT: Appearance = { body: 'f', skin: .35, height: .5, weight: .45, muscle: .4, hair: 'bob', hair_color: '#3a2417', eyes: '#6b4a2a', face: {}, top: 'tee', top_color: '#6d8b6a', bottom: 'jeans', bottom_color: '#46637f', shoes: 'sneakers', shoes_color: '#efe6d6' };
+export const complete = (a: Partial<Appearance> | null | undefined): Appearance => ({ ...DEFAULT, ...(a ?? {}), face: { ...(a?.face ?? {}) } });
+
+const FACE = ['jawWidth', 'chinLength', 'chinWidth', 'chinForward', 'cheekbones', 'cheekFullness', 'faceLength', 'faceWidth', 'foreheadHeight', 'noseLength', 'noseWidth', 'noseBridge', 'noseTip', 'noseTipSize', 'noseHump', 'eyeSpacing', 'eyeTilt', 'eyeDepth', 'eyeRound', 'browHeight', 'lipUpper', 'lipLower', 'mouthWidth', 'mouthCorners', 'earSize'];
+type Rng = () => number;
+const pick = <T,>(r: Rng, l: readonly T[]) => l[Math.floor(r() * l.length) % l.length], bell = (r: Rng) => (r() + r() + r()) / 3, r2 = (x: number) => Math.round(x * 100) / 100;
+export function randomAppearance(rng: Rng, _stage: Stage | string = 'adult', body?: 'f' | 'm'): Appearance {
+  const f = body ? body === 'f' : rng() < .5, shape: Record<string, number> = {}; for (const k of FACE) shape[k] = r2((bell(rng) - .5) * 1.7);
+  shape.hips = r2((rng() - .5) * (f ? 1 : .5)); shape.shoulders = r2((rng() - .5) * .8); if (f) shape.chest = r2((bell(rng) - .5) * 1.4); shape.asymmetry = r2((rng() - .5) * .8);
+  const skin = r2(rng()), dark = skin > .6;
+  return { body: f ? 'f' : 'm', skin, height: r2(bell(rng)), weight: r2(bell(rng)), muscle: r2(bell(rng)), shape, face: {},
+    hair: pick(rng, f ? ['bob', 'curls', 'bun', 'long', 'waves', 'braids', 'ponytail', 'pixie', 'afro'] : ['crop', 'buzz', 'quiff', 'curls', 'afro', 'crop', 'quiff', 'bun', 'bald']), hair_color: dark ? pick(rng, HAIR_COLORS.slice(0, 3)) : pick(rng, HAIR_COLORS.slice(0, 7)), beard: f || rng() < .55 ? 'none' : pick(rng, BEARDS.slice(1)), eyes: dark ? pick(rng, [EYES[0], EYES[5], EYES[1]]) : pick(rng, EYES), freckles: skin < .35 && rng() < .3 ? r2(rng()) : 0, makeup: f && rng() < .5 ? r2(rng()) : 0,
+    top: pick(rng, f ? TOPS : TOPS.filter(t => t !== 'blouse')), top_color: pick(rng, CLOTH), top_color2: pick(rng, CLOTH), bottom: pick(rng, f ? BOTTOMS : BOTTOMS.filter(t => !/skirt|leggings/.test(t))), bottom_color: pick(rng, ['#46637f', '#33363d', '#5a5f8a', '#8a7a5c', '#6d6a62', '#2f3c4c']), dress: f && rng() < .2 ? pick(rng, DRESSES) : undefined, shoes: pick(rng, f ? SHOES : ['sneakers', 'boots', 'loafers', 'sneakers']), shoes_color: pick(rng, ['#efe6d6', '#33363d', '#5a3b2a', '#a34740', '#8a5a2b']), glasses: rng() < .15 ? pick(rng, ['round', 'square']) : undefined, pattern: rng() < .35 ? 1 + Math.floor(rng() * 4) : 0, voice: r2(rng()) };
+}
+/** a child of two people: each feature comes from one parent or lies between them, with a little of its own */
+export function inheritAppearance(a0: Partial<Appearance>, b0: Partial<Appearance>, rng: Rng, body?: 'f' | 'm'): Appearance {
+  const a = complete(a0), b = complete(b0), own = randomAppearance(rng, 'child', body), mix = (x = .5, y = .5, lo = 0, hi = 1) => { const t = rng() < .3 ? 0 : rng() < .43 ? 1 : rng(); return r2(clamp(x + (y - x) * t + (rng() - .5) * .12, lo, hi)); };
+  const shape: Record<string, number> = {}, face: any = {}; for (const k of new Set([...Object.keys(a.shape ?? {}), ...Object.keys(b.shape ?? {})])) shape[k] = mix(a.shape?.[k] ?? 0, b.shape?.[k] ?? 0, -1, 1);
+  for (const k of new Set([...Object.keys(a.face), ...Object.keys(b.face)]) as Set<keyof Appearance['face']>) face[k] = mix(a.face[k], b.face[k]);
+  return { ...own, skin: mix(a.skin, b.skin), height: mix(a.height, b.height), weight: mix(a.weight, b.weight), muscle: mix(a.muscle, b.muscle), hair_color: rng() < .5 ? a.hair_color : b.hair_color, eyes: rng() < .5 ? a.eyes : b.eyes, freckles: Math.max(0, mix(a.freckles ?? 0, b.freckles ?? 0)), shape, face, beard: 'none', makeup: 0 };
+}
+
+/** morph name -> weight */
+export function morphWeights(a: Appearance, stage: string): Record<string, number> {
+  const w: Record<string, number> = {}, add = (k: string, v: number) => { if (v) w[k] = (w[k] ?? 0) + v; }, f = a.face ?? {}, c = (x: number | undefined) => ((x ?? .5) - .5) * 2;
+  const kid = stage === 'child' ? 1 : stage === 'toddler' || stage === 'baby' ? 1.25 : stage === 'teen' ? .22 : 0, grown = kid > .9 ? .12 : stage === 'teen' ? .62 : 1, fem = a.body === 'f';
+  add(fem ? 'feminine' : 'masculine', grown); add('child', kid * (kid > 1 ? .9 : 1)); if (stage === 'elder') { add('elder', 1); add('cheekFullness', -.5); add('noseSize', .35); add('earSize', .4); add('lipUpper', -.5); add('lipLower', -.4); }
+  const wt = c(a.weight), mu = clamp(a.muscle ?? .5, 0, 1); add('weight', wt > 0 ? wt * .85 : 0); add('thin', wt < 0 ? -wt * .9 : 0); add('muscle', Math.max(0, mu - .35) * 1.4 * grown); if (wt > .3 && !fem) add('belly', (wt - .3) * .6); if (stage === 'toddler') add('belly', .28);
+  add('jawWidth', c(f.jaw) * .7); add('chinWidth', c(f.jaw) * .4); add('cheekFullness', c(f.cheeks) * .7); add('cheekbones', c(f.cheeks) * .4); add('noseSize', c(f.nose) * .6); add('noseWidth', c(f.nose) * .3); add('browRidge', c(f.brow) * .5); add('browHeight', -c(f.brow) * .4); add('lipUpper', c(f.lips) * .8); add('lipLower', c(f.lips) * .8); add('eyeSize', c(f.eye_size) * .7);
+  if (fem && grown > .5) { add('lipUpper', .15); add('eyeSize', .3); add('jawWidth', -.1); } else if (grown > .5) { add('browRidge', .4); add('eyeSize', -.35); add('jawAngle', .5); add('neckWidth', .3); add('adamsApple', .5); }
+  for (const [k, v] of Object.entries(a.shape ?? {})) add(k, clamp(Number(v) || 0, -1.4, 1.4) * (kid ? .55 : 1));
+  return w;
+}
+export const HEIGHT: Record<string, number> = { baby: .62, toddler: .88, child: 1.28, teen: 1.64, young_adult: 1.73, adult: 1.73, elder: 1.68 };
+export function bodyHeight(a: Appearance, stage: string) { const g = ['teen', 'young_adult', 'adult', 'elder'].includes(stage); return (HEIGHT[stage] ?? 1.73) + (g ? (a.body === 'm' ? .045 : -.045) : 0) + ((a.height ?? .5) - .5) * (g ? .22 : .1) * (HEIGHT[stage] ?? 1.73) / 1.73; }
+/** relative size of each joint's region */
+export function proportion(name: string, stage: string): number {
+  const T: Record<string, number[]> = { /* head neck spine arm hand leg foot */ toddler: [1.92, .9, 1.03, .80, .98, .74, .98], baby: [2.1, .8, 1.0, .7, .95, .55, .9], child: [1.44, .92, .98, .92, 1.0, .90, 1.0], teen: [1.13, .97, .98, .99, 1.02, 1, 1.02], elder: [1.09, .98, .985, 1, 1.02, .985, 1.01] }, t = T[stage] ?? [1.07, 1, 1, 1, 1.02, 1, 1];
+  if (name === 'Head' || name.startsWith('eye')) return t[0]; if (name.startsWith('neck')) return t[1]; if (/^(hand|index|middle|ring|pinky|thumb|prop)/.test(name)) return t[4]; if (/arm/.test(name)) return t[3]; if (/^(thigh|calf)/.test(name)) return t[5]; if (/^(foot|ball)/.test(name)) return t[6]; return t[2];
+}
+const hex = (h: string | undefined, d = '#888888') => { const s = /^#[0-9a-f]{6}$/i.test(h ?? '') ? h! : d; return [1, 3, 5].map(i => { const v = parseInt(s.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); };
+export const linear = hex;
+const TONES = ['#f6d5c0', '#eec0a2', '#dda47f', '#c4875f', '#9f6842', '#744a2f', '#4a2d1f'].map(h => hex(h));
+export function skinColor(s: number): number[] { const x = clamp(s, 0, 1) * (TONES.length - 1), i = Math.min(TONES.length - 2, Math.floor(x)), t = x - i; return TONES[i].map((v, k) => v + (TONES[i + 1][k] - v) * t); }
+
+/** parts to wear for an outfit name */
+export interface Worn { part: string; color: number[]; color2: number[]; pattern: number }
+export function outfit(a0: Appearance, name: string, stage: string): Worn[] {
+  const o = a0.outfits?.[name] ?? {}, a = { ...a0, ...o } as Appearance, given = (k: string) => k in o, out: Worn[] = [], fem = a.body === 'f', dk = hex('#2c2f36'), wh = hex('#e9e4da');
+  const put = (part: string | undefined, c: string | number[] | undefined, c2?: string | number[], pattern = 0) => { if (part && part !== 'none') { const color = Array.isArray(c) ? c : hex(c), color2 = c2 === undefined ? color.map(v => v * .55) : Array.isArray(c2) ? c2 : hex(c2); out.push({ part, color, color2, pattern }); } };
+  const tc = a.top_color, bc = a.bottom_color;
+  switch (name) {
+    case 'bath': put(fem ? 'bikini' : 'trunks_brief', wh); break;
+    case 'swim': if (fem) put('swimsuit', tc, wh); else put('swim_shorts', bc, wh, 0); break;
+    case 'sleep': put('pyjama_top', given('top_color') ? tc : hex(tc).map(v => v * .5 + .4), wh, 4); put('pyjama_bottom', given('bottom_color') ? bc : hex(tc).map(v => v * .5 + .4), wh, 4); break;
+    case 'sport': put('tank', tc, wh); put(fem ? 'leggings' : 'shorts', given('bottom_color') ? bc : dk); put('sneakers', a.shoes_color, wh); break;
+    case 'formal': if (fem) put(a.dress && a.dress !== 'none' ? a.dress : 'long_dress', given('dress') || given('top_color') ? tc : hex('#5a2436')); else { put('suit_shirt', wh); put('blazer', given('top_color') ? tc : dk); put('chinos', given('bottom_color') ? bc : dk); } put(fem ? 'heels' : 'loafers', hex('#241a16')); break;
+    case 'work': put(a.top === 'tank' || a.top === 'hoodie' ? 'shirt' : a.top, tc, a.top_color2, a.pattern ?? 0); put(a.bottom === 'shorts' ? 'chinos' : a.bottom, bc, a.bottom_color2); put(a.shoes ?? 'loafers', a.shoes_color); break;
+    case 'medic': put('scrubs_top', hex('#4f8f94')); put('scrubs_bottom', hex('#4f8f94')); put('sneakers', wh); break;
+    case 'apron': put('tee', wh); put('chinos', dk); put('apron', a.top_color); put('sneakers', dk); break;
+    default: if (a.dress && a.dress !== 'none') put(a.dress, tc, a.top_color2, a.pattern ?? 0); else { put(a.top, tc, a.top_color2, a.pattern ?? 0); put(a.bottom, bc, a.bottom_color2); } put(a.shoes ?? 'sneakers', a.shoes_color, wh);
+  }
+  if (stage !== 'baby') { put(a.glasses ? 'glasses_' + a.glasses : undefined, hex('#2a2320')); if (name !== 'bath' && name !== 'sleep' && name !== 'swim') put(a.hat ? 'hat_' + a.hat : undefined, a.hat_color ?? '#7a5b3a'); }
+  return out;
+}

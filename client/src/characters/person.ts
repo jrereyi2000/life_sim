@@ -1,0 +1,163 @@
+/** One drawn person: owns its geometry and pose. The caller moves nothing itself; it passes an AnimState every frame. */
+import * as THREE from 'three/webgpu';
+import type { CharacterFactory } from './factory';
+import type { AnimState, Appearance } from './types';
+import { build, type Built } from './bake';
+import { complete } from './looks';
+import { Face } from './face';
+import { arc, axis, clamp, ik2, nlerp, qdiv, qmul, qrot, ss, wrapPi, type Clip } from './rig';
+
+/** Skeleton whose matrices are written directly, without a tree of Bone objects. */
+class FastSkeleton extends THREE.Skeleton {
+  readonly next: Float32Array;
+  constructor(n: number) { super(Array.from({ length: n }, () => new THREE.Bone()), Array.from({ length: n }, () => new THREE.Matrix4())); this.next = new Float32Array(n * 16); for (let i = 0; i < n; i++) this.next[i * 16] = this.next[i * 16 + 5] = this.next[i * 16 + 10] = this.next[i * 16 + 15] = 1; this.update(); }
+  update() { if (!this.next) return; this.boneMatrices!.set(this.next); if (this.boneTexture) this.boneTexture.needsUpdate = true; }
+}
+interface Foot { x: number; z: number; yaw: number; on: boolean; k: number; fx: number; fz: number; fyaw: number }
+const q0 = new Float32Array(4), q1 = new Float32Array(4), v0 = new Float32Array(3), M = new THREE.Matrix4(), Y = new THREE.Vector3(0, 1, 0);
+const BIG = /^(plate|meal|pan|pot|board|grocery|cake|gift|trash|laptop|toy|baby|bowl|teddy)/;
+
+export class Person3D {
+  readonly object = new THREE.Group();
+  /** clip actually playing (mood variants of walk and idle are chosen here) */ playing = '';
+  /** expression weights that replace mood and talking (lab page, photo mode) */ expression: Record<string, number> | null = null;
+  /** force a level of detail: 0, 1, 2; null = by distance */ forceLod: number | null = null;
+  readonly held = { r: new THREE.Group(), l: new THREE.Group() };
+  appearance: Appearance; built!: Built;
+  private rig; private skel: FastSkeleton; private meshes: { m: THREE.SkinnedMesh; lod: number }[] = []; private face!: Face;
+  private L: Float32Array; private P: Float32Array; private Q: Float32Array; private pel = new Float32Array(3); private snap: Float32Array; private snapP = new Float32Array(3); private cur: Float32Array; private curP = new Float32Array(3); private O: Float32Array; private oP = new Float32Array(3); private T: Float32Array; private SP: Float32Array; private SQ: Float32Array; private ST: Float32Array;
+  private clip: Clip | null = null; private age = 9; private fade = .25; private phase = Math.random(); private upW = 0; private up: Clip | null = null; private hipW = 0; private hipD = new Float32Array(3); private handW = { l: 0, r: 0 }; private carry = { l: 0, r: 0 };
+  private feet: Record<'l' | 'r', Foot> = { l: { x: 0, z: 0, yaw: 0, on: false, k: 1, fx: 0, fz: 0, fyaw: 0 }, r: { x: 0, z: 0, yaw: 0, on: false, k: 1, fx: 0, fz: 0, fyaw: 0 } };
+  private ly = 0; private lp = 0; private t = Math.random() * 50; private dist = 0; private heldObj: Record<'l' | 'r', THREE.Object3D | null> = { l: null, r: null }; private rest: Float32Array;
+
+  constructor(readonly factory: CharacterFactory, appearance: Partial<Appearance>, readonly stage: string = 'adult', private outfitName = 'everyday') {
+    const r = this.rig = factory.rig, n = r.n; this.appearance = complete(appearance); this.skel = new FastSkeleton(n); this.L = r.lr.slice(); this.cur = r.lr.slice(); this.snap = r.lr.slice(); this.O = r.lr.slice(); this.P = new Float32Array(n * 3); this.Q = new Float32Array(n * 4); this.SP = new Float32Array(n * 3); this.SQ = new Float32Array(n * 4); this.T = r.lt.slice(); this.ST = r.lt.slice();
+    this.rest = r.lr.slice(); factory.bank.get('idle').sample(0, this.rest, v0); this.object.add(this.held.r, this.held.l); this.held.r.matrixAutoUpdate = this.held.l.matrixAutoUpdate = false; this.rebuild();
+  }
+  setAppearance(a: Partial<Appearance>) { this.appearance = complete(a); this.rebuild(); }
+  wear(outfitName: string) { if (outfitName !== this.outfitName) { this.outfitName = outfitName; this.rebuild(); } }
+  get height() { return this.built.height; }
+  private rebuild() {
+    this.drop(); const b = this.built = build(this.factory, this.appearance, this.stage, this.outfitName), mt = this.factory.materials; this.T.set(b.lt);
+    const add = (g: THREE.BufferGeometry, mat: THREE.Material, lod: number, shadow = true) => { if (!g.index!.count) return; const m = new THREE.SkinnedMesh(g, mat); m.bindMode = 'detached' as any; m.bind(this.skel, new THREE.Matrix4()); m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .8, 0), 1.7); m.castShadow = shadow; m.receiveShadow = true; m.name = mat.name; this.object.add(m); this.meshes.push({ m, lod }); };
+    for (const l of [0, 1]) { add(b.skin[l], mt.skin, l); add(b.cloth[l], mt.cloth, l); add(b.hair[l], mt.hair, l); } add(b.eyes, mt.eyes, 3, false); add(b.far, mt.far, 2); this.face = new Face(b.face); this.showLod(0);
+  }
+  private drop() { for (const { m } of this.meshes) { m.removeFromParent(); m.geometry.dispose(); } this.meshes = []; }
+  dispose() { this.drop(); this.skel.dispose(); this.object.removeFromParent(); }
+  private showLod(l: number) { for (const x of this.meshes) x.m.visible = x.lod === l || (x.lod === 3 && l < 2); }
+
+  /** which clip to show for what was asked: moods colour standing and walking */
+  private choose(s: AnimState): string {
+    let c = s.clip; const st = s.moodStrength, big = (o?: THREE.Object3D | null) => !!o && BIG.test(o.name || o.userData.model || '');
+    if (s.posture === 'stand' && s.speed > .05 && !/^(walk|jog|treadmill)/.test(c)) c = 'walk'; else if (s.speed <= .05 && /^(walk|jog)/.test(c)) c = 'idle';
+    if (c === 'walk') { if (s.speed > 2.1) c = 'jog'; else if (big(s.heldR) || big(s.heldL)) c = 'walk_carry'; else if (st >= 1) c = /happy|lively|playful/.test(s.mood) ? 'walk_happy' : s.mood === 'sad' ? 'walk_sad' : s.mood === 'angry' ? 'walk_angry' : s.mood === 'confident' ? 'walk_formal' : c; }
+    if (c === 'idle' && st >= 2) c = /happy|lively|playful/.test(s.mood) ? 'idle_happy' : s.mood === 'sad' ? 'idle_sad' : /angry|tense/.test(s.mood) ? 'idle_angry' : s.mood === 'embarrassed' ? 'idle_shy' : c;
+    return c;
+  }
+  update(dt: number, s: AnimState) {
+    const { rig, factory: { bank } } = this, J = rig.ix, b = this.built, L = this.L, P = this.P, Q = this.Q, n = rig.n; dt = Math.min(dt, .1); this.t += dt;
+    this.object.position.copy(s.pos); this.object.rotation.set(0, s.yaw, 0); const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), toLocal = (w: THREE.Vector3, o: Float32Array | number[]) => { const x = w.x - s.pos.x, z = w.z - s.pos.z; o[0] = cy * x - sy * z; o[1] = w.y - s.pos.y; o[2] = sy * x + cy * z; };
+    // ---- clip and crossfade
+    const name = this.choose(s), c = bank.get(name), m = c.meta;
+    if (c !== this.clip) { if (this.clip) { this.snap.set(this.cur); this.snapP.set(this.curP); this.age = 0; this.fade = m.distance ? .18 : m.group === 'move' || this.clip.meta.group === 'move' ? .24 : .34; } else this.age = 9; this.clip = c; this.playing = name; }
+    this.age += dt; let tm = s.clipTime;
+    if (m.group === 'move') { this.phase = (this.phase + s.speed * dt / (m.stride! * b.legScale)) % 1; tm = this.phase * m.duration; }
+    c.sample(tm, L, this.pel); const w = ss(0, this.fade, this.age);
+    // hips of seated and lying clips belong to the furniture: scale the body above that point only
+    const hy = m.hips?.[1] ?? 0, sit = m.group === 'sit' || name === 'sit_down' || name === 'stand_up', k = b.legScale, py = m.hips && s.posture !== 'stand' ? hy + (this.pel[1] - hy) * k : this.pel[1] * k; const footDrop = sit ? this.pel[1] * k - py : 0;
+    this.pel[0] *= k; this.pel[2] *= k; this.pel[1] = py;
+    if (w < 1) { for (let i = 0; i < n; i++) nlerp(L, i * 4, this.snap, i * 4, L, i * 4, w); for (let i = 0; i < 3; i++) this.pel[i] = this.snapP[i] * (1 - w) + this.pel[i] * w; }
+    this.cur.set(L); this.curP.set(this.pel);
+    this.arms(dt, s, name); if (this.stage === 'elder' && m.group !== 'lie') { this.lean('spine_02', .07); this.lean('spine_03', .10); this.lean('neck_01', -.10); }
+    // ---- hips to the seat
+    this.hipW += ((s.hips && s.posture !== 'stand' ? 1 : 0) - this.hipW) * (1 - Math.exp(-dt * 14)); if (this.age > 8) this.hipW = s.hips && s.posture !== 'stand' ? 1 : 0;
+    if (s.hips && s.posture !== 'stand') { toLocal(s.hips, v0); const under = .092 * b.scale[J.pelvis]; this.hipD[0] = v0[0] - (m.hips ? 0 : this.pel[0]); this.hipD[1] = m.hips ? v0[1] - hy : v0[1] + under - this.pel[1]; this.hipD[2] = v0[2] - (m.hips ? 0 : this.pel[2]); if (name === 'lie_down' || name === 'get_up' || sit) { /* the clip itself travels to the seat */ } }
+    const T = this.T; for (let i = 0; i < 3; i++) T[3 + i] = this.pel[i] + this.hipD[i] * this.hipW;
+    rig.fk(L, T, P, Q);
+    // ---- eyes and head
+    const deep = m.group === 'lie' || name === 'sleep', asleep = name === 'sleep'; this.look(dt, s, toLocal, deep);
+    // ---- hands: contact heights stay true to the furniture although bodies differ in size
+    const hands = s.speed < .05 && !deep; if ((m.surface !== undefined || m.distance !== undefined) && hands) this.keepContacts(c, tm, w, m);
+    for (const x of ['l', 'r'] as const) { const g = hands ? s.hands?.[x] : null; let on = 0; if (g) { toLocal(g, v0); const o = x === 'l' ? 0 : 3, mean = bank.palms(c), dx = v0[0] - mean[o] * k, dy = v0[1] - mean[o + 1] * (m.surface !== undefined ? 1 : k), dz = v0[2] - mean[o + 2] * k; on = 1 - ss(.32, .5, Math.hypot(dx, dy, dz)); if (on > 0) { const h = J['hand_' + x] * 3; const u = this.handW[x] * w; ik2(rig, L, P, Q, J['upperarm_' + x], J['lowerarm_' + x], J['hand_' + x], P[h] + dx, P[h + 1] + dy, P[h + 2] + dz, u); } } this.handW[x] += (on - this.handW[x]) * (1 - Math.exp(-dt * 9)); }
+    // ---- feet
+    if (!deep && s.posture !== 'lie') this.legs(dt, s, c, tm, sit, footDrop, cy, sy, toLocal);
+    this.twist(); T[J.eye_l * 3] = b.lt[J.eye_l * 3]; rig.fk(L, T, P, Q); this.write(); this.holding(s, name);
+    // ---- level of detail and face
+    const cam = this.factory.camera; if (cam) this.dist = cam.position.distanceTo(s.pos) * ((cam as any).fov ? Math.tan((cam as any).fov * Math.PI / 360) / .4 : 1); const low = this.factory.tier === 'low', lod = this.forceLod ?? (this.dist < (low ? 4 : 7) ? 0 : this.dist < (low ? 11 : 20) ? 1 : 2); this.showLod(lod);
+    const talk = s.talking ?? (!!s.upperClip && s.upperClip.startsWith('talk')) ; this.face.update(dt, s.mood, s.moodStrength, name, s.upperClip, talk || name.startsWith('talk'), asleep, this.expression, lod === 0, tm);
+  }
+  private lean(j: string, a: number) { axis(q0, 1, 0, 0, a); const i = this.rig.ix[j]; this.turnLocal(i, q0); }
+  /** rotate a joint about a character-space axis using rest orientations (good for small angles) */
+  private turnLocal(i: number, q: Float32Array) { const { tq, par } = this.rig, p = par[i]; qmul(q1, 0, q, 0, tq, p * 4); qdiv(q1, 0, tq, p * 4, q1, 0); qmul(this.L, i * 4, q1, 0, this.L, i * 4); }
+
+  /** upper-body overlays (talking, listening) and carrying */
+  private arms(dt: number, s: AnimState, name: string) {
+    const { rig, factory: { bank }, L, O } = this, J = rig.ix, up = s.upperClip && bank.has(s.upperClip) ? bank.get(s.upperClip) : null; if (up) this.up = up; const ends = up && !up.meta.loop ? ss(0, .2, s.upperTime ?? 0) * (1 - ss(up.meta.duration - .25, up.meta.duration, s.upperTime ?? 0)) : 1; this.upW += ((up ? ends : 0) - this.upW) * (1 - Math.exp(-dt * 12));
+    if (this.up && this.upW > .01) {
+      this.up.sample(s.upperTime ?? this.t, O, this.oP); const w = this.upW, R = this.rest;
+      for (const j of ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head']) { const i = J[j] * 4; qdiv(q0, 0, R, i, O, i); qmul(q1, 0, L, i, q0, 0); nlerp(L, i, L, i, q1, 0, w); }
+      for (const x of ['l', 'r']) { let a = 0; for (const j of ['upperarm_', 'lowerarm_']) { const i = J[j + x] * 4; a += Math.acos(Math.min(1, Math.abs(O[i] * R[i] + O[i + 1] * R[i + 1] + O[i + 2] * R[i + 2] + O[i + 3] * R[i + 3]))) * 2; } const u = w * ss(.10, .55, a); if (u > .001) this.blendArm(O, x, u); }
+    }
+    for (const x of ['l', 'r'] as const) { const h = x === 'r' ? s.heldR : s.heldL, big = !!h && BIG.test(h.name || h.userData.model || ''), want = h && /^(idle|walk|jog|_)/.test(name) && name !== 'walk_carry' ? 1 : 0; this.carry[x] += (want - this.carry[x]) * (1 - Math.exp(-dt * 8)); if (this.carry[x] > .01) { bank.get(big || !h ? 'walk_carry' : 'phone_text').sample(0, O, this.oP); this.blendArm(O, x, this.carry[x]); } }
+  }
+  private armJ: Record<string, number[]> = {};
+  private blendArm(O: Float32Array, x: string, w: number) { const js = this.armJ[x] ??= this.rig.names.map((n, i) => (n.endsWith('_' + x) && /^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/.test(n) && !/twist|leaf/.test(n) ? i : -1)).filter(i => i >= 0); for (const i of js) nlerp(this.L, i * 4, this.L, i * 4, O, i * 4, w); }
+
+  private look(dt: number, s: AnimState, toLocal: (w: THREE.Vector3, o: Float32Array) => void, deep: boolean) {
+    const { rig, P, Q, L } = this, J = rig.ix, h = J.Head; let gy = 0, gp = 0, ex = 0, ey = 0; const c = J.spine_03;
+    qdiv(q0, 0, rig.tq, h * 4, IDQ, 0); qmul(q0, 0, Q, h * 4, q0, 0); qrot(v0, 0, q0, 0, 0, .09 * this.built.scale[h], .08 * this.built.scale[h]); const ox = P[h * 3] + v0[0], oy = P[h * 3 + 1] + v0[1], oz = P[h * 3 + 2] + v0[2]; qrot(v0, 0, q0, 0, 0, 0, 1); const cy = Math.atan2(v0[0], v0[2]), cp = Math.asin(clamp(v0[1], -1, 1));
+    if (s.look && !deep) { toLocal(s.look, v0); const x = v0[0] - ox, y = v0[1] - oy, z = v0[2] - oz; qdiv(q1, 0, rig.tq, c * 4, IDQ, 0); qmul(q1, 0, Q, c * 4, q1, 0); qrot(v0, 0, q1, 0, 0, 0, 1); const by = Math.atan2(v0[0], v0[2]), ty = wrapPi(Math.atan2(x, z) - by), tp = Math.atan2(y, Math.hypot(x, z)), behind = ss(2.6, 1.9, Math.abs(ty)); const wy = clamp(ty, -1.15, 1.15) * behind, wp = clamp(tp, -.75, .55) * behind + cp * (1 - behind); gy = wrapPi(wy + by - cy); gp = wp - cp; ex = clamp(ty - clamp(ty, -1.15, 1.15), -.35, .35) * behind; ey = clamp(tp - wp, -.3, .25); }
+    const k = 1 - Math.exp(-dt * 5); const py = gy - this.ly, pp = gp - this.lp; this.ly += py * k; this.lp += pp * k; ex += clamp(py * .5, -.4, .4); ey += clamp(pp * .5, -.25, .25);
+    if (Math.abs(this.ly) + Math.abs(this.lp) > .002) for (const [j, a] of [['neck_01', .4], ['Head', .6]] as const) { const i = J[j]; axis(q0, Math.cos(cy), 0, -Math.sin(cy), -this.lp * a); axis(q1, 0, 1, 0, this.ly * a); qmul(q0, 0, q1, 0, q0, 0); this.turn(i, q0); }
+    const g = this.face, x = ex + g.gx, y = ey + g.gy; axis(q0, 0, 1, 0, x); axis(q1, 1, 0, 0, -y); qmul(q0, 0, q0, 0, q1, 0); for (const e of [J.eye_l, J.eye_r]) { qmul(L, e * 4, rig.lr, e * 4, q0, 0); }
+  }
+  /** exact rotation about character-space axes; refreshes the globals of the head only */
+  private turn(i: number, q: Float32Array) { const { rig, L, Q, P } = this, p = rig.par[i]; qmul(q2, 0, Q, i * 4, IDQ, 0); qmul(q2, 0, q, 0, q2, 0); qdiv(L, i * 4, Q, p * 4, q2, 0); for (let j = i; j < rig.n; j++) { if (j !== i && !this.under(j, i)) continue; const u = rig.par[j]; qrot(P, j * 3, Q, u * 4, this.T[j * 3], this.T[j * 3 + 1], this.T[j * 3 + 2]); for (let c = 0; c < 3; c++) P[j * 3 + c] += P[u * 3 + c]; qmul(Q, j * 4, Q, u * 4, L, j * 4); } }
+  private under(j: number, i: number) { while (j > i) j = this.rig.par[j]; return j === i; }
+
+  /** move the hands to where they are on the standard body, so that they stay on tables, or on the partner */
+  private keepContacts(c: Clip, tm: number, w: number, m: Clip['meta']) {
+    const { rig, SP, SQ, ST, O, L, P, Q, built: b } = this, J = rig.ix; c.sample(tm, O, this.oP); ST.set(this.oP, 3); rig.fk(O, ST, SP, SQ);
+    for (const x of ['l', 'r']) {
+      const h = J['hand_' + x] * 3, H = J.Head * 3; if (SP[h + 1] < (m.surface ?? .95) - .08) continue; const near = 1 - ss(.20, .36, Math.hypot(SP[h] - SP[H], SP[h + 1] - SP[H + 1] - .08, SP[h + 2] - SP[H + 2] - .05)), hs = b.scale[J.Head], u = this.hipD[2] * this.hipW * 0;
+      const X = SP[h] * (1 - near) + (P[H] + (SP[h] - SP[H]) * hs) * near, Yy = SP[h + 1] * (1 - near) + (P[H + 1] + (SP[h + 1] - SP[H + 1]) * hs) * near, Z = (SP[h + 2] + u) * (1 - near) + (P[H + 2] + (SP[h + 2] - SP[H + 2]) * hs) * near; ik2(rig, L, P, Q, J['upperarm_' + x], J['lowerarm_' + x], J['hand_' + x], X, Yy, Z, w * (m.distance !== undefined ? ss(.95, 1.1, SP[h + 1]) : 1));
+    }
+  }
+  private legs(dt: number, s: AnimState, c: Clip, tm: number, sit: boolean, footDrop: number, cy: number, sy: number, toLocal: (w: THREE.Vector3, o: Float32Array) => void) {
+    const { rig, L, P, Q } = this, J = rig.ix, seated = sit && s.posture !== 'stand', dY = this.hipD[1] * this.hipW, dX = this.hipD[0] * this.hipW, dZ = this.hipD[2] * this.hipW, still = s.speed < .05 && c.meta.group !== 'move' && !seated && s.posture === 'stand' && this.age > 0;
+    for (const x of ['l', 'r'] as const) {
+      const f = this.feet[x], a = J['foot_' + x], A = a * 3; let tx = P[A], ty = P[A + 1], tz = P[A + 2], dq = 0, w = 1; const goal = s.feet?.[x];
+      if (goal) { toLocal(goal, v0); tx = v0[0]; ty = v0[1] + rig.tp[A + 1] * this.built.scale[a]; tz = v0[2]; f.on = false; }
+      else if (seated) { void dX; void dZ; ty = P[A + 1] - dY + footDrop; const hip = J['thigh_' + x] * 3, len = Math.hypot(tx - P[hip], ty - P[hip + 1], tz - P[hip + 2]), lim = (rig.tp[J['thigh_' + x] * 3 + 1] - rig.tp[A + 1]) * this.built.legScale; w = 1 - ss(.99, 1.12, len / lim); f.on = false; }
+      else if (still && c.planted(x, tm)) {
+        const wx = s.pos.x + cy * tx + sy * tz, wz = s.pos.z - sy * tx + cy * tz; if (!f.on) { f.on = true; f.x = wx; f.z = wz; f.yaw = s.yaw; f.k = 1; }
+        const other = this.feet[x === 'l' ? 'r' : 'l'], off = Math.hypot(wx - f.x, wz - f.z); if (off > 1.2) { f.x = wx; f.z = wz; f.yaw = s.yaw; f.k = 1; } if (f.k >= 1 && other.k >= 1 && (off > .085 || Math.abs(wrapPi(s.yaw - f.yaw)) > .5)) { f.fx = f.x; f.fz = f.z; f.fyaw = f.yaw; f.k = 0; }
+        let lx = f.x, lz = f.z, lyaw = f.yaw, lift = 0; if (f.k < 1) { f.k = Math.min(1, f.k + dt / .26); const u = ss(0, 1, f.k); f.x = wx; f.z = wz; f.yaw = s.yaw; lx = f.fx + (wx - f.fx) * u; lz = f.fz + (wz - f.fz) * u; lyaw = f.fyaw + wrapPi(s.yaw - f.fyaw) * u; lift = Math.sin(u * Math.PI) * .055; }
+        const px = lx - s.pos.x, pz = lz - s.pos.z; tx = cy * px - sy * pz; tz = sy * px + cy * pz; ty += lift; dq = wrapPi(lyaw - s.yaw);
+      } else f.on = false;
+      if (Math.abs(tx - P[A]) + Math.abs(ty - P[A + 1]) + Math.abs(tz - P[A + 2]) > 2e-4 && w > 0) ik2(rig, L, P, Q, J['thigh_' + x], J['calf_' + x], a, tx, ty, tz, w, 0, 0, 1);
+      if (dq) { axis(q0, 0, 1, 0, dq); qmul(Q, a * 4, q0, 0, Q, a * 4); qdiv(L, a * 4, Q, J['calf_' + x] * 4, Q, a * 4); }
+    }
+  }
+  /** spread forearm, shoulder and thigh twist over the helper joints */
+  private twist() {
+    const { rig, L } = this, J = rig.ix; const about = (o: number, y: number, w: number, k: number) => { let a = 2 * Math.atan2(y, w); a = wrapPi(a) * k / 2; L[o] = 0; L[o + 1] = Math.sin(a); L[o + 2] = 0; L[o + 3] = Math.cos(a); };
+    for (const x of ['_l', '_r']) { const h = J['hand' + x] * 4; IQ[0] = -rig.lr[h]; IQ[1] = -rig.lr[h + 1]; IQ[2] = -rig.lr[h + 2]; IQ[3] = rig.lr[h + 3]; qmul(q0, 0, L, h, IQ, 0); about(J['lowerarm_twist_01' + x] * 4, q0[1], q0[3], .9); for (const b of ['upperarm', 'thigh']) { const i = J[b + x] * 4; qdiv(q0, 0, rig.lr, i, L, i); about(J[b + '_twist_01' + x] * 4, -q0[1], q0[3], 1); } }
+  }
+  private write() {
+    const { rig, P, Q, built: { bind } } = this, B = this.skel.next, q = q0;
+    for (let i = 0; i < rig.n; i++) { IQ[0] = -rig.bq[i * 4]; IQ[1] = -rig.bq[i * 4 + 1]; IQ[2] = -rig.bq[i * 4 + 2]; IQ[3] = rig.bq[i * 4 + 3]; qmul(q, 0, Q, i * 4, IQ, 0); qrot(v0, 0, q, 0, bind[i * 3], bind[i * 3 + 1], bind[i * 3 + 2]); const [x, y, z, w] = q, o = i * 16; B[o] = 1 - 2 * (y * y + z * z); B[o + 1] = 2 * (x * y + z * w); B[o + 2] = 2 * (x * z - y * w); B[o + 3] = 0; B[o + 4] = 2 * (x * y - z * w); B[o + 5] = 1 - 2 * (x * x + z * z); B[o + 6] = 2 * (y * z + x * w); B[o + 7] = 0; B[o + 8] = 2 * (x * z + y * w); B[o + 9] = 2 * (y * z - x * w); B[o + 10] = 1 - 2 * (x * x + y * y); B[o + 11] = 0; B[o + 12] = P[i * 3] - v0[0]; B[o + 13] = P[i * 3 + 1] - v0[1]; B[o + 14] = P[i * 3 + 2] - v0[2]; B[o + 15] = 1; }
+  }
+  /** Held things hang on the palm joint: +y out of the thumb side, +z along the fingers. Dishes and other set-down things (extras.grip) stay level. */
+  private holding(s: AnimState, name: string) {
+    const { rig, P, Q } = this;
+    for (const x of ['r', 'l'] as const) {
+      const o = (x === 'r' ? s.heldR : s.heldL) ?? null, G = this.held[x]; if (o !== this.heldObj[x]) { const was = this.heldObj[x]; if (was && was.parent === G) G.remove(was); if (o) G.add(o); this.heldObj[x] = o; } if (!o) continue;
+      const i = rig.ix['prop_' + x], e = o.userData.extras ?? o.userData, grip = e.grip as number[] | undefined, nm = o.name || o.userData.model || '', level = !!grip && !/^(mug|glass|coffee|guitar|book|phone|knife|fork|spoon)/.test(nm) || BIG.test(nm);
+      if (level) { const sd = x === 'r' ? 1 : -1, r = grip ? Math.min(.16, Math.hypot(grip[0], grip[2])) : .1; M.makeTranslation(P[i * 3] + sd * r * .8, P[i * 3 + 1] + (name === 'walk_carry' || this.carry[x] > .5 ? .03 : -.02), P[i * 3 + 2] + .03); }
+      else { M.compose(TV.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), TQ.set(Q[i * 4], Q[i * 4 + 1], Q[i * 4 + 2], Q[i * 4 + 3]), ONE); const g = grip ?? (/^(mug|glass|coffee)/.test(nm) ? [-.05, .05, 0] : [0, 0, 0]); M.multiply(M2.makeTranslation(-g[0], -g[1], -g[2])); }
+      G.matrix.copy(M); G.matrixWorldNeedsUpdate = true;
+    }
+  }
+}
+const IDQ = new Float32Array([0, 0, 0, 1]), IQ = new Float32Array(4), q2 = new Float32Array(4), TV = new THREE.Vector3(), TQ = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), M2 = new THREE.Matrix4(); void arc; void Y;

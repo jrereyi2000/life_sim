@@ -1,0 +1,68 @@
+/** Shared TSL materials: skin, cloth, hair, eyes and one combined material for people far away. All tints live in vertex attributes, so everybody uses the same few pipelines. */
+import * as THREE from 'three/webgpu';
+import * as TSL from 'three/tsl';
+import type { Tier } from './types';
+const { Fn, abs, attribute, bitangentViewFrame, clamp, dot, float, floor, fract, max, min, mix, normalMap, normalView, positionLocal, positionViewDirection, pow, sin, smoothstep, sqrt, step, texture, uv, vec2, vec3, atan, normalize, length, cross, faceDirection, screenCoordinate, interleavedGradientNoise, time } = TSL as any;
+
+/** soft reddish light past the terminator, as in skin and ears */
+class SkinLight extends (THREE as any).PhysicalLightingModel {
+  direct(i: any, b: any) { const { lightDirection, lightColor, reflectedLight } = i, n = normalView.dot(lightDirection); const band = smoothstep(-.35, .05, n).mul(smoothstep(.55, .0, n)); reflectedLight.directDiffuse.addAssign(lightColor.mul(b.material.skinTone).mul(vec3(.30, .075, .035)).mul(band).mul(1 / Math.PI)); super.direct(i, b); }
+}
+class SkinMaterial extends THREE.MeshPhysicalNodeMaterial { skinTone: any = vec3(1); setupLightingModel(): any { return new (SkinLight as any)(); } }
+/** two shifted highlights along the strand, light wrapped round the head */
+class HairLight extends (THREE as any).PhysicalLightingModel {
+  direct({ lightDirection, lightColor, reflectedLight }: any, b: any) {
+    const m = b.material, T = normalize(bitangentViewFrame.add(normalView.mul(m.shiftNode))), H = normalize(lightDirection.add(positionViewDirection)), th = dot(T, H), s = sqrt(max(float(1).sub(th.mul(th)), 0.0)), T2 = normalize(bitangentViewFrame.add(normalView.mul(m.shiftNode.add(.18)))), t2 = dot(T2, H), s2 = sqrt(max(float(1).sub(t2.mul(t2)), 0.0));
+    const n = normalView.dot(lightDirection), wrap = smoothstep(-.45, 1.0, n), vis = smoothstep(-.1, .5, n), L = lightColor.div(Math.PI);
+    reflectedLight.directDiffuse.addAssign(L.mul(m.tintNode).mul(wrap).mul(1.05)); reflectedLight.directSpecular.addAssign(L.mul(vis).mul(vec3(.10).mul(pow(s, float(90))).add(m.tintNode.mul(1.1).add(.012).mul(pow(s2, float(22))))));
+  }
+}
+class HairMaterial extends THREE.MeshPhysicalNodeMaterial { tintNode: any = vec3(1); shiftNode: any = float(0); setupLightingModel(): any { return new (HairLight as any)(); } }
+
+export interface CharacterMaterials { skin: THREE.Material; cloth: THREE.Material; hair: THREE.Material; eyes: THREE.Material; far: THREE.Material }
+export interface CharacterTextures { normal: THREE.Texture; masks: THREE.Texture; hair: THREE.Texture | null; linen: THREE.Texture; knit: THREE.Texture }
+/** vertex colours are stored as square roots of linear light */
+const tint = () => { const c = attribute('color', 'vec4').rgb; return c.mul(c); };
+
+export function makeMaterials(t: CharacterTextures, tier: Tier): CharacterMaterials {
+  const hi = tier !== 'low', aux = attribute('aux', 'vec4');
+  // ---- skin
+  const skinCol = Fn(() => {
+    const m = texture(t.masks, uv()).rgb, base = tint(), blood = m.r.sub(.22), mel = m.g.sub(.5), light = dot(base, vec3(.3, .5, .2)).add(.12).clamp(0, 1), wet = aux.x; // aux.x: 1 = teeth and mouth
+    const flush = base.mul(mix(vec3(1), vec3(1.22, .62, .60), blood.mul(1.35).mul(light.mul(.6).add(.5)).clamp(-.25, 1))).mul(float(1).sub(mel.mul(1.1)));
+    const lip = aux.y, freck = aux.z; const f = smoothstep(.55, .9, sin(uv().x.mul(913).add(sin(uv().y.mul(701)).mul(2))).mul(sin(uv().y.mul(877).add(sin(uv().x.mul(577)).mul(2))))).mul(freck);
+    return mix(mix(flush, flush.mul(vec3(.94, .56, .56)), lip), flush.mul(vec3(.72, .55, .42)), f).mul(1).add(wet.mul(0));
+  });
+  const skin: any = hi ? new SkinMaterial() : new THREE.MeshStandardNodeMaterial(); skin.name = 'person skin'; const sc = skinCol().toVar(); skin.colorNode = sc; if (hi) skin.skinTone = tint();
+  const gloss = texture(t.masks, uv()).b; skin.roughnessNode = mix(float(.72), float(.30), gloss).sub(aux.y.mul(.06)).clamp(.2, .9); if (hi) skin.normalNode = normalMap(texture(t.normal, uv()), vec2(.85, .85)); skin.metalness = 0;
+  // ---- cloth. uv in metres; aux: x pattern, y roughness, z weave (0 smooth, .5 linen, 1 knit), w second tint zone strength
+  const clothCol = Fn(() => {
+    const c = tint(), p = floor(aux.x.mul(16).add(.5)), u = uv(), dark = c.mul(.55).add(.02), pale = mix(c, vec3(.86, .84, .79), .75);
+    const strp = step(.5, fract(u.y.mul(22))), check = max(step(.6, fract(u.x.mul(14))), step(.6, fract(u.y.mul(14)))).mul(.5).add(step(.93, fract(u.x.mul(14).add(.2))).mul(.3)), g = fract(u.mul(16)).sub(.5), dots = smoothstep(.17, .13, length(g)), pin = smoothstep(.06, .03, abs(fract(u.x.mul(40)).sub(.5)));
+    const is = (k: number) => step(abs(p.sub(k)), .25);
+    let r: any = c; r = mix(r, pale, strp.mul(is(1))); r = mix(r, dark, check.mul(is(2))); r = mix(r, pale, dots.mul(is(3))); r = mix(r, pale, pin.mul(is(4)).mul(.6)); return r;
+  });
+  const cloth: any = hi ? new THREE.MeshPhysicalNodeMaterial() : new THREE.MeshStandardNodeMaterial(); cloth.name = 'person cloth';
+  if (hi) {
+    const a = texture(t.linen, uv().mul(6)), b = texture(t.knit, uv().mul(7)), k = smoothstep(.6, .9, aux.z), n = mix(a, b, k), amt = smoothstep(.1, .5, aux.z).mul(.55), nx = n.x.mul(2).sub(1).mul(amt), ny = n.y.mul(2).sub(1).mul(amt);
+    cloth.normalNode = normalMap(vec3(nx, ny.negate(), 1).normalize().mul(.5).add(.5)); cloth.colorNode = clothCol().mul(mix(float(1), n.b.mul(.6).add(.55), amt)); cloth.sheenNode = tint().mul(.25).add(.02).mul(aux.y); cloth.sheenRoughness = .55;
+  } else cloth.colorNode = clothCol();
+  cloth.roughnessNode = aux.y.clamp(.15, 1); cloth.metalness = 0; cloth.side = THREE.DoubleSide;
+  // ---- hair: uv.x across the card, uv.y root to tip; aux.x strand id, aux.y opacity limit at the tip, aux.z shade (cavity), aux.w = 1: solid cap
+  const hair: any = hi ? new HairMaterial() : new THREE.MeshStandardNodeMaterial(); hair.name = 'person hair';
+  { const u = uv(), id = aux.x, s = sin(u.x.mul(38).add(id.mul(90)).add(sin(u.y.mul(5).add(id.mul(40))).mul(1.2))).mul(.5).add(.5), s2 = sin(u.x.mul(97).add(id.mul(300)).add(u.y.mul(3))).mul(.5).add(.5), strand = s.mul(.6).add(s2.mul(.4)), col = tint().mul(mix(float(.62), float(1.18), strand)).mul(aux.z).mul(mix(float(.72), float(1.12), smoothstep(0, .6, u.y)));
+    const edge = smoothstep(0, .16, u.x.min(float(1).sub(u.x))), tip = float(1).sub(smoothstep(.72, 1.0, u.y.add(strand.sub(.5).mul(.22))).mul(aux.y)), al = max(edge.mul(tip).mul(mix(float(.55), float(1.3), strand)), aux.w);
+    hair.colorNode = col; hair.opacityNode = al; hair.alphaTest = .42; hair.side = THREE.DoubleSide; hair.roughnessNode = float(.52); if (hi) { hair.tintNode = col; hair.shiftNode = strand.sub(.5).mul(.22).sub(.06); } }
+  // ---- eyes: uv is the direction seen from the eye's front, aux.x = 1 on the front half
+  const iris = Fn(() => {
+    const d = uv().sub(.5).mul(2), r = length(d), a = atan(d.y, d.x), R = float(.47), q = r.div(R), fib = sin(a.mul(31)).mul(.5).add(sin(a.mul(57).add(q.mul(4))).mul(.5)).mul(.5).add(.5), c = tint();
+    const ring = smoothstep(.80, 1.0, q), pup = smoothstep(.36, .42, q), body = c.mul(mix(float(.65), float(1.65), fib.mul(.5).add(smoothstep(.95, .45, q).mul(.5)))).mul(mix(float(1), float(.22), ring)).mul(mix(float(1.35), float(.8), smoothstep(-.4, .5, d.y))).mul(pup).add(.002);
+    const white = mix(vec3(.80, .765, .73), vec3(.62, .40, .34), smoothstep(.62, 1.05, r).mul(.55)).mul(float(1).sub(smoothstep(.1, .62, d.y).mul(.42)));
+    return mix(body, white, max(smoothstep(.96, 1.06, q), float(1).sub(aux.x)));
+  });
+  const eyes: any = new THREE.MeshStandardNodeMaterial(); eyes.name = 'person eyes'; eyes.colorNode = iris(); eyes.roughnessNode = float(.10); eyes.metalness = 0; eyes.envMapIntensity = .8;
+  { const d = uv().sub(.5).mul(2); eyes.emissiveNode = vec3(.55).mul(smoothstep(.085, .05, length(d.sub(vec2(.17, .20))))).mul(aux.x).mul(.5); } // painted catchlight, so that eyes live even without a lamp near
+  // ---- far: kind in aux of the colour's alpha
+  const far: any = new THREE.MeshStandardNodeMaterial(); far.name = 'person far'; far.colorNode = tint(); far.roughnessNode = float(.78); far.side = THREE.DoubleSide;
+  return { skin, cloth, hair, eyes, far };
+}

@@ -1,0 +1,90 @@
+/** Builds one person's geometry: shape morphs, clothes, hair, proportions. All parts share one set of vertex buffers; LODs and materials are index ranges. */
+import * as THREE from 'three/webgpu';
+import type { CharacterFactory, Part } from './factory';
+import { eyeSphere } from './factory';
+import { bodyHeight, morphWeights, outfit, proportion, skinColor, linear } from './looks';
+import type { Appearance } from './types';
+import { qrot } from './rig';
+
+export interface Built {
+  skin: THREE.BufferGeometry[]; cloth: THREE.BufferGeometry[]; hair: THREE.BufferGeometry[]; eyes: THREE.BufferGeometry; far: THREE.BufferGeometry;
+  /** per joint: bind position of this body, local offsets */ bind: Float32Array; lt: Float32Array; scale: Float32Array; legScale: number; size: number; height: number;
+  face: FaceData; tris: number[];
+}
+/** live expression data: base positions and normals plus sparse deltas in this person's final space */
+export interface FaceData { names: string[]; targets: { i: Uint32Array; p: Float32Array; n: Float32Array }[]; pos: THREE.BufferAttribute; nor: THREE.BufferAttribute; basePos: Float32Array; baseNor: Float32Array; touched: Uint32Array; lo: number; hi: number }
+const enc = (v: number) => Math.round(Math.sqrt(Math.min(1, Math.max(0, v))) * 255);
+
+export function build(f: CharacterFactory, a: Appearance, stage: string, wear: string): Built {
+  const { rig, body: B } = f, W = morphWeights(a, stage), nj = rig.n;
+  // ---- which parts
+  const worn = outfit(a, wear, stage).filter(w => f.parts.has(w.part)).map(w => ({ ...w, p: f.parts.get(w.part)! }));
+  const hc = linear(a.hair_color, '#3a2417'), elder = stage === 'elder' ? .55 : 0, hairCol = hc.map(v => v * (1 - elder) + .42 * elder), grow = (name: string | undefined, col = hairCol) => { const p = name && f.parts.get(name); if (p) worn.push({ part: name!, color: col, color2: col, pattern: 0, p }); };
+  const hat = worn.some(w => w.p.slot === 'hat'); if (stage !== 'baby') grow('hair_' + (hat && f.parts.has('hair_' + a.hair + '_hat') ? a.hair + '_hat' : hat && !['long', 'waves', 'bob', 'braids', 'ponytail', 'buzz', 'crop'].includes(a.hair) ? 'crop' : a.hair)); grow('brows_' + ((a.brows ?? (a.body === 'm' ? 1 : 0)) | 0), hairCol.map(v => v * .7)); grow('lashes_' + (a.body === 'f' ? 1 : 0), [.012, .009, .008]);
+  if (a.body === 'm' || a.beard) if (!['child', 'toddler', 'baby'].includes(stage)) grow(a.beard && a.beard !== 'none' ? 'beard_' + a.beard : undefined, hairCol.map(v => v * .8));
+  // ---- morphed base body
+  const src = new Float32Array(B.nsrc * 3), mor = B.pos.slice(); let ec = B.eye.center.slice(), es = 1;
+  for (const m of B.morphs) { const w = m.kind === 'X' ? 0 : W[m.name] ?? 0; if (!w) continue; for (let k = 0; k < m.i.length; k++) { const o = m.i[k] * 3; mor[o] += m.v[k * 3] * w; mor[o + 1] += m.v[k * 3 + 1] * w; mor[o + 2] += m.v[k * 3 + 2] * w; } const e = B.eyes[m.name]; if (e) { ec = ec.map((v, c) => v + e[0][c] * w); es += e[1] * w; } }
+  for (let i = 0; i < B.nsrc; i++) { const o = B.first[i] * 3; for (let c = 0; c < 3; c++) src[i * 3 + c] = mor[o + c] - B.pos[o + c]; }
+  // ---- proportions
+  const scale = new Float32Array(nj), P2 = new Float32Array(nj * 3), top = 1.8245; for (let j = 0; j < nj; j++) scale[j] = proportion(rig.names[j], stage);
+  const place = () => { for (let j = 0; j < nj; j++) { const p = rig.par[j]; if (p < 0) continue; for (let c = 0; c < 3; c++) P2[j * 3 + c] = P2[p * 3 + c] + scale[p] * (rig.bp[j * 3 + c] - rig.bp[p * 3 + c]); } };
+  place(); const J = rig.ix, foot = P2[J.foot_l * 3 + 1] - scale[J.foot_l] * rig.bp[J.foot_l * 3 + 1], hTop = P2[J.Head * 3 + 1] + scale[J.Head] * (top - rig.bp[J.Head * 3 + 1]) - foot, size = bodyHeight(a, stage) / hTop;
+  for (let j = 0; j < nj; j++) scale[j] *= size; P2.fill(0); place(); const drop = P2[J.foot_l * 3 + 1] - scale[J.foot_l] * rig.bp[J.foot_l * 3 + 1]; for (let j = 1; j < nj; j++) P2[j * 3 + 1] -= drop; // soles on the floor
+  for (const [s, x] of [['eye_l', 1], ['eye_r', -1]] as const) { const j = J[s], h = J.Head; for (let c = 0; c < 3; c++) P2[j * 3 + c] = P2[h * 3 + c] + scale[h] * ((c ? ec[c] : ec[0] * x) - rig.bp[h * 3 + c]); }
+  const lt = rig.lt.slice(), q = new Float32Array(3), iq = new Float32Array(4);
+  for (let j = 1; j < nj; j++) { const p = rig.par[j]; for (let c = 0; c < 4; c++) iq[c] = rig.bq[p * 4 + c] * (c < 3 ? -1 : 1); qrot(q, 0, iq, 0, P2[j * 3] - P2[p * 3], P2[j * 3 + 1] - P2[p * 3 + 1], P2[j * 3 + 2] - P2[p * 3 + 2]); lt.set(q, j * 3); }
+  // ---- gather vertices
+  const eye = eyeSphere(B.eye.radius * es), ne = eye.pos.length / 3, nv = B.n + 2 * ne + worn.reduce((s, w) => s + w.p.pos.length / 3, 0), big = nv > 65535, Ix = big ? Uint32Array : Uint16Array;
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = new Uint8Array(nv * 4), aux = new Uint8Array(nv * 4), sj = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4), weld = new Uint32Array(nv);
+  pos.set(mor); uv.set(B.uv); sj.set(B.joints); sw.set(B.weights); const sc = skinColor(a.skin), mk = Math.min(1, a.makeup ?? 0), lipc = [sc[0] * .92 + .10 * mk, sc[1] * (.70 - .32 * mk), sc[2] * (.68 - .22 * mk)], cavity = [[.16, .035, .03], [.80, .77, .70], [.42, .13, .12]];
+  for (let i = 0; i < B.n; i++) {
+    const s = B.src[i], pt = B.part[s], l = B.lip[i] / 255, c = pt === 2 ? cavity[0] : pt === 3 ? cavity[1] : pt === 4 ? cavity[2] : pt === 1 ? [sc[0] * .9, sc[1] * .6, sc[2] * .55] : l ? sc.map((v, k) => v + (lipc[k] - v) * l) : sc;
+    for (let k = 0; k < 3; k++) col[i * 4 + k] = enc(c[k]); col[i * 4 + 3] = 255; aux[i * 4] = pt >= 2 && pt < 5 ? 255 : 0; aux[i * 4 + 1] = l * 255; aux[i * 4 + 2] = pt >= 2 && pt < 5 ? 0 : Math.min(255, (a.freckles ?? 0) * 255) * (B.pos[i * 3 + 1] > 1.62 ? 1 : .4); weld[i] = B.first[s];
+  }
+  let o = B.n; const ic = linear(a.eyes, '#6b4a2a').map(v => Math.min(1, v * 1.5 + .01)), eyeAt = o;
+  for (const [s, x] of [['eye_l', 1], ['eye_r', -1]] as const) { for (let i = 0; i < ne; i++, o++) { pos[o * 3] = eye.pos[i * 3] + ec[0] * x; pos[o * 3 + 1] = eye.pos[i * 3 + 1] + ec[1]; pos[o * 3 + 2] = eye.pos[i * 3 + 2] + ec[2]; uv[o * 2] = eye.uv[i * 2]; uv[o * 2 + 1] = eye.uv[i * 2 + 1]; aux[o * 4] = eye.aux[i]; const front = eye.uv[i * 2] - .5, up = eye.uv[i * 2 + 1] - .5; void front; void up; for (let c = 0; c < 3; c++) col[o * 4 + c] = enc(ic[c]); sj[o * 4] = J[s]; sw[o * 4] = 255; weld[o] = o; } }
+  const at: number[] = [];
+  for (const w of worn) {
+    const p = w.p, n = p.pos.length / 3; at.push(o); uv.set(p.uv, o * 2); sj.set(p.joints, o * 4); sw.set(p.weights, o * 4); aux.set(p.aux, o * 4);
+    for (let i = 0; i < n; i++, o++) {
+      for (let c = 0; c < 3; c++) { let d = 0; for (let k = 0; k < 3; k++) d += p.bw[i * 3 + k] * src[p.bind[i * 3 + k] * 3 + c]; pos[o * 3 + c] = p.pos[i * 3 + c] + d; }
+      const z = p.zone[i] / 255, sh = p.meta.fixed ? 1 : 1; for (let c = 0; c < 3; c++) col[o * 4 + c] = enc((w.color[c] * (1 - z) + w.color2[c] * z) * sh); col[o * 4 + 3] = 255; if (p.slot !== 'hair' && p.slot !== 'beard' && p.slot !== 'brows' && p.slot !== 'lashes' && w.pattern) aux[o * 4] = Math.round(w.pattern / 16 * 255); weld[o] = at[at.length - 1] + p.weld[i];
+    }
+  }
+  // ---- expression targets in morphed space, before proportions
+  const eyeScale = es, touched = new Set<number>(), xs = B.morphs.filter(m => m.kind === 'X'), raw = xs.map(m => {
+    const lid = /blink|squint|eyeWide/.test(m.name) ? eyeScale : 1, D = new Map<number, [number, number, number]>(), full = new Float32Array(B.nsrc * 3), has = new Uint8Array(B.nsrc);
+    for (let k = 0; k < m.i.length; k++) { const i = m.i[k], v: [number, number, number] = [m.v[k * 3] * lid, m.v[k * 3 + 1] * lid, m.v[k * 3 + 2] * lid]; D.set(i, v); full.set(v, B.src[i] * 3); has[B.src[i]] = 1; }
+    worn.forEach((w, n) => { if (!w.p.meta.face) return; const p = w.p; for (let i = 0; i < p.pos.length / 3; i++) { let x = 0, y = 0, z = 0, h = 0; for (let k = 0; k < 3; k++) { const b = p.bind[i * 3 + k], bw = p.bw[i * 3 + k]; h |= has[b]; x += full[b * 3] * bw; y += full[b * 3 + 1] * bw; z += full[b * 3 + 2] * bw; } if (h) D.set(at[n] + i, [x, y, z]); } });
+    return D;
+  });
+  // ---- scale regions about their joints
+  const xf = (i: number, x: number, y: number, z: number, out: Float32Array | number[], oi: number, dir = false) => { let X = 0, Y = 0, Z = 0; for (let k = 0; k < 4; k++) { const w = sw[i * 4 + k] / 255; if (!w) continue; const j = sj[i * 4 + k], s = scale[j]; if (dir) { X += w * s * x; Y += w * s * y; Z += w * s * z; } else { X += w * (P2[j * 3] + s * (x - rig.bp[j * 3])); Y += w * (P2[j * 3 + 1] + s * (y - rig.bp[j * 3 + 1])); Z += w * (P2[j * 3 + 2] + s * (z - rig.bp[j * 3 + 2])); } } out[oi] = X; out[oi + 1] = Y; out[oi + 2] = Z; };
+  for (let i = 0; i < nv; i++) { if (i >= eyeAt && i < eyeAt + 2 * ne) { const l = i < eyeAt + ne, j = l ? J.eye_l : J.eye_r, s = scale[J.Head]; pos[i * 3] = P2[j * 3] + s * (pos[i * 3] - ec[0] * (l ? 1 : -1)); pos[i * 3 + 1] = P2[j * 3 + 1] + s * (pos[i * 3 + 1] - ec[1]); pos[i * 3 + 2] = P2[j * 3 + 2] + s * (pos[i * 3 + 2] - ec[2]); } else xf(i, pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], pos, i * 3); }
+  // ---- indices
+  const hidden = new Uint8Array(B.nsrc); for (const w of worn) if (w.p.hide) for (let i = 0; i < B.nsrc; i++) hidden[i] |= w.p.hide[i];
+  const keep = (ix: Uint16Array) => { const out: number[] = []; for (let t = 0; t < ix.length; t += 3) if (!(hidden[B.src[ix[t]]] && hidden[B.src[ix[t + 1]]] && hidden[B.src[ix[t + 2]]])) out.push(ix[t], ix[t + 1], ix[t + 2]); return out; };
+  const skinIx = B.lods.map(keep), group = (test: (p: Part) => boolean, l: number) => { const out: number[] = []; worn.forEach((w, n) => { if (test(w.p) && !(l > 1 && w.p.meta.near)) { const x = w.p.lods[Math.min(l, w.p.lods.length - 1)]; for (let k = 0; k < x.length; k++) out.push(x[k] + at[n]); } }); return out; };
+  const furry = (p: Part) => ['hair', 'beard', 'brows', 'lashes'].includes(p.slot), clothIx = [0, 1, 2].map(l => group(p => !furry(p), l)), hairIx = [0, 1, 2].map(l => group(furry, l)), eyeIx: number[] = []; for (const k of [0, ne]) for (const i of eye.ix) eyeIx.push(i + k + eyeAt);
+  // ---- normals
+  const addN = (ix: ArrayLike<number>) => { for (let t = 0; t < ix.length; t += 3) { const i = ix[t] * 3, j = ix[t + 1] * 3, k = ix[t + 2] * 3, ax = pos[j] - pos[i], ay = pos[j + 1] - pos[i + 1], az = pos[j + 2] - pos[i + 2], bx = pos[k] - pos[i], by = pos[k + 1] - pos[i + 1], bz = pos[k + 2] - pos[i + 2], x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; for (const v of [weld[ix[t]], weld[ix[t + 1]], weld[ix[t + 2]]]) { nor[v * 3] += x; nor[v * 3 + 1] += y; nor[v * 3 + 2] += z; } } };
+  const fixN = (lo: number, hi: number) => { for (let i = lo; i < hi; i++) if (weld[i] !== i) for (let c = 0; c < 3; c++) nor[i * 3 + c] = nor[weld[i] * 3 + c]; for (let i = lo; i < hi; i++) { const l = 1 / (Math.hypot(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]) || 1); nor[i * 3] *= l; nor[i * 3 + 1] *= l; nor[i * 3 + 2] *= l; } };
+  addN(B.lods[0]); addN(eyeIx); for (let n = 0; n < worn.length; n++) if (!worn[n].p.nor) addN(Array.from(worn[n].p.lods[0], v => v + at[n]));
+  fixN(0, nv); worn.forEach((w, n) => { if (w.p.nor) nor.set(w.p.nor, at[n] * 3); });
+  // ---- expressions: positions and normals
+  const baseNor = nor.slice(), basePos = pos.slice(), faceTris: number[] = []; { const near = new Uint8Array(nv); for (const D of raw) for (const i of D.keys()) near[i] = 1; const all = B.lods[0]; for (let t = 0; t < all.length; t += 3) if (near[all[t]] || near[all[t + 1]] || near[all[t + 2]]) faceTris.push(all[t], all[t + 1], all[t + 2]); }
+  const targets = raw.map(D => {
+    const ids = [...D.keys()], d3 = [0, 0, 0]; for (const i of ids) { const v = D.get(i)!; xf(i, v[0], v[1], v[2], d3, 0, true); pos[i * 3] += d3[0]; pos[i * 3 + 1] += d3[1]; pos[i * 3 + 2] += d3[2]; }
+    const N = new Map<number, number[]>(), hit = new Uint8Array(nv); for (const i of ids) hit[i] = 1;
+    for (let t = 0; t < faceTris.length; t += 3) { const i = faceTris[t], j = faceTris[t + 1], k = faceTris[t + 2]; const ax = pos[j * 3] - pos[i * 3], ay = pos[j * 3 + 1] - pos[i * 3 + 1], az = pos[j * 3 + 2] - pos[i * 3 + 2], bx = pos[k * 3] - pos[i * 3], by = pos[k * 3 + 1] - pos[i * 3 + 1], bz = pos[k * 3 + 2] - pos[i * 3 + 2], n = [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx]; for (const v of [weld[i], weld[j], weld[k]]) { const e = N.get(v); if (e) { e[0] += n[0]; e[1] += n[1]; e[2] += n[2]; } else N.set(v, [n[0], n[1], n[2]]); } }
+    const p = new Float32Array(ids.length * 3), n = new Float32Array(ids.length * 3); ids.forEach((i, k) => { for (let c = 0; c < 3; c++) p[k * 3 + c] = pos[i * 3 + c] - basePos[i * 3 + c]; const e = i < B.n ? N.get(weld[i]) : undefined; if (e) { const l = 1 / (Math.hypot(e[0], e[1], e[2]) || 1); for (let c = 0; c < 3; c++) n[k * 3 + c] = e[c] * l - baseNor[i * 3 + c]; } });
+    for (const i of ids) { touched.add(i); pos[i * 3] = basePos[i * 3]; pos[i * 3 + 1] = basePos[i * 3 + 1]; pos[i * 3 + 2] = basePos[i * 3 + 2]; } return { i: Uint32Array.from(ids), p, n };
+  });
+  // ---- buffers
+  const A = { position: new THREE.BufferAttribute(pos, 3), normal: new THREE.BufferAttribute(nor, 3), uv: new THREE.BufferAttribute(uv, 2), color: new THREE.BufferAttribute(col, 4, true), aux: new THREE.BufferAttribute(aux, 4, true), skinIndex: new THREE.BufferAttribute(sj, 4), skinWeight: new THREE.BufferAttribute(sw, 4, true) }; A.position.setUsage(THREE.DynamicDrawUsage); A.normal.setUsage(THREE.DynamicDrawUsage);
+  const geo = (ix: number[]) => { const g = new THREE.BufferGeometry(); for (const [k, v] of Object.entries(A)) g.setAttribute(k, v); g.setIndex(new THREE.BufferAttribute(new Ix(ix), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.6); return g; };
+  const farIx = [...skinIx[2], ...clothIx[2], ...hairIx[2]], ti = [...touched].sort((x, y) => x - y);
+  return { skin: skinIx.slice(0, 2).map(geo), cloth: clothIx.slice(0, 2).map(geo), hair: hairIx.slice(0, 2).map(geo), eyes: geo(eyeIx), far: geo(farIx), bind: P2, lt, scale, legScale: P2[J.pelvis * 3 + 1] / rig.bp[J.pelvis * 3 + 1], size, height: bodyHeight(a, stage),
+    face: { names: xs.map(m => m.name), targets, pos: A.position, nor: A.normal, basePos, baseNor, touched: Uint32Array.from(ti), lo: ti[0] ?? 0, hi: (ti[ti.length - 1] ?? 0) + 1 }, tris: [skinIx[0].length + clothIx[0].length + hairIx[0].length + eyeIx.length, skinIx[1].length + clothIx[1].length + hairIx[1].length + eyeIx.length, farIx.length].map(v => v / 3) };
+}
