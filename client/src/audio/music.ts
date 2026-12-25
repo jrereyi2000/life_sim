@@ -12,7 +12,7 @@ const PACE: Record<Mood, number> = { live: 74, night: 60, build: 98, creator: 64
 
 /** A band that plays by itself: a key, a turn of chords, a small idea that keeps coming back a little changed, and silence between two pieces. */
 export class Band {
-  mood: Mood = 'live'; private to: GainNode | null = null; private next = 0; private bar = 0; private bars = 0; private key = 60; private turn: number[][] = []; private idea: [number, number][] = []; private rest = 0; private beat = 0.8; private playing: Mood | null = null; private last = 2;
+  mood: Mood = 'live'; private to: GainNode | null = null; private next = 0; private bar = 0; private bars = 0; key = 60; private turn: number[][] = []; private idea: [number, number][] = []; private rest = 0; private beat = 0.8; playing: Mood | null = null;
   constructor(private b: Board, private bus: GainNode, private r: () => number = Math.random) {}
   /** Which music belongs to what is on the screen. A change of place fades the old piece out. */
   want(m: Mood, now: number) { if (m === this.mood) return; const night = (x: Mood) => (x === 'night' ? 'live' : x), far = night(m) !== night(this.mood); this.mood = m; if (far) this.stop(now, 1.8, 1.2); }
@@ -43,6 +43,5 @@ export class Band {
       b.pad(o, t, up.map(n => K + n - (n > 14 ? 12 : 0)), 0.85, B * 4); b.bass(o, t, low, 0.4, B * 3.6); const seq = [...up, ...up.slice().reverse()]; for (let i = 0; i < 8; i++) if (r() < 0.62) b.bell(o, t + i * B / 2 + human(), K + 12 + seq[i % seq.length], 0.22 + 0.1 * Math.sin(i + this.bar));
       if (sing && this.bar % 2 === 0) for (const [at, s] of this.idea.slice(0, 3)) b.rhodes(o, t + at * B, this.note(s), 0.42, 3);
     }
-    void this.last;
   }
 }

@@ -163,6 +163,8 @@ export class World {
   // ---- doors open for whoever walks through, appliances for whoever uses them
   private doorList: { id: number; x: number; z: number; l: number }[] = []; private doorRev = -1;
   private wasOpen = new Set<number>();
+  /** A door or a cupboard has moved (sound). */
+  heard: (id: number, open: boolean) => void = () => {};
   private doors(s: Snapshot) {
     if (this.doorRev !== s.rev || !this.doorList.length) { this.doorRev = s.rev; this.doorList = [...this.objects.placed.values()].filter(p => p.s.id < 0 && p.def.tags.includes('door') && !p.def.tags.includes('arch')).map(p => ({ id: p.s.id, x: p.pos.x, z: p.pos.z, l: p.level })); }
     const open = new Set<number>();
@@ -172,8 +174,8 @@ export class World {
       const a = p.anim; if (a?.obj && (a.id === 'reach_open' || a.id === 'browse')) open.add(a.obj);
     }
     for (const o of s.o) { const v = o.st?.open; if (v !== undefined) { if (v) open.add(o.id); } }
-    for (const id of open) this.objects.setOpen(id, 1);
-    for (const id of this.wasOpen) if (!open.has(id)) this.objects.setOpen(id, 0);
+    for (const id of open) { if (!this.wasOpen.has(id)) this.heard(id, true); this.objects.setOpen(id, 1); }
+    for (const id of this.wasOpen) if (!open.has(id)) { this.objects.setOpen(id, 0); this.heard(id, false); }
     this.wasOpen = open;
   }
 

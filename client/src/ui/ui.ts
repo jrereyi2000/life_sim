@@ -1,6 +1,7 @@
 import type { World } from '../world';
 import type { SimLoop } from '../sim/loop';
 import { saveSettings, type Settings } from './settings';
+import { Sound } from '../audio/player';
 import type { MenuLine, MenuQ, PersonQ, SimEvent, SimHost } from '../sim/types';
 import { el, esc, hhmm, money, put } from './dom';
 import { icon } from './icons';
@@ -42,6 +43,7 @@ export class UI {
   readonly live: Live;
   readonly book: LifeBook;
   readonly title: Title;
+  readonly sound: Sound;
   replay: Replay | null = null;
   /** Everything said and done, for reading later. */
   readonly log: { t: number; who: number; text: string; ic: string }[] = [];
@@ -58,7 +60,7 @@ export class UI {
   private goal: THREE.Mesh;
 
   constructor(readonly root: HTMLElement, readonly world: World, readonly loop: SimLoop, readonly mod: SimHost | null, readonly bundle: Record<string, any>, readonly settings: Settings) {
-    this.studio = new Studio(world); this.saves = new Saves(this); this.build = new BuildMode(this); this.creator = new Creator(this);
+    this.sound = new Sound(this); world.heard = (id, open) => this.sound.door(id, open); this.studio = new Studio(world); this.saves = new Saves(this); this.build = new BuildMode(this); this.creator = new Creator(this);
     this.fit(); addEventListener('resize', () => this.fit()); world.cam.edge = settings.edgeTurn;
     root.append(this.parts.bubbles = el('section.bubbles'), this.parts.day = el('section.day'), this.parts.house = el('section.house'), this.parts.doing = el('section.doing'), this.parts.panel = el('section.panel'), this.parts.view = el('section.viewbar'), this.parts.toasts = el('section.toasts', { role: 'log', 'aria-live': 'polite' }), this.hover = el('div.hover'), this.parts.tips = el('section.tips'));
     this.phone = new Phone(this); this.live = new Live(this); this.book = new LifeBook(this); this.title = new Title(this); setKeys(settings.keys); root.classList.toggle('safe', settings.safeColours); root.classList.toggle('calm', settings.reducedMotion); this.dayBar(); this.viewBar(); this.input();
@@ -201,7 +203,7 @@ export class UI {
       const a = actionOf(k), foc = document.activeElement?.closest('button'); if (!a || e.ctrlKey || e.metaKey || (k === 'Tab' && this.dlg)) return; if (['Space', 'Tab', 'PageUp', 'PageDown', 'Home', 'F3'].includes(k) && !(k === 'Space' && foc && this.dlg)) e.preventDefault();
       if (a === 'pause') { if (!(foc && this.dlg)) this.setSpeed(0); } else if (a.startsWith('speed')) this.setSpeed(Number(a[5]));
       else if (a === 'next') { const m = this.home.members.filter(i => !this.personInfo(i)?.dead); this.select(m[(m.indexOf(this.selected) + (e.shiftKey ? m.length - 1 : 1)) % m.length]); }
-      else if (['up', 'down', 'walls', 'roof', 'build', 'homes', 'phone'].includes(a)) this.act(a); else if (a === 'town') this.phone.open('town'); else if (a === 'log') this.logDialog(); else if (a === 'life') { if (this.book.on) this.closeDialog(); else this.book.open(); }
+      else if (['up', 'down', 'walls', 'roof', 'build', 'homes', 'phone'].includes(a)) this.act(a); else if (a === 'town') this.phone.open('town'); else if (a === 'log') this.logDialog(); else if (a === 'sound') this.toast(this.mute() ? 'Sound is off.' : 'Sound is on.', 'note', 1800); else if (a === 'life') { if (this.book.on) this.closeDialog(); else this.book.open(); }
       else if (a === 'follow') w.cam.follow = w.cam.follow ? null : () => w.people.at(this.selected); else if (a === 'numbers') this.numbers.hidden = !this.numbers.hidden; else if (a === 'notebook') { this.open = !this.open; this.refresh(); }
     });
   }
@@ -261,13 +263,13 @@ export class UI {
       if (e.k === 'say' && e.text) this.bubble(e.who!, String(e.text), e.icon as string, e.tone as string, quiet);
       else if (e.k === 'ghost_says' && e.text) this.bubble(e.who!, String(e.text), 'ghost', 'deep', quiet);
       else if (e.k === 'notice') { if (!e.home || e.home === this.home?.id || ['death', 'baby', 'fire'].includes(e.kind)) this.toast(String(e.text), { love: 'heart', danger: 'fire', birthday: 'gift', baby: 'baby', death: 'moon', skill: 'star', bills: 'bill', piece: 'paint', job: 'briefcase', broke: 'wrench', family: 'home', accident: 'bolt', fear: 'sad', review: 'paper', find: 'search' }[e.kind as string] ?? 'paper', 7000, e.who); }
-      else if (e.k === 'money' && e.home === this.home?.id && Math.abs(Number(e.amount)) >= 1) this.float(Number(e.amount));
+      else if (e.k === 'money' && e.home === this.home?.id && Math.abs(Number(e.amount)) >= 1) { this.float(Number(e.amount)); if (Number(e.amount) > 0) this.sound.coin(); }
       else if ((e.k === 'rel') && (e.a === this.selected || e.b === this.selected) && Math.abs(Number(e.friend ?? 0) + Number(e.romance ?? 0)) >= 2) this.spark(Number(e.a === this.selected ? e.b : e.a), Number(e.romance ?? 0) ? 'heart' : 'star', Number(e.friend ?? 0) + Number(e.romance ?? 0) > 0);
       else if (e.k === 'want_done' && e.who === this.selected) this.toast(`A wish came true: ${e.text}`, 'star', 6000);
     }
   }
   private bubble(who: number, text: string, ic: string, tone: string, quiet: boolean) {
-    const me = this.loop.b.p.find(p => p.id === this.selected), it = this.loop.b.p.find(p => p.id === who); if (it && (it.lot === me?.lot || this.home?.members.includes(who))) this.note(text, ic, who); if (quiet) return;
+    const me = this.loop.b.p.find(p => p.id === this.selected), it = this.loop.b.p.find(p => p.id === who); if (it && (it.lot === me?.lot || this.home?.members.includes(who))) this.note(text, ic, who); if (quiet) return; this.sound.say(who, text, ic === 'ghost');
     this.bubbles.filter(b => b.who === who).forEach(b => { b.until = 0; });
     const e = el(`div.bubble.${tone ?? 'friendly'}`, { html: `${icon(ic, 16)}<span>${esc(text)}</span>` }); this.parts.bubbles.append(e);
     const n = this.life; this.bubbles.push({ e, who, born: n, until: n + 2200 + text.length * 45 });
@@ -281,7 +283,7 @@ export class UI {
     const b = this.dialog('Everything said and done', `<p><label><input type="checkbox" checked> With small talk</label></p><ul class="log"></ul>`), draw = () => { const all = b.querySelector('input')!.checked; b.querySelector('.log')!.innerHTML = this.log.filter(l => all || !l.who).slice(-300).reverse().map(row).join('') || '<li class="none">Nothing yet. Give it a minute.</li>'; }; b.querySelector('input')!.onchange = draw; draw();
   }
   toast(text: string, ic = 'paper', ms = 5000, who?: number) {
-    this.note(text, ic);
+    this.note(text, ic); this.sound.toast(ic);
     const e = el('button.toast', { html: `${icon(ic)}<span>${esc(text)}</span>`, onclick: () => { if (who) this.select(who); e.remove(); } });
     this.parts.toasts.append(e); while (this.parts.toasts.children.length > 5) this.parts.toasts.firstElementChild!.remove();
     setTimeout(() => { e.classList.add('bye'); setTimeout(() => e.remove(), 500); }, ms);
@@ -290,11 +292,12 @@ export class UI {
   // ---- dialogs
   private dlg: HTMLElement | null = null;
   dialog(title: string, markup: string, wide = false): HTMLElement {
-    this.closeDialog(); const body = el('div.body', { html: markup });
+    if (!this.dlg) this.sound.page(); this.closeDialog(); const body = el('div.body', { html: markup });
     this.dlg = el('div.veil', { onpointerdown: (e: Event) => { if (e.target === this.dlg) this.closeDialog(); } }, el(`div.dialog${wide ? '.wide' : ''}`, { role: 'dialog', 'aria-label': title }, el('header', null, el('h2', null, title), el('button.shut', { onclick: () => this.closeDialog(), 'aria-label': 'Close', html: icon('no', 18) })), body));
     this.root.append(this.dlg); return body;
   }
   closeDialog(): boolean { const h = !!this.dlg; this.dlg?.remove(); this.dlg = null; return h; }
+  mute() { const v = this.settings.sound; v.off = !v.off; saveSettings(this.settings); this.sound.levels(); return v.off; }
   private settingsDialog() {
     const s = this.settings, w = this.loop.world.settings, opt = (v: string, l: string, cur: string) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`;
     const b = this.dialog('Settings', `<div class="set">
@@ -304,6 +307,8 @@ export class UI {
       <label><input type="checkbox" name="edgeTurn"${s.edgeTurn ? ' checked' : ''}> Turn the view at the screen edge</label>
       <label><input type="checkbox" name="safeColours"${s.safeColours ? ' checked' : ''}> Colours that are easy to tell apart</label>
       <label><input type="checkbox" name="autosave"${s.autosave ? ' checked' : ''}> Save by itself every morning</label>
+      <h3>Sound <button data-mute aria-pressed="${!s.sound.off}">${s.sound.off ? 'Off' : 'On'}</button></h3>
+      ${([['all', 'Everything'], ['music', 'Music'], ['voice', 'Voices'], ['fx', 'Steps, kitchens, clicks'], ['nature', 'Birds, crickets, wind']] as const).map(([k, l]) => `<label>${l} <input type="range" name="sound.${k}" min="0" max="1" step="0.05" value="${s.sound[k]}"></label>`).join('')}
       <h3>The town</h3>
       <label>People decide for themselves <select name="autonomy">${opt('0', 'Never, they only obey', String(w.autonomy))}${opt('1', 'When a need is pressing', String(w.autonomy))}${opt('2', 'Always', String(w.autonomy))}</select></label>
       <label>Length of a life <select name="lifespan">${['short', 'normal', 'long', 'off'].map(x => opt(x, { short: 'Short', normal: 'Normal', long: 'Long', off: 'Nobody ages' }[x]!, w.lifespan)).join('')}</select></label>
@@ -315,7 +320,9 @@ export class UI {
       <h3>Keys <button data-reset>As they were</button></h3><dl class="keys">${ACTIONS.map(([a, , t]) => `<dt>${t}</dt><dd><button data-key="${a}">${esc(keyName(codeOf(a)))}</button></dd>`).join('')}<dt>Turn the view</dt><dd>right mouse button</dd><dt>Closer, further</dt><dd>wheel</dd><dt>Do it at once</dt><dd>Shift and click</dd></dl>
       <p><button data-tutorial>Show the first steps again</button> <button data-bench>Measure this computer</button> <button data-menu>To the front page</button></p></div>`);
     b.querySelector<HTMLElement>('[data-bench]')!.onclick = () => { this.saves.quick(); setTimeout(() => { location.search = 'bench=1'; }, 400); };
-    b.onchange = e => {
+    const loud = (i: HTMLInputElement) => { const k = i.name?.split('sound.')[1] as 'all' | undefined; if (!k) return false; s.sound[k] = Number(i.value); saveSettings(s); this.sound.levels(); return true; };
+    b.oninput = e => { loud(e.target as HTMLInputElement); }; b.querySelector<HTMLElement>('[data-mute]')!.onclick = () => { this.mute(); const m = b.querySelector('[data-mute]')!; m.textContent = s.sound.off ? 'Off' : 'On'; m.setAttribute('aria-pressed', String(!s.sound.off)); };
+    b.onchange = e => { if (loud(e.target as HTMLInputElement)) { this.sound.page(); return; }
       const i = e.target as HTMLInputElement, n = i.name as keyof Settings, v = i.type === 'checkbox' ? i.checked : i.type === 'range' ? Number(i.value) : i.value;
       if (['autonomy', 'lifespan', 'death', 'neighbours', 'ageing', 'fires', 'ghosts'].includes(n)) { const r = this.loop.command({ cmd: 'settings', [n]: ['autonomy', 'ageing'].includes(n) ? Number(v) : v }); if (!r.ok) this.toast(r.error!, 'gear'); this.loop.refreshStatic(); return; }
       (s as any)[n] = v; saveSettings(s); this.fit(); this.root.classList.toggle('safe', s.safeColours); this.root.classList.toggle('calm', s.reducedMotion); this.world.reducedMotion = s.reducedMotion; this.world.cam.edge = s.edgeTurn;
@@ -342,7 +349,7 @@ export class UI {
   }
 
   frame(dt: number) {
-    this.count(dt); this.life += dt * 1000;
+    this.count(dt); this.life += dt * 1000; this.sound.frame(dt);
     this.clock += dt;
     if (this.clock > 0.4 && (!this.loop.busy || this.clock > 1)) { this.clock = 0; this.refresh(); }
     void this.studio.pump(); this.signs();

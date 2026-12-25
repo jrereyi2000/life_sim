@@ -58,7 +58,7 @@ export class BuildMode {
 
   private run(c: Record<string, unknown>): boolean {
     this.prune();
-    const r = this.L.command({ ...c, cmd: c.cmd as string }); if (!r.ok) this.ui.toast(r.error!, 'build', 3500); this.asked = ''; this.head(); return r.ok;
+    const r = this.L.command({ ...c, cmd: c.cmd as string }); if (!r.ok) this.ui.toast(r.error!, 'build', 3500); this.asked = ''; this.head(); if (r.ok) this.ui.sound.built(c.cmd as string, true); return r.ok;
   }
 
   /** Several commands that are one step to the player. */
@@ -66,7 +66,7 @@ export class BuildMode {
     const undo = () => this.L.query<{ undo: number }>({ q: 'undo' })?.undo ?? 0, u0 = undo(); let good = 0, why = ''; this.prune();
     for (const c of cs) { const r = this.L.command({ ...c, cmd: c.cmd as string }); if (r.ok) good++; else why ||= r.error!; }
     const n = undo() - u0; if (n > 1) this.groups.push({ at: undo(), n }); if (good < keep) { this.back(false); this.ui.toast(why, 'build', 4500); good = 0; } else if (why) this.ui.toast(`Something did not fit: ${why}`, 'build', 4500);
-    this.asked = ''; this.head(); return good;
+    this.asked = ''; this.head(); if (good) this.ui.sound.built(cs[0].cmd as string, true); return good;
   }
   /** Steps that were undone and then built over cannot come back. */
   private prune() { if (this.groups.length) { const u = this.L.query<{ undo: number }>({ q: 'undo' }).undo; this.groups = this.groups.filter(g => g.at <= u); } }
