@@ -447,7 +447,7 @@ fn places_are_staffed_and_busy() {
     let (mut open, mut staffed) = (std::collections::BTreeMap::new(), std::collections::BTreeMap::new());
     let (mut noon, mut evening, mut n) = (0, 0, 0);
     let mut hours = [0u32; 24];
-    for seed in [3, 4] {
+    for seed in [3, 4, 5, 6, 7, 8] {
         let mut s = town(seed);
         for m in 0..3 * 144 {
             s.step(100);

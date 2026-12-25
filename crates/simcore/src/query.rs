@@ -332,7 +332,7 @@ impl World {
                 continue;
             }
             let mut why = self.available(d, pid, a, t).err();
-            if why.is_some() && it.when.iter().any(|c| matches!(c.kind, CondKind::GhostHere {})) {
+            if why.is_some() && it.when.iter().any(|c| matches!(c.kind, CondKind::GhostHere {} | CondKind::Found { .. }) && !self.met(d, pid, t, &c.kind)) {
                 continue;
             }
             // Taken just now: the order can stand in line.

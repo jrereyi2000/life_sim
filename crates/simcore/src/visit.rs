@@ -363,7 +363,7 @@ impl World {
             self.leave_conv(d, pid);
         }
         self.emote(d, pid, "wave");
-        let host = self.homes.get(g.home).map(|h| h.members.iter().copied().filter(|m| self.is_in(*m, g.lot)).max_by(|a, b| self.friend(pid, *a).total_cmp(&self.friend(pid, *b)).then(b.cmp(a))));
+        let host = self.homes.get(g.home).map(|h| h.members.iter().copied().filter(|m| *m != pid && self.is_in(*m, g.lot)).max_by(|a, b| self.friend(pid, *a).total_cmp(&self.friend(pid, *b)).then(b.cmp(a))));
         if let Some(Some(q)) = host {
             self.befriend(d, pid, q, 1.5, 0.0);
             if self.tick - g.since > 600 {

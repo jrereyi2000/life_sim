@@ -364,3 +364,106 @@ def _(o):
             a = i * math.pi / 10
             b.add(box(.012, .008, .004, 0, 'plastic:grille').rot(0, math.degrees(a)).at(math.sin(a) * .0602, -.032, math.cos(a) * .0602))
     b.add(lathe([(.014, 0), (.014, -.0035), (.012, -.005), (0, -.005)][::-1], 16, 'plastic:grey').at(0, -.0455, 0), ball(.003, 8, 'glow:led').at(.034, -.0475, 0))
+
+
+@model('paddling_pool', fit='xz')
+def _(o):
+    """Three rings of air, a soft floor, water to the ankles. Seats: two side by side at the back."""
+    b = o.part('body')
+    n, k = (56, 14) if fine() else (22, 7)
+    for i, mat in enumerate(('paint:body', 'paint:accent', 'paint:body')):
+        r = .068
+        g = tube_ring(1 - r - .012 * i, r, n, k, mat)
+        lo = g.V[:, 1].min()
+        g = g.at(0, -lo + i * .112, 0)
+        # Welds: the rings are pinched a little all the way round.
+        g = g.map(lambda P: np.column_stack([P[:, 0], P[:, 1] + .004 * np.cos(np.arctan2(P[:, 2], P[:, 0]) * 20), P[:, 2]]))
+        b.add(g)
+    b.add(cyl(.93, .035, n, .008, 'paint:blue').at(0, 0, 0))
+    for i in range(9 if fine() else 0):
+        a = i * 2.4
+        q = .25 + .5 * ((i * 37) % 10) / 10
+        b.add(cyl(.05 + .02 * (i % 3), .002, 16, 0, 'paint:yellow').at(math.sin(a) * q, .0355, math.cos(a) * q))
+    b.add(cyl(.014, .03, 10, .004, 'paint:red').rot(90).at(0, .06, .985))
+    w = o.part('water', ao=False)
+    w.add(cyl(.885, .003, n, 0, 'water:bath').at(0, .205, 0))
+    d = o.part('duck', ao=False)     # nobody owns it; every pool has one
+    x, z, y = 0, .62, .2
+    d.add(ball(.05, 14, 'paint:yellow', sy=.72).at(x, y, z), ball(.03, 12, 'paint:yellow').at(x + .03, y + .05, z), rbox(.022, .008, .02, .003, 1, 'paint:accent').at(x + .062, y + .046, z), ball(.018, 8, 'paint:yellow', sy=.7).at(x - .05, y + .02, z))
+    for q in (-1, 1):
+        d.add(ball(.0045, 6, 'paint:black').at(x + .05, y + .06, z + q * .014))
+
+
+@model('hollow_oak', fit='')
+def _(o):
+    """What lightning left of the oldest tree on the Green. One can stand in it; at the back there is a very small door."""
+    bk = 'bark:oak'
+    H = 3.3
+    nu, nv = (64, 34) if fine() else (26, 14)
+
+    def gap(y):                          # half angle of the way in
+        t = np.clip((y - .02) / 1.98, 0, 1)
+        return .52 * np.sqrt(np.clip(1 - t ** 3.2, 0, 1)) + .012
+
+    def shell(inner):
+        V, UV = [], []
+        for j in range(nv + 1):
+            v = j / nv
+            for i in range(nu + 1):
+                u = i / nu
+                a0 = u * 2 * math.pi
+                top = H - .55 * (.5 + .5 * math.sin(a0 * 2 + .8)) - .22 * abs(math.sin(a0 * 7.3)) - .1 * abs(math.sin(a0 * 17))
+                y = v * top
+                g = float(gap(np.array(y)))
+                a = g + u * (2 * math.pi - 2 * g)
+                r = .70 + .22 * math.exp(-y * 2.4) - .05 * y / H
+                r += .055 * math.exp(-y * 1.6) * math.cos(5 * a + .6) + .018 * math.sin(9 * a + y * 1.4) + .012 * math.sin(23 * a - y)
+                if inner:
+                    r = min(r - .1, .66 - .03 * y) - .03 * (y / H)
+                V.append((r * math.sin(a), y, r * math.cos(a)))
+                UV.append((u * 4.4, y * .8))
+        V, UV = A(V), A(UV)
+        F = []
+        for j in range(nv):
+            for i in range(nu):
+                p, q = j * (nu + 1) + i, (j + 1) * (nu + 1) + i
+                F += [(p, p + 1, q + 1), (p, q + 1, q)]
+        return V, A(F), UV
+
+    b = o.part('body')
+    V, F, UV = shell(False)
+    b.add(Geo(V, F, bk, UV[F], None, 80))
+    W, G, UW = shell(True)
+    b.add(Geo(W, G, bk, UW[G], None, 80).flip().tint([.42, .36, .32]))
+    # Rims: along the way in, and round the broken top.
+    edge = [j * (nu + 1) for j in range(nv + 1)]
+    for idx, turn in ((edge, False), ([e + nu for e in edge], True), (list(range(nv * (nu + 1), (nv + 1) * (nu + 1))), False)):
+        P = np.vstack([V[idx], W[idx]])
+        m = len(idx)
+        T = []
+        for i in range(m - 1):
+            T += [(i, i + 1, m + i + 1), (i, m + i + 1, m + i)]
+        g = Geo(P, A(T), 'wood:grey', None, None, 60).tint([.8, .7, .58])
+        b.add(g if turn else g.flip())
+    b.add(cyl(.72, .03, 28, .01, 'soil:main').at(0, 0, 0))
+    # The door: half a metre high, green, looked after by somebody.
+    z = -.555
+    arch = [(-.15, 0), (.15, 0)] + [(math.cos(a) * .15, .3 + math.sin(a) * .15) for a in np.linspace(0, math.pi, 13)]
+    b.add(extrude([(x * 1.22, y * 1.1) for x, y in arch], .03, .006, 'wood:oak').at(0, .03, z), extrude(arch, .02, .004, 'paint:green').at(0, .03, z + .022), ball(.012, 10, 'metal:brass').at(.1, .24, z + .045))
+    b.add(box(.36, .03, .09, .006, 'stone:concrete').at(0, .03, z + .05))
+    b.add(cyl(.022, .05, 10, .004, 'glow:bulb').at(-.23, .43, z + .02), cyl(.028, .012, 10, .003, 'metal:brass').at(-.23, .48, z + .02))
+    if fine():
+        for i, (a, r, h) in enumerate(((.9, .98, .07), (1.05, 1.0, .05), (.78, 1.02, .045), (-1.2, .97, .06), (-1.32, 1.0, .04))):
+            x, q = math.sin(a) * r, math.cos(a) * r
+            b.add(cyl(.009, h, 8, .002, 'paint:trim').at(x, 0, q), ball(.026, 10, 'paint:accent', sy=.6).at(x, h, q))
+        for i in range(12):
+            a = .85 + i * .42
+            b.add(spray(A([math.sin(a) * .95, .13, math.cos(a) * .95]), A([math.sin(a), .5, math.cos(a)]), A([0, 1, 0]), .26, 'leaves:grass', '#cfe0b0', .05, True))
+    # It is not dead: two boughs have never heard of the lightning.
+    L = []
+    for a, y, r in ((2.3, 2.5, 1.05), (4.2, 2.3, .95)):
+        d = A([math.sin(a), 0, math.cos(a)])
+        e = d * r + A([0, y + 1.0, 0])
+        limb(o, [d * .55 + A([0, y - .35, 0]), d * .8 + A([0, y + .15, 0]), d * .9 * r + A([0, y + .6, 0]), e], .09, .03, bk)
+        L.append((e + A([0, .2, 0]), .72))
+    crown(o, L, 'leaves:oak', .72, 34, .82)

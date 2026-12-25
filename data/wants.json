@@ -51,5 +51,6 @@
 {"id": "play_games", "text": "Play", "sparks": 15, "weight": 2.0, "goal": {"kind": "do", "activity": "play", "times": 1}, "when": [{"if": "stage", "any": ["child"]}]},
 {"id": "tell_secret", "text": "Tell somebody a secret", "sparks": 25, "weight": 1.0, "goal": {"kind": "say", "social": "share_secret", "times": 1}, "when": [{"if": "stage", "any": ["child"]}]},
 {"id": "good_pupil", "text": "Do the homework", "sparks": 20, "weight": 0.6, "goal": {"kind": "do", "activity": "homework", "times": 1}, "when": [{"if": "stage", "any": ["child"]}, {"if": "homework", "due": true}], "traits": {"ambitious": 3, "sharp_minded": 2}},
+{"id": "cool_off", "text": "Put the feet in the pool", "sparks": 20, "weight": 1.4, "goal": {"kind": "do", "interaction": "paddle", "times": 1}, "when": [{"if": "season", "any": ["Summer"]}, {"if": "has_tag", "tag": "pool"}]},
 {"id": "swing_time", "text": "Go on the swing", "sparks": 20, "weight": 1.0, "goal": {"kind": "do", "activity": "outdoors", "times": 1}, "when": [{"if": "stage", "any": ["child"]}, {"if": "has_tag", "tag": "swing"}]}
 ]

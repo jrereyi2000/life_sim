@@ -82,6 +82,8 @@ pub enum CondKind {
     Birthday { is: bool },
     /// A ghost is about on this lot. The menu does not mention it otherwise.
     GhostHere {},
+    /// I have this on my shelf (data/finds.json). The menu does not mention it otherwise.
+    Found { find: FindKey },
     /// Somebody awake is at home on another lot.
     SomebodyIn { is: bool },
     Indoors { is: bool },

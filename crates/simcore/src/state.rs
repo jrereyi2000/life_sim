@@ -503,6 +503,7 @@ impl World {
     }
     /// The relationship, created on first contact.
     pub fn rel_mut(&mut self, a: u32, b: u32) -> &mut Rel {
+        debug_assert!(a != b);
         let i = match self.rel_ix(a, b) {
             Ok(i) => i,
             Err(i) => {

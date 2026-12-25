@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 #[serde(default, deny_unknown_fields)]
 pub struct FindDef {
     pub id: String,
-    /// "fish", "crop" or "find"
+    /// "fish", "crop", "find" or "secret" (only from places nobody talks about)
     pub kind: String,
     pub name: String,
     pub desc: String,
@@ -73,7 +73,7 @@ impl World {
         // Food goes into the larder while there is room; the first of the small things is kept.
         let mut money = 0;
         let full = self.homes.get(home).is_none_or(|h| h.pantry > 120);
-        if f.kind == "find" {
+        if matches!(f.kind.as_str(), "find" | "secret") {
             if !new {
                 money = worth;
             }
@@ -111,7 +111,7 @@ impl World {
             if self.p(pid).finds.iter().filter(|x| !x.def.is_none() && d.finds[x.def.i()].kind == f.kind).count() == all {
                 self.pm(pid).sparks += 200;
                 let first = self.p(pid).first.clone();
-                self.notice("find", pid, format!("{first} has the whole set: every {}. 200 sparks.", if f.kind == "find" { "small thing in town" } else { &f.kind }));
+                self.notice("find", pid, format!("{first} has the whole set: every {}. 200 sparks.", match f.kind.as_str() { "find" => "small thing in town", "secret" => "secret worth keeping", k => k }));
             }
         }
     }
@@ -140,6 +140,30 @@ impl World {
         self.pm(pid).action.as_mut().unwrap().n = k.is_some() as u8 as f32;
         if let Some(i) = k {
             self.found(d, pid, FindKey(i as u16), 0.0, 1, d.finds[i].worth);
+        }
+        Flow::Next
+    }
+
+    /// A place nobody talks about: first of all somebody has to notice the small door. After that, guests bring things home.
+    pub fn secret(&mut self, d: &Defs, pid: u32) -> Flow {
+        let door = FindKey::find(&d.names, "small_door");
+        let known = self.p(pid).finds.iter().any(|x| Some(x.def) == door);
+        let sharp = if self.p(pid).stage == Stage::Child || self.p(pid).has(d.trait_("curious")) || self.p(pid).has(d.trait_("dreamy")) { 1.7 } else { 1.0 };
+        let k = if known {
+            let inside = self.p(pid).acting().is_some_and(|a| d.act(a).id == "wait_in_hollow");
+            if !inside || !self.rng.chance(0.7) {
+                None
+            } else {
+                // What one has not got yet comes first.
+                let w: Vec<f32> = d.finds.iter().enumerate().map(|(i, f)| if f.kind != "secret" || Some(FindKey(i as u16)) == door { 0.0 } else if self.p(pid).finds.iter().any(|x| x.def.i() == i) { f.weight * 0.1 } else { f.weight }).collect();
+                self.rng.weighted(&w).map(|i| FindKey(i as u16))
+            }
+        } else {
+            door.filter(|_| self.rng.chance(0.3 * sharp))
+        };
+        self.pm(pid).action.as_mut().unwrap().n = k.is_some() as u8 as f32;
+        if let Some(k) = k {
+            self.found(d, pid, k, 0.0, 1, d.finds[k.i()].worth);
         }
         Flow::Next
     }

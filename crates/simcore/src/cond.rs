@@ -73,6 +73,7 @@ impl World {
                 }) == *is
             }
             CondKind::Birthday { is } => p.cake == *is,
+            CondKind::Found { find } => p.finds.iter().any(|x| x.def == *find),
             CondKind::GhostHere {} => self.ghosts.iter().any(|g| g.lot == p.lot),
             CondKind::AtHome { is } => (p.lot != 0 && self.home_lot(pid) == p.lot) == *is,
             CondKind::Indoors { is } => !self.outside(p.lot, self.person_room(pid)) == *is,
@@ -176,6 +177,7 @@ impl World {
             CondKind::Homework { .. } => "No homework to do".into(),
             CondKind::SomebodyIn { .. } => "Nobody is at home anywhere".into(),
             CondKind::Birthday { .. } => "Not their birthday".into(),
+            CondKind::Found { .. } => "There is something they have not noticed yet".into(),
             CondKind::GhostHere {} => "Nobody is there. Probably".into(),
             CondKind::AtHome { is: true } => "Only at home".into(),
             CondKind::AtHome { .. } => "Not at home".into(),

@@ -14,7 +14,7 @@ pub const CALLS: &[&str] = &[
     "chill", "commute", "odd_jobs", "pay_bills", "find_job", "repaired", "claim_bed", "chess", "fish", "harvest",
     "lift", "seek_cot", "carry_to", "set_down", "visit", "go_home", "put_out", "wash_up", "clean_done", "birthday", "wait_mate",
     "check_homework", "lamp", "upgrade", "tips", "go_point", "meal_make", "mopped", "greet_host",
-    "go_out", "order", "medic", "lunch_box", "let_in", "phone", "gather", "share_cake", "vows", "plead", "plant", "search", "greet_ghost", "zap",
+    "go_out", "order", "medic", "lunch_box", "let_in", "phone", "gather", "share_cake", "vows", "plead", "plant", "search", "secret", "greet_ghost", "zap",
 ];
 
 impl World {
@@ -108,6 +108,7 @@ impl World {
             "fish" => self.fish(d, pid),
             "greet_ghost" => self.greet_ghost(d, pid, phase),
             "search" => self.search(d, pid),
+            "secret" => self.secret(d, pid),
             "plant" => self.plant(d, pid, obj),
             "harvest" => self.harvest(d, pid, obj),
             "lift" => self.lift(d, pid, phase),

@@ -217,5 +217,7 @@
 {"id": "fear_beaten", "name": "Not afraid any more", "mood": "confident", "strength": 3.5, "hours": 30, "why": "Over it, for good: {what}", "icon": "star"},
 {"id": "quiet_here", "name": "Quiet here", "mood": "focused", "strength": 0.6, "hours": 0, "why": "Nothing but a clock and a far-off bicycle.", "icon": "leaf"},
 {"id": "odd_feeling", "name": "An odd feeling", "mood": "tense", "strength": 0.5, "hours": 0, "why": "There is something about this place.", "icon": "moon"},
-{"id": "quarrelled", "name": "Fell out", "mood": "tense", "strength": 1.8, "hours": 5, "why": "Words with {who} over {what}."}
+{"id": "quarrelled", "name": "Fell out", "mood": "tense", "strength": 1.8, "hours": 5, "why": "Words with {who} over {what}."},
+{"id": "cooled_off", "name": "Cooled off", "mood": "happy", "strength": 1.5, "hours": 4, "why": "Ankle-deep in summer. Knees out."},
+{"id": "small_supper", "name": "A very small supper", "mood": "inspired", "strength": 2.6, "hours": 12, "why": "Was a guest somewhere there is no street for.", "diary": 3, "icon": "star"}
 ]

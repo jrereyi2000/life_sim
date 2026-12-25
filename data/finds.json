@@ -33,5 +33,11 @@
 {"id": "letter_wet", "kind": "find", "name": "Unposted Letter", "desc": "It begins: \"You were right about the goose.\"", "worth": 10, "weight": 2.5, "level": 0},
 {"id": "tin_soldier", "kind": "find", "name": "Tin Soldier", "desc": "Still on duty.", "worth": 22, "weight": 1.8, "level": 0},
 {"id": "glass_eye", "kind": "find", "name": "Glass Eye", "desc": "It was looking for you too.", "worth": 45, "weight": 0.8, "level": 0},
-{"id": "meteorite", "kind": "find", "name": "Bit of a Star", "desc": "Heavy, black, and a very long way from home.", "worth": 150, "weight": 0.35, "level": 0}
+{"id": "meteorite", "kind": "find", "name": "Bit of a Star", "desc": "Heavy, black, and a very long way from home.", "worth": 150, "weight": 0.35, "level": 0},
+{"id": "small_door", "kind": "secret", "name": "A Small Green Door", "desc": "At the back of the oak. Somebody has polished the handle.", "worth": 0, "weight": 10, "level": 0},
+{"id": "thimble_cup", "kind": "secret", "name": "Thimble Cup", "desc": "For tea. The saucer is a button.", "worth": 24, "weight": 9, "level": 0},
+{"id": "acorn_lamp", "kind": "secret", "name": "Acorn Lamp", "desc": "It has been lit recently.", "worth": 30, "weight": 7, "level": 0},
+{"id": "moss_slipper", "kind": "secret", "name": "Moss Slipper", "desc": "One. The other is presumably on a foot.", "worth": 28, "weight": 7, "level": 0},
+{"id": "menu_card", "kind": "secret", "name": "The Menu Card", "desc": "Three courses, all of them blackberry.", "worth": 20, "weight": 8, "level": 0},
+{"id": "ring_of_seeds", "kind": "secret", "name": "Ring of Seeds", "desc": "It fits a finger that nobody here has.", "worth": 60, "weight": 3, "level": 0}
 ]

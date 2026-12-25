@@ -71,6 +71,14 @@ pub fn put(r: &mut Room, def: &str, state: &BTreeMap<String, f32>) -> Result<u32
         match r.s.command(&json!({"cmd":"place","lot":r.lot,"def":def,"x":p.x,"z":p.z,"rot":rot}).to_string()) {
             Ok(v) => {
                 let id = v["object"].as_u64().unwrap() as u32;
+                let (def, area) = (r.s.w.objects.get(id).unwrap().def, r.s.w.area_of(r.me));
+                let slots = r.s.d.obj(def).slots.len() as u8;
+                if slots > 0 && !(0..slots).any(|i| r.s.w.reachable(&r.s.d, area, id, i)) {
+                    // Too wide for this corner.
+                    why = "nobody can get to it".into();
+                    r.s.command(&json!({"cmd":"sell","object":id}).to_string()).unwrap();
+                    continue;
+                }
                 r.s.w.objects.get_mut(id).unwrap().state.extend(state.clone());
                 return Ok(id);
             }
@@ -120,6 +128,11 @@ fn arrange(r: &mut Room, d: &Defs, conds: &[Cond], obj: u32, item: u32) {
             CondKind::SomebodyIn { .. } => {
                 let nell = w.people.iter().find(|p| p.first == "Nell").unwrap().id;
                 w.pm(nell).autonomy = 2;
+            }
+            CondKind::Found { find } => w.pm(me).finds.push(simcore::finds::Found { def: *find, n: 1, best: 0.0, first: 0 }),
+            CondKind::Hour { from, .. } if !w.met(d, me, Target::None, &c.kind) => {
+                let left = (from + 24.2 - simcore::clock::minute(w.tick) as f32 / 60.0) % 24.0;
+                r.s.step((left * 600.0) as u32);
             }
             CondKind::Job { has: false } => w.pm(me).job = None,
             CondKind::AtHome { is: false } => {

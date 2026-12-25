@@ -42,7 +42,7 @@ const PLAIN: Record<string, MatEntry> = {
 };
 export const NAMED: Record<string, MatEntry> = {
   floor_pine: { tex: 'floor_pale' }, floor_tile_white: { tex: 'tile_square', tint: '#ffffff' }, floor_tile_checker: { tex: 'tile_checker' }, floor_tile_slate: { tex: 'slate' }, floor_carpet_cream: { tex: 'carpet_plush', tint: '#f3e9d6' }, floor_carpet_blue: { tex: 'carpet_plush', tint: '#7d9cc0' },
-  floor_stone: { tex: 'pavement' }, floor_deck: { tex: 'floor_grey', tint: '#e0b98c' }, floor_concrete: { tex: 'concrete' }, wall_paper_leaf: { tex: 'wallpaper_botanic' }, wall_paper_stripe: { tex: 'wallpaper_stripe' }, wall_tile: { tex: 'tile_subway' }, wall_brick: { tex: 'brick' }, wall_siding: { tex: 'siding_lap' }, wall_wood: { tex: 'siding_batten', tint: '#c08a56' },
+  floor_stone: { tex: 'pavement' }, floor_deck: { tex: 'floor_grey', tint: '#e0b98c' }, floor_concrete: { tex: 'concrete' }, floor_gravel: { tex: 'gravel' }, floor_brick: { tex: 'brick', tint: '#d9b9a4' }, floor_soil: { tex: 'soil' }, wall_paper_leaf: { tex: 'wallpaper_botanic' }, wall_paper_stripe: { tex: 'wallpaper_stripe' }, wall_tile: { tex: 'tile_subway' }, wall_brick: { tex: 'brick' }, wall_siding: { tex: 'siding_lap' }, wall_wood: { tex: 'siding_batten', tint: '#c08a56' },
 };
 export type SurfaceTable = Map<string, { color?: string; kind?: string }>;
 /** What a surface id from the data looks like: a known finish, a texture by name, or paint in the listed colour. */

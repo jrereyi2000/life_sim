@@ -147,3 +147,87 @@ fn only_the_played_household_waits_for_orders() {
     assert_ne!(s.w.p(a).home, s.w.p(other).home);
     assert_eq!((s.w.autonomy_of(a), s.w.autonomy_of(other)), (0, 2));
 }
+
+/// The pool on the lawn: bought, sat in by two at once, closed in winter.
+#[test]
+fn two_sit_in_the_paddling_pool() {
+    let mut s = town(3);
+    let a = who(&s, "Emil");
+    play(&mut s, a);
+    to_hour(&mut s, 13.0);
+    let home = s.w.home_lot(a);
+    let hid = s.w.p(a).home;
+    let mates: Vec<u32> = s.w.homes.get(hid).unwrap().members.iter().copied().filter(|m| s.w.p(*m).stage >= simcore::defs::Stage::Child).take(2).collect();
+    let (w, h) = s.w.lots.get(home).map(|l| (l.w as i32, l.d as i32)).unwrap();
+    let (ox, oz) = s.w.lots.get(home).map(|l| (l.x, l.z)).unwrap();
+    let mut pool = 0;
+    'all: for z in 2..h - 2 {
+        for x in 2..w - 2 {
+            let r = s.command(&json!({"cmd":"place","lot":home,"def":"paddling_pool","x":ox + x as f32,"z":oz + z as f32,"rot":0,"level":0}).to_string());
+            if let Ok(r) = r {
+                pool = r["object"].as_u64().unwrap() as u32;
+                break 'all;
+            }
+        }
+    }
+    assert!(pool > 0, "no room for a pool");
+    for m in &mates {
+        s.w.pm(*m).job = None;
+        cmd(&mut s, json!({"cmd":"set_autonomy","person":m,"level":0}));
+        if s.w.p(*m).lot != home {
+            cmd(&mut s, json!({"cmd":"travel","people":[m],"lot":home}));
+        }
+    }
+    s.step(1_500);
+    for m in &mates {
+        s.w.pm(*m).needs = [80.0, 80.0, 80.0, 80.0, 30.0, 80.0];
+        cmd(&mut s, json!({"cmd":"queue","person":m,"interaction":"paddle","object":pool,"now":true}));
+    }
+    let mut both = 0;
+    for _ in 0..90 {
+        s.step(10);
+        both += (mates.iter().filter(|m| s.w.p(**m).slot.as_ref().is_some_and(|x| x.0 == pool) && s.w.p(**m).posture == simcore::person::Posture::Sit).count() == 2) as u32;
+    }
+    assert!(both > 3, "{both}");
+    assert!(mates.iter().all(|m| s.w.p(*m).buffs.iter().any(|b| s.d.moodlets[b.def.i()].id == "cooled_off")));
+}
+
+/// The oak on the Green: nothing in the menu until the door has been noticed, and then only at night.
+#[test]
+fn the_hollow_oak_keeps_its_secret() {
+    let mut s = town(3);
+    let a = who(&s, "Emil");
+    play(&mut s, a);
+    to_hour(&mut s, 14.0);
+    s.w.pm(a).job = None;
+    cmd(&mut s, json!({"cmd":"set_autonomy","person":a,"level":0}));
+    let tag = s.d.tag("hollow");
+    let oak = s.w.objects.iter().find(|o| s.d.obj(o.def).has(tag)).expect("no oak").id;
+    let menu = |s: &mut simcore::Sim| -> Vec<(String, bool)> {
+        let m = ask(s, json!({"q":"menu","person":a,"object":oak}));
+        m["actions"].as_array().unwrap().iter().map(|x| (x["id"].as_str().unwrap().to_string(), x["enabled"] == true)).collect()
+    };
+    assert!(!menu(&mut s).iter().any(|x| x.0 == "wait_in_hollow"));
+    let full = |s: &mut simcore::Sim| s.w.pm(a).needs = [90.0; 6];
+    let has = |s: &simcore::Sim, n: usize| s.w.p(a).finds.iter().filter(|x| s.d.finds[x.def.i()].kind == "secret").count() >= n;
+    for _ in 0..40 {
+        full(&mut s);
+        cmd(&mut s, json!({"cmd":"queue","person":a,"interaction":"look_in_hollow","object":oak,"now":true}));
+        s.step(900);
+        if has(&s, 1) {
+            break;
+        }
+    }
+    assert!(has(&s, 1), "never noticed the door");
+    to_hour(&mut s, 12.0);
+    assert!(menu(&mut s).contains(&("wait_in_hollow".to_string(), false)));
+    to_hour(&mut s, 21.5);
+    full(&mut s);
+    for _ in 0..8 {
+        full(&mut s);
+        let _ = s.command(&json!({"cmd":"queue","person":a,"interaction":"wait_in_hollow","object":oak,"now":true}).to_string());
+        s.step(500);
+    }
+    assert!(has(&s, 2), "nothing came of it");
+    assert!(s.w.p(a).buffs.iter().any(|b| s.d.moodlets[b.def.i()].id == "small_supper"));
+}

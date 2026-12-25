@@ -674,6 +674,30 @@
         "wood:main": {"tex":"wood_grey","tint":"#dcc8ac"}
       }
     },
+    "paddling_pool": {
+      "blue": {
+        "paint:body": {"tex":"lacquer","tint":"#5b9ec4","rough":0.8},
+        "paint:accent": {"tex":"lacquer","tint":"#f2efe4","rough":0.8},
+        "paint:blue": {"tex":"lacquer","tint":"#8cc7dc"}
+      },
+      "coral": {
+        "paint:body": {"tex":"lacquer","tint":"#e58a70","rough":0.8},
+        "paint:accent": {"tex":"lacquer","tint":"#f6e3b4","rough":0.8},
+        "paint:blue": {"tex":"lacquer","tint":"#8cc7dc"}
+      },
+      "mint": {
+        "paint:body": {"tex":"lacquer","tint":"#8fcdb4","rough":0.8},
+        "paint:accent": {"tex":"lacquer","tint":"#f2efe4","rough":0.8},
+        "paint:blue": {"tex":"lacquer","tint":"#8cc7dc"}
+      }
+    },
+    "hollow_oak": {
+      "*": {
+        "paint:accent": {"tex":"lacquer","tint":"#c4553a"},
+        "paint:trim": {"tex":"lacquer","tint":"#efe6d2"},
+        "soil:main": {"tex":"soil","tint":"#b9a58c"}
+      }
+    },
     "mailbox": {
       "black": {
         "paint:body": {"tex":"lacquer","tint":"#2c2d30"}

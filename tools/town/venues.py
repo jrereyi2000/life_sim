@@ -99,13 +99,15 @@ def venues():
         for x in (43.5, 46.2, 48.9, 51.6): s.at(x, z, 4, 'bench_park', 'oak')
     # pond
     s.at(14.5, 25.9, 0, 'pond_dock'); s.at(8, 25.3, 0, 'bench_park', 'white'); s.at(20.5, 25.0, 0, 'bench_park', 'white')
+    # the oldest tree, hollow since the lightning; what lives behind its small door is nobody's business
+    s.at(3.2, 16.4, 1, 'hollow_oak')
     # play corner and picnic
     s.at(48, 33, 0, 'swing_set'); s.at(52.4, 33, 0, 'swing_set'); s.at(44.2, 31.2, 0, 'toy_box'); s.at(47, 28.4, 0, 'bench_park', 'oak'); s.at(51, 28.4, 0, 'bench_park', 'oak')
     s.table(39.5, 26.6, 'table_garden', 'oak', 'chair_garden', 'oak'); s.table(35.0, 26.6, 'table_garden', 'oak', 'chair_garden', 'oak'); s.at(37.2, 30.2, 0, 'grill'); s.table(41.5, 36.6, 'table_garden', 'oak', 'chair_garden', 'oak')
     s.at(35.5, 14.5, 0, 'chess_table'); s.at(35.5, 13.9, 0, 'chair_garden', 'oak'); s.at(35.5, 15.1, 4, 'chair_garden', 'oak'); s.at(35, 10, 2, 'bench_park', 'oak')
     s.at(20, 12, 6, 'bench_park', 'walnut'); s.at(23, 24.2, 0, 'sculpture', 'stone')
     for i in range(4): s.at(49.0 + 0 * i, 39.2, 0, 'garden_bed') if i == 0 else s.at(49 + 1.9 * i, 39.2, 0, 'garden_bed')
-    for x, z in ((3, 1.6), (9, 1.4), (17, 3), (22, 6), (24, 14), (1.8, 16), (17, 17), (38, 3), (55, 12), (56, 3), (33, 18), (41, 19), (53, 25.4), (54, 37), (26, 28), (25, 36), (20, 39), (8, 39), (2, 36), (2, 27), (39, 40), (45, 40.4)): s.at(x, z, 0, 'tree_oak' if (x * 7 + z) % 3 > 1 else 'tree_birch')
+    for x, z in ((3, 1.6), (9, 1.4), (17, 3), (22, 6), (24, 14), (17, 17), (38, 3), (55, 12), (56, 3), (33, 18), (41, 19), (53, 25.4), (54, 37), (26, 28), (25, 36), (20, 39), (8, 39), (2, 36), (2, 27), (39, 40), (45, 40.4)): s.at(x, z, 0, 'tree_oak' if (x * 7 + z) % 3 > 1 else 'tree_birch')
     for x, z in ((26.8, 2), (32.4, 2), (26.8, 40), (32.4, 40), (1.6, 18.6), (1.6, 24.2), (56.4, 18.6), (56.4, 24.4), (40.6, 6), (53.4, 6)): s.at(x, z, 0, 'bush')
     for x, z in ((26.9, 10), (26.9, 14), (32.2, 24.6), (32.2, 32), (12, 19.3), (20, 19.3), (36, 19.3), (48, 19.4), (9, 24), (19, 23.8)): s.at(x, z, 0, 'flower_patch')
     for x, z in ((27.2, 6), (31.8, 13), (27.2, 27), (31.8, 34), (10, 23.6), (22, 19.4), (38, 23.6), (50, 23.6), (41.4, 10.8), (52.6, 10.8)): s.at(x, z, 0, 'lamp_street')
