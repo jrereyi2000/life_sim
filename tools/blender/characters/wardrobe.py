@@ -51,16 +51,16 @@ def top(name, f, off, it=8, zones=(), slot='top', extra=(), hideall=True, rimd=.
     m = shell(f, off, it, minoff); m = bands(m, zones); m = rim(m, rimd, .006); m.set(**({'rough': .85, 'weave': .5, 'fold': .5} | attr)); m = join(m, *[e() for e in extra]); D.add(name, slot, m, hide=cover(f))
 cuff = lambda a: (lambda m: np.where(at(m, AW) > .5, AR(m) - a, -1.)); hemz = lambda y: (lambda m: np.where(at(m, AW) < .5, y - m.V[:, 1], -1.)); placket = lambda w=.013, y1=1.6: (lambda m: np.where(m.V[:, 2] > 0, w - np.abs(m.V[:, 0]), -1.))
 def neckz(depth, width=.075, band=.016): f = neck(depth, width); return lambda m: band - at(m, f)
-def collar(h=.030, gap=.020, open_=.35, y0=1.474):
-    """folded shirt collar around the neck"""
-    th = np.linspace(gap, 2 * np.pi - gap, 45); r = lambda y, e: bodyneck(y, th) + e; k = np.abs(np.abs(th - np.pi) / np.pi); f = ss(.55, 1., k); rows = [(y0 - .010 * f, .006), (y0 + h * (1 - .35 * f), .004), (y0 + h * (1 - .35 * f) + .003, .009), (y0 - .004 - .022 * f, .017 + .006 * f)]
-    P = []
-    for y, e in rows: y = np.broadcast_to(y - .030 * f, th.shape); q = r(y, e); P.append(np.stack([np.sin(th) * q, y, np.cos(th) * q - .035], 1))
-    m = grid(np.stack(P[::-1]), closed=False); m.T = m.T[:, ::-1]; return lambda: m.set(zone=0, rough=.85, weave=.4, fold=.1)
+def collar(h=.034, gap=.10, top_=1.0):
+    """folded shirt collar: stands round the neck, falls over it, with two points in front"""
+    th = np.linspace(gap, 2 * np.pi - gap, 41); k = np.abs(th - np.pi) / np.pi; f = ss(.45, 1., k); base = 1.490 - .030 * f; pt = np.exp(-((k - .86) / .10)**2)
+    rows = [(base - .008, .0085), (base + h * .55, .0065), (base + h - .012 * f, .0075), (base + h + .001 - .012 * f, .0115), (base + h * .45 - .006 * f - .010 * pt, .0165), (base + .000 - .010 * f - .022 * pt, .0195)]; P = []
+    for y, e in rows: q = bodyneck(y, th) + e; P.append(np.stack([np.sin(th) * q, y, np.cos(th) * q - .035], 1))
+    m = grid(np.stack(P[::-1]), closed=False); m.T = m.T[:, ::-1]; return lambda: m.set(zone=0, rough=.85, weave=.4, fold=.05)
 def bodyneck(y, th):
     d = np.stack([np.sin(th), 0 * th, np.cos(th)], 1); y = np.broadcast_to(y, th.shape); o = np.stack([0 * th, y, 0 * th - .035], 1); t = np.full(len(th), .02)
-    for _ in range(40): t = t - body(o + d * t[:, None]) * .7
-    return np.clip(t, .04, .085)
+    for _ in range(60): t = t - body(o + d * t[:, None]) * .7
+    return np.clip(t, .04, .125)
 top('tee', bodice(.030, .36, .915, .078), top_off(.008, .010, .012), zones=[neckz(.030, .078)], weave=.35)
 top('polo', bodice(.012, .37, .925, .07), top_off(.007, .009, .010), zones=[cuff(.352)], extra=[collar(), buttons([1.445, 1.405, 1.365])], weave=.6)
 top('shirt', bodice(.014, .715, .925, .07), top_off(.008, .010, .008), zones=[cuff(.67)], extra=[collar(), buttons([1.44, 1.365, 1.29, 1.215, 1.14, 1.065, .99]), pocket(.085, 1.325)], weave=.4, fold=.7)
