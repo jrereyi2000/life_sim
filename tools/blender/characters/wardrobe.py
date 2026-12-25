@@ -53,7 +53,7 @@ def hood():
     f = lambda P: smax(smin(blob(P, (0, 1.470, -.115), (.085, .055, .040), rotx(-25)), np.sqrt((np.sqrt((P[:, 0] / 1.0)**2 + ((P[:, 2] + .040) * 1.0)**2) - .083)**2 + ((P[:, 1] - 1.468 - .25 * (-.03 - P[:, 2])) * 1.0)**2) - .018, .03), P[:, 2] - .045, .02)
     return solid(f, (-.15, 1.36, -.2), (.15, 1.6, .1), .008, 900, sym=False).set(zone=0, rough=.95, weave=.7, fold=.4)
 top('hoodie', bodice(.012, .73, .905, .070), top_off(.015, .014, .012), 14, zones=[cuff(.675), hemz(.955)], extra=[hood], weave=.7, rough=.95, fold=.6)
-behind = lambda w0, w1, y0, y1, f: np.minimum(f, np.where(Z > -.02, np.minimum(.025 + np.interp(Y, [y0, y1], [w0, w1]), .080) - X, Y - 1.40))
+behind = lambda w0, w1, y0, y1, f: np.minimum(f, np.where(Z > -.02, np.minimum(.025 + np.interp(Y, [y0, y1], [w0, w1]), .080) - X, np.minimum(Y - 1.40, .080 - X)))
 opening = lambda w0, w1, y0=.9, y1=1.45: np.where(Z > 0, X - np.interp(Y, [y0, y1], [w0, w1]), 1.)
 def layered(name, vneck, off, slv, bottom, zones, inner=None, slot='top', **a):
     if not on(name): return

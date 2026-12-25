@@ -158,5 +158,5 @@ def brim(y, r0, r1, dy, a0=-np.pi, a1=np.pi, n=40, fr=1.):
     for q in k: P.append(np.stack([s[:, 0] + np.sin(th) * (r0 + (r1 - r0) * q), y - dy * q**1.4 + 0 * th, s[:, 2] + np.cos(th) * (r0 + (r1 - r0) * q)], 1))
     top = grid(np.stack(P), closed=False); bot = grid(np.stack(P)[::-1] - [0, .003, 0], closed=False); return join(top, bot)
 if on('hat_beanie'): f = np.where(Y < 1.6, -1, hairline(SV) - .0 + np.where(Z > .02, -.004, .012)); m = shell(f, lambda P: .013 + .012 * ss(1.79, 1.83, P[:, 1]), 3, .010); m = rim(bands(m, [lambda m: .022 - at(m, f)]), .008, .008); m.set(rough=.95, weave=1, fold=.2); D.add('hat_beanie', 'hat', m, weights=np.eye(NJ)[np.full(len(m.V), IX['Head'])])
-for nm_, br in (('cap', lambda: brim(1.772, -.004, .066, .012, -1.05, 1.05, 24)), ('sunhat', lambda: brim(1.766, -.004, .105, .022))):
+for nm_, br in (('cap', lambda: brim(1.772, -.004, .058, .014, -.85, .85, 24)), ('sunhat', lambda: brim(1.766, -.004, .105, .022))):
     if on('hat_' + nm_): f = np.where(Y < 1.6, -1, Y - 1.764); m = shell(f, .013 if nm_ == 'cap' else .015, 4, .011); m = rim(bands(m, [lambda m: .014 - at(m, f)]), .006, .006); m = join(m, br()); m.set(rough=.9, weave=.5, fold=.1); D.add('hat_' + nm_, 'hat', m, lock='Head')

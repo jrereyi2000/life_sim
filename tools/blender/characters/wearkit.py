@@ -153,7 +153,7 @@ def tubes(L, **a):
 # ---- export
 class Wardrobe:
     def __init__(s): s.w = Writer(); s.w.j['meshes'] = []; s.log = []
-    def add(s, name, slot, m, lods=(.42, .14), hide=None, weights=None, face=False, near=False, hung=False, lock=None, **meta):
+    def add(s, name, slot, m, lods=(.55, .20), hide=None, weights=None, face=False, near=False, hung=False, lock=None, **meta):
         """m: finished mesh. hide: body vertex mask. lock: joint name that gets all weight"""
         hairy = hasattr(m, 'uv') or 'shade' in m.a
         if hairy:

@@ -34,7 +34,7 @@ async function main() {
     for (const c of cells) {
       if (imported) { imported.object.visible = !!c.imp; if (c.imp) imported.update(.016, state(c, new THREE.Vector3(.8, 0, 0), 0)); }
       place(c); r.setRenderTarget(rt); pipe.render(); r.setRenderTarget(null); const px = await r.readRenderTargetPixelsAsync(rt, 0, 0, w, h) as Uint8Array, row = px.length === w * h * 4 ? w * 4 : Math.ceil(w * 4 / 256) * 256, im = g.createImageData(w, h);
-      for (let y = 0; y < h; y++) im.data.set(px.subarray(y * row, y * row + w * 4), y * w * 4); g.putImageData(im, (i % cols) * w, Math.floor(i / cols) * h); i++;
+      for (let y = 0; y < h; y++) im.data.set(px.subarray(y * row, y * row + w * 4), (q.has('gl') ? h - 1 - y : y) * w * 4); g.putImageData(im, (i % cols) * w, Math.floor(i / cols) * h); i++;
     }
     rt.dispose(); return out.toDataURL('image/jpeg', quality);
   };
