@@ -82,7 +82,7 @@ export class Sky {
     this.uZen.value.copy(zen); this.uHor.value.copy(hor); this.uSun.value.copy(sunC); this.uDir.value.copy(this.toSun);
     this.uSky.value.copy(zen).lerp(hor, 0.55).lerp(new THREE.Color(0.8, 0.8, 0.8), up ? 0.35 : 0.05).multiplyScalar(amb * 1.15);
     this.exposure = mixn(6);
-    this.night = Math.min(1, Math.max(0, h < 12 ? (7 - h) / 1.2 : (h - 18.8) / 1.2));
+    this.night = Math.min(1, Math.max(0, h < 12 ? (7 - h) / 1.2 : (h - 18) / 1.6));
     this.uNight.value = this.night;
     this.fog.copy(hor).lerp(zen, 0.12);
   }

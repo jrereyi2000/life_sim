@@ -185,6 +185,8 @@ export class ObjectLayer {
     }
   }
   touch() { this.dirty = true; }
+  /** Something to look at for a model whose file is missing. */
+  standIn(d: ObjDef) { if (!this.store.peek('objects', d.model)) { this.missing.add(d.model); this.store.put('objects', d.model, grow(d.model, d)); } }
 
   update(dt: number, minute: number) {
     for (const [id, a] of this.actors) {

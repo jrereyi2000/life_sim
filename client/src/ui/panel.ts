@@ -1,0 +1,35 @@
+import type { UI } from './ui';
+import { esc, money, put } from './dom';
+import { icon } from './icons';
+
+const TABS: [string, string, string][] = [['now', 'heart', 'Now'], ['skills', 'star', 'Skills'], ['work', 'briefcase', 'Work'], ['people', 'people', 'People'], ['diary', 'book', 'Diary'], ['wishes', 'moon', 'Wishes']];
+const NEEDS = ['food', 'rest', 'bathroom', 'clean', 'fun', 'company'];
+const last = new Map<string, { v: number; d: number }>();
+
+const time = (m: number) => (m >= 120 ? `${Math.round(m / 60)} hours` : m >= 60 ? '1 hour' : `${Math.max(1, Math.round(m))} min`);
+const bar = (v: number, cls = '') => `<div class="bar ${cls}"><i style="width:${Math.max(0, Math.min(100, v)).toFixed(0)}%"></i></div>`;
+
+/** The notebook on the right: one page per tab for the selected person. */
+export function panel(ui: UI, root: HTMLElement) {
+  const p = ui.person;
+  root.classList.toggle('shut', !ui.open || !p || ui.build.on);
+  if (!p) { put(root, ''); return; }
+  const names = new Map<string, string>((ui.bundle['needs.json'] ?? []).map((n: any) => [n.id, n.name]));
+  let page = '';
+  if (ui.tab === 'now') {
+    const m = [...p.moodlets].sort((a, b) => b.strength - a.strength);
+    page = `<div class="mood" style="--mood:${p.mood.color}"><b>${esc(['', 'A little ', '', 'Very '][p.mood.strength] ?? '')}${esc(p.mood.strength === 1 || p.mood.strength === 3 ? p.mood.name.toLowerCase() : p.mood.name)}</b>${m[0] ? `<span>${esc(m[0].why || m[0].name)}</span>` : '<span>Nothing in particular.</span>'}</div>
+      <div class="needs">${NEEDS.map(n => { const v = p.needs[n] ?? 0, k = `${p.id}${n}`, o = last.get(k); let d = o?.d ?? 0; if (!o || Math.abs(o.v - v) > 0.4) { d = o ? Math.sign(v - o.v) : 0; last.set(k, { v, d }); } const s = v < 20 ? 'bad' : v < 45 ? 'low' : 'ok'; return `<div class="need ${s}">${icon(n, 18)}<label>${esc(names.get(n) ?? n)}</label>${bar(v, s)}<em>${d > 0 ? icon('up', 14) : s === 'bad' ? '!' : ''}</em></div>`; }).join('')}</div>
+      <h3>On ${p.pronoun === 'she' ? 'her' : p.pronoun === 'he' ? 'his' : 'their'} mind</h3><ul class="moodlets">${m.map(x => `<li style="--mood:${ui.moodColor(x.mood)}"><b>${esc(x.name)}</b><span>${esc(x.why)}</span>${x.left ? `<em>${time(x.left)}</em>` : ''}</li>`).join('') || '<li class="none">A quiet head.</li>'}</ul>
+      <h3>Character</h3><p class="traits">${p.traits.map(t => `<span title="${esc(t.desc)}">${esc(t.name)}</span>`).join('')}</p>
+      <h3>Own choices</h3><div class="seg" role="group">${['Only obeys', 'Needs only', 'Free'].map((t, i) => `<button data-auto="${i}" aria-pressed="${p.autonomy === i}">${t}</button>`).join('')}</div>`;
+  } else if (ui.tab === 'skills') page = `<ul class="skills">${[...p.skills].sort((a, b) => b.level + b.progress - a.level - a.progress).map(s => `<li><b>${esc(s.name)}</b><em>${s.level}</em>${bar(s.progress * 100, 'ok')}${s.next ? `<span>Next: ${esc(s.next)}</span>` : ''}</li>`).join('') || '<li class="none">Nothing learnt yet. Try something.</li>'}</ul>`;
+  else if (ui.tab === 'work') {
+    const j = p.job;
+    page = j ? `<h2>${esc(j.title)}</h2><p>${esc(j.name)}, step ${j.rank} of ${j.ranks}${j.pay ? `. ${money(j.pay)} an hour` : ''}.</p><p>${j.days.map(d => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d]).join(', ')}, ${j.hours[0]}:00 to ${j.hours[1]}:00.${j.at_work ? ' At it right now.' : ''}</p>
+      <h3>How it is going</h3>${bar(j.performance, 'ok')}<h3>Before the next shift</h3><p>${esc(j.task.text)}</p>${bar(j.task.of ? j.task.done / j.task.of * 100 : 100, 'ok')}
+      ${j.next_title ? `<h3>For "${esc(j.next_title)}"</h3><p>${j.needs.map(n => `${esc(n.skill)} ${n.have}/${n.level}`).join(', ') || 'Good work is enough.'} A ${esc(j.best_mood.toLowerCase())} mood helps.</p>` : ''}${j.career === 'school' ? '' : '<p><button data-jobs>Look for other work</button> <button data-quit>Resign</button></p>'}` : `<p>No job at the moment.</p><p><button data-jobs>See what is on offer</button></p>`;
+  } else if (ui.tab === 'people') page = `<ul class="ties">${[...p.ties].sort((a, b) => Math.abs(b.friend) + b.romance - Math.abs(a.friend) - a.romance).map(t => { const u = ui.portrait(t.id); return `<li${t.dead ? ' class="gone"' : ''}><button data-goto="${ui.home?.members.includes(t.id) ? t.id : ''}">${u ? `<img src="${u}" alt="">` : '<i class="noface"></i>'}</button><div><b>${esc(t.name)}</b><em>${esc(t.label)}</em><div class="two" title="Friendship ${Math.round(t.friend)}"><i class="${t.friend < 0 ? 'neg' : ''}" style="width:${Math.abs(t.friend) / 2}%"></i></div>${t.romance ? `<div class="two love" title="Romance ${Math.round(t.romance)}"><i class="${t.romance < 0 ? 'neg' : ''}" style="width:${Math.abs(t.romance) / 2}%"></i></div>` : ''}${t.feelings.filter(f => f.mine).map(f => `<span title="${esc(f.why)}">${esc(f.name)}: ${esc(f.why)}</span>`).join('')}</div></li>`; }).join('') || '<li class="none">Nobody yet. Say hello to someone.</li>'}</ul>`;
+  else if (ui.tab === 'diary') { let day = -1; page = `<div class="diary">${p.diary.slice(0, 60).map(d => `${d.day !== day ? (day = d.day, `<h3>Day ${d.day + 1}</h3>`) : ''}<p class="w${d.weight}"><em>${esc(d.clock)}</em> ${esc(d.text)}</p>`).join('') || '<p class="none">The first page is still empty.</p>'}</div>`; } else page = `<p class="sparks">${icon('star', 18)} ${p.sparks} sparks</p><ul class="wants">${p.wants.map(w => `<li><span>${esc(w.text)}</span><em>+${w.sparks}</em><button data-pin="${esc(w.id)}" data-on="${w.pinned ? 1 : 0}" aria-pressed="${w.pinned}" title="Keep this wish">${icon('pin', 16)}</button><button data-drop="${esc(w.id)}" title="Let it go">${icon('no', 14)}</button></li>`).join('') || '<li class="none">Content, for once.</li>'}</ul>`;
+  put(root, `<nav>${TABS.map(([k, ic, t]) => `<button data-tab="${k}" aria-pressed="${ui.open && ui.tab === k}" title="${t}">${icon(ic)}<span>${t}</span></button>`).join('')}</nav><div class="page"><header><h2>${esc(p.first)} ${esc(p.last)}</h2><span>${esc(p.stage_name)}</span></header><div class="scroll">${page}</div></div>`);
+}

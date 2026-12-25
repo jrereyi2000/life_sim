@@ -1,14 +1,291 @@
 import type { World } from '../world';
 import type { SimLoop } from '../sim/loop';
 import type { SimModule } from '../sim/wasm';
-import type { Settings } from './settings';
+import { saveSettings, type Settings } from './settings';
+import type { MenuLine, MenuQ, PersonQ, SimEvent } from '../sim/types';
+import { el, esc, hhmm, money, put } from './dom';
+import { icon } from './icons';
+import { Studio } from '../render/studio';
+import { Saves } from './saves';
+import { tips } from './tips';
+import { panel } from './panel';
+import { BuildMode } from '../build/build';
+import * as THREE from 'three/webgpu';
+
+const TONES: Record<string, string> = { friendly: 'Friendly', funny: 'Funny', deep: 'Deep', romantic: 'Romantic', family: 'Family', mean: 'Mean', kid: 'Playful' };
+interface Bubble { e: HTMLElement; who: number; until: number; born: number }
+
 export class UI {
   selected = 0;
-  constructor(private root: HTMLElement, private world: World, private loop: SimLoop, private mod: SimModule | null, private bundle: Record<string, any>, readonly settings: Settings) {}
-  focusHome() {
-    const w = this.loop.world, home = w.homes.find(h => h.id === w.settings.active) ?? w.homes[0], lot = this.loop.static.lots.find(l => l.id === home?.lot) ?? this.loop.static.lots[0];
-    if (lot) this.world.cam.goto(lot.x + lot.w / 2, lot.z + lot.d / 2, { dist: 20, yaw: this.world.view.sky.south < 0 ? Math.PI - 0.55 : 0.55, pitch: 0.8, now: true });
-    this.selected = home?.members[0] ?? 0;
+  tab = 'now';
+  open = true;
+  readonly studio: Studio;
+  readonly build: BuildMode;
+  readonly saves: Saves;
+  person: PersonQ | null = null;
+  private parts: Record<string, HTMLElement> = {};
+  private bubbles: Bubble[] = [];
+  private menu: HTMLElement | null = null;
+  private clock = 0;
+  private hover: HTMLElement;
+  private portraits = new Map<number, string>();
+  private down = { x: 0, y: 0, t: 0, b: -1 };
+  private lastMinute = -1;
+  private ring: THREE.Mesh;
+  private goal: THREE.Mesh;
+
+  constructor(readonly root: HTMLElement, readonly world: World, readonly loop: SimLoop, readonly mod: SimModule | null, readonly bundle: Record<string, any>, readonly settings: Settings) {
+    this.studio = new Studio(world); this.saves = new Saves(this); this.build = new BuildMode(this);
+    root.style.setProperty('--scale', String(settings.uiScale)); world.cam.edge = settings.edgeTurn;
+    root.append(this.parts.day = el('section.day'), this.parts.house = el('section.house'), this.parts.doing = el('section.doing'), this.parts.panel = el('section.panel'), this.parts.view = el('section.viewbar'), this.parts.toasts = el('section.toasts', { role: 'log', 'aria-live': 'polite' }), this.parts.bubbles = el('section.bubbles'), this.hover = el('div.hover'), this.parts.tips = el('section.tips'));
+    this.dayBar(); this.viewBar(); this.input();
+    this.parts.panel.onclick = e => this.panelClick(e); this.parts.house.onclick = e => this.houseClick(e); this.parts.doing.onclick = e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-cancel]'); if (b) { this.loop.command({ cmd: 'cancel', person: this.selected, order: Number(b.dataset.cancel) }); this.refresh(); } };
+    // the marker: a soft ring of light on the floor, in the colour of the mood
+    const mark = (r: number, w: number, o: number) => { const m = new THREE.Mesh(new THREE.RingGeometry(r, r + w, 48), new THREE.MeshBasicNodeMaterial({ transparent: true, opacity: o, depthWrite: false, color: '#ffe9b8' })); m.rotation.x = -Math.PI / 2; m.renderOrder = 3; m.visible = false; world.view.scene.add(m); return m; };
+    this.ring = mark(0.3, 0.045, 0.85); this.goal = mark(0.12, 0.05, 0.8);
+    loop.on({ events: e => this.events(e), static: () => { this.portraitsDue(); this.refresh(); } });
+    this.portraitsDue(); tips(this, this.parts.tips);
+    this.refresh();
   }
-  frame(_dt: number) {}
+
+  get home() { const w = this.loop.world; return w.homes.find(h => h.id === w.settings.active) ?? w.homes.find(h => h.members.length) ?? w.homes[0]; }
+  personInfo(id: number) { return this.loop.world.people.find(p => p.id === id); }
+
+  focusHome() {
+    const home = this.home, lot = this.loop.static.lots.find(l => l.id === home?.lot) ?? this.loop.static.lots[0];
+    if (lot) this.world.cam.goto(lot.x + lot.w / 2, lot.z + lot.d / 2, { dist: 21, yaw: this.world.view.sky.south < 0 ? Math.PI - 0.55 : 0.55, pitch: 0.8, now: true });
+    this.select(home?.members[0] ?? 0, false);
+  }
+  select(id: number, go = true) {
+    this.selected = id; this.closeMenu(); this.refresh();
+    if (go) { const p = this.loop.b.p.find(q => q.id === id); if (p && !p.out) { this.world.cam.goto(p.x, p.z, { level: p.l }); } }
+  }
+  private portraitsDue() { for (const id of this.home?.members ?? []) { const p = this.personInfo(id); if (p && !p.dead) void this.studio.portrait(p).then(u => { if (u) { this.portraits.set(id, u); this.house(); } }); } }
+  portrait(id: number): string { const p = this.portraits.get(id); if (!p) { const q = this.personInfo(id); if (q && !q.dead) void this.studio.portrait(q).then(u => { if (u) { this.portraits.set(id, u); } }); } return p ?? ''; }
+
+  // ---- top: the day
+  private dayBar() {
+    this.parts.day.innerHTML = `<div class="arc" title="The day so far"><svg viewBox="0 0 240 34"><path class="hill" d="M0 34C40 20 70 26 110 22s70-10 130 2v10z"/><circle class="sun" r="6"/></svg></div>
+      <div class="when"><b class="time"></b><span class="date"></span></div>
+      <div class="speeds" role="group" aria-label="Speed">${[0, 1, 2, 3].map(i => `<button data-speed="${i}" title="${['Pause (Space)', 'Normal (1)', 'Fast (2)', 'Fastest (3)'][i]}">${i ? '<i></i>'.repeat(i) : icon('pause', 16)}</button>`).join('')}</div>`;
+    this.parts.day.onclick = e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-speed]'); if (b) this.setSpeed(Number(b.dataset.speed)); };
+  }
+  setSpeed(n: number) { if (n === 0) this.loop.paused = !this.loop.paused; else { this.loop.speed = n; this.loop.paused = false; } this.day(); }
+  private day() {
+    const min = this.loop.b.min, q = (s: string) => this.parts.day.querySelector<HTMLElement>(s)!;
+    q('.time').textContent = hhmm(min);
+    const hr = Math.floor(min / 60); if (hr !== this.lastMinute) { this.lastMinute = hr; const w = this.loop.query<{ weekday: string; season: string; day: number }>({ q: 'world' }); q('.date').textContent = `${w.weekday} · ${w.season}, day ${w.day % 7 + 1}`; }
+    const t = (min / 1440), up = min > 330 && min < 1260, k = up ? (min - 330) / 930 : ((min < 330 ? min + 1440 : min) - 1260) / 510, c = q('.sun');
+    c.setAttribute('cx', String(12 + k * 216)); c.setAttribute('cy', String(28 - Math.sin(Math.PI * k) * 19)); c.classList.toggle('moon', !up); void t;
+    this.parts.day.querySelectorAll<HTMLElement>('[data-speed]').forEach(b => { const n = Number(b.dataset.speed); b.setAttribute('aria-pressed', String(n === 0 ? this.loop.paused : !this.loop.paused && this.loop.speed === n)); });
+    this.root.classList.toggle('paused', this.loop.paused);
+  }
+
+  // ---- right top: how the house is shown
+  private viewBar() {
+    const b = (id: string, ic: string, t: string) => `<button data-v="${id}" title="${t}" aria-label="${t}">${icon(ic)}</button>`;
+    this.parts.view.innerHTML = b('up', 'up', 'Up a floor (Page Up)') + '<span class="lvl"></span>' + b('down', 'down', 'Down a floor (Page Down)') + b('walls', 'wall', 'Walls: cut away, up, down (Home)') + b('roof', 'roof', 'Roof (R)') + '<hr>' + b('build', 'build', 'Build and buy (B)') + b('save', 'save', 'Saved games') + b('gear', 'gear', 'Settings');
+    this.act('');
+    this.parts.view.onclick = e => { const v = (e.target as HTMLElement).closest<HTMLElement>('[data-v]')?.dataset.v; if (v) this.act(v); };
+  }
+  act(v: string) {
+    const w = this.world;
+    if (v === 'up') { const max = Math.max(1, this.loop.static.lots.find(l => l.id === w.activeLot)?.levels ?? 1); if (w.cam.level < max - 1) w.cam.level++; else w.showRoof = true; }
+    else if (v === 'down') { if (w.showRoof) w.showRoof = false; else w.cam.level = Math.max(0, w.cam.level - 1); }
+    else if (v === 'walls') { w.mode = w.mode === 'cut' ? 'up' : w.mode === 'up' ? 'down' : 'cut'; this.toast(`Walls: ${{ cut: 'cut away', up: 'up', down: 'down' }[w.mode]}`, 'wall', 1800); }
+    else if (v === 'roof') w.showRoof = !w.showRoof;
+    else if (v === 'build') this.build.toggle();
+    else if (v === 'save') this.saves.openDialog();
+    else if (v === 'gear') this.settingsDialog();
+    this.parts.view.querySelector('.lvl')!.textContent = w.showRoof ? 'roof' : w.cam.level ? `${w.cam.level + 1}nd` : '1st';
+  }
+
+  // ---- left: the household, as a little house with a window for everybody
+  private house() {
+    const h = this.home; if (!h) return;
+    const f = this.loop.query<{ funds: number; bills: { due: number; stage: number }; power: boolean; water: boolean }>({ q: 'home', id: h.id });
+    const rows = h.members.map(id => {
+      const p = this.personInfo(id), s = this.loop.b.p.find(q => q.id === id); if (!p || p.dead) return '';
+      const col = this.moodColor(s?.mood ?? 'fine'), img = this.portraits.get(id);
+      return `<button class="window${id === this.selected ? ' on' : ''}${s?.out ? ' out' : ''}" data-person="${id}" style="--mood:${col}" title="${esc(p.first)}: ${esc(this.moodName(s?.mood ?? 'fine'))}">${img ? `<img src="${img}" alt="">` : ''}<span>${esc(p.first)}</span></button>`;
+    }).join('');
+    put(this.parts.house, `<div class="gable"><span class="funds" title="Household money">${icon('coin', 16)}${money(f?.funds ?? h.funds)}</span></div><div class="walls">${rows}</div>${f?.bills?.due ? `<button class="bills" data-bills="${h.id}">${icon('bill', 16)} Pay bills, ${money(f.bills.due)}${f.power === false ? ' · no power' : ''}${f.water === false ? ' · no water' : ''}</button>` : ''}`);
+  }
+  private houseClick(e: Event) {
+    const t = e.target as HTMLElement, p = t.closest<HTMLElement>('[data-person]'), b = t.closest<HTMLElement>('[data-bills]');
+    if (b) { const r = this.loop.command({ cmd: 'pay_bills', home: Number(b.dataset.bills) }); if (!r.ok) this.toast(r.error!, 'bill'); this.refresh(); }
+    if (p) { const id = Number(p.dataset.person); if (id === this.selected) { this.world.cam.follow = () => this.world.people.at(id); this.toast(`Following ${this.personInfo(id)?.first}`, 'eye', 1500); } else this.select(id); }
+  }
+  private moods = new Map<string, { color: string; name: string }>();
+  moodColor(id: string) { this.loadMoods(); return this.moods.get(id)?.color ?? '#cfd6cf'; }
+  moodName(id: string) { this.loadMoods(); return this.moods.get(id)?.name ?? 'Fine'; }
+  private loadMoods() { if (!this.moods.size) for (const m of this.bundle['moods.json'] ?? []) this.moods.set(m.id, m); }
+
+  // ---- bottom: what they are doing and what comes next
+  private doing() {
+    const p = this.person; if (!p) { put(this.parts.doing, ''); return; }
+    const chip = (o: PersonQ['queue'][number], now: boolean) => `<button class="${now ? 'now' : 'next'}${o.by === 'player' ? ' mine' : ''}" data-cancel="${now ? 0 : o.id}" title="${now ? 'Stop this' : 'Take off the list'}">${icon(o.icon, now ? 22 : 18)}<span><b>${esc(o.name)}</b>${o.on && now ? `<em>${esc(o.on)}</em>` : ''}</span><i class="x">${icon('no', 12)}</i></button>`;
+    put(this.parts.doing, `<div class="line"><strong>${esc(p.first)}</strong> is ${esc(p.doing)}.</div><div class="chain">${p.now ? chip(p.now, true) : ''}${p.queue.map(o => icon('right', 14) + chip(o, false)).join('')}</div>`);
+  }
+
+  private panelClick(e: Event) {
+    const t = e.target as HTMLElement, d = t.closest<HTMLElement>('[data-tab],[data-pin],[data-drop],[data-goto],[data-auto],[data-jobs],[data-job],[data-quit],[data-close]')?.dataset; if (!d) return;
+    if (d.tab) { if (this.tab === d.tab && this.open) this.open = false; else { this.tab = d.tab; this.open = true; } }
+    if (d.close !== undefined) this.open = false;
+    if (d.pin) this.loop.command({ cmd: 'pin_want', person: this.selected, want: d.pin, pinned: d.on !== '1' });
+    if (d.drop) this.loop.command({ cmd: 'drop_want', person: this.selected, want: d.drop });
+    if (d.goto) this.select(Number(d.goto));
+    if (d.auto) this.loop.command({ cmd: 'set_autonomy', person: this.selected, level: Number(d.auto) });
+    if (d.quit !== undefined) { const r = this.loop.command({ cmd: 'quit_job', person: this.selected }); if (!r.ok) this.toast(r.error!, 'briefcase'); }
+    if (d.jobs !== undefined) this.jobs();
+    this.refresh();
+  }
+  private jobs() {
+    const l = this.loop.query<{ id: string; name: string; desc: string; title: string; pay: number; hours: [number, number]; days: number[] }[]>({ q: 'jobs', person: this.selected });
+    const box = this.dialog('Work on offer', `<div class="jobs">${l.map(j => `<button data-id="${esc(j.id)}"><b>${esc(j.name)}</b><span>${esc(j.title)}, ${money(j.pay)} an hour, ${j.hours[0]}:00 to ${j.hours[1]}:00, ${j.days.map(d => 'MTWTFSS'[d]).join(' ')}</span><em>${esc(j.desc)}</em></button>`).join('')}</div>`);
+    box.onclick = e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-id]'); if (!b) return; const r = this.loop.command({ cmd: 'accept_job', person: this.selected, career: b.dataset.id }); this.toast(r.ok ? 'Hired. Do not be late.' : r.error!, 'briefcase'); if (r.ok) this.closeDialog(); this.refresh(); };
+  }
+
+  refresh() {
+    try { this.person = this.selected ? this.loop.query<PersonQ>({ q: 'person', id: this.selected }) : null; } catch { this.person = null; }
+    this.house(); this.doing(); panel(this, this.parts.panel); this.day();
+  }
+
+  // ---- clicking the world
+  private input() {
+    const c = this.world.canvas;
+    c.addEventListener('pointerdown', e => { this.down = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button }; this.closeMenu(); if (this.build.on) this.build.pointer('down', e); });
+    c.addEventListener('pointermove', e => { if (this.build.on) { this.build.pointer('move', e); return; } this.hoverAt(e); });
+    addEventListener('pointerup', e => {
+      if (this.build.on) { if (this.down.b >= 0) this.build.pointer('up', e); this.down.b = -1; return; }
+      if (e.target !== c || this.down.b !== 0 || Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) > 6) return;
+      this.down.b = -1; this.click(e.clientX, e.clientY, e.shiftKey);
+    });
+    addEventListener('keydown', e => {
+      if ((e.target as HTMLElement).closest?.('input,textarea,select')) return;
+      if (this.build.on && this.build.key(e)) { e.preventDefault(); return; }
+      const k = e.code, w = this.world;
+      if (k === 'Space') { e.preventDefault(); this.setSpeed(0); } else if (/^Digit[123]$/.test(k)) this.setSpeed(Number(k[5]));
+      else if (k === 'Tab') { e.preventDefault(); const m = this.home.members.filter(i => !this.personInfo(i)?.dead); this.select(m[(m.indexOf(this.selected) + (e.shiftKey ? m.length - 1 : 1)) % m.length]); }
+      else if (k === 'PageUp') this.act('up'); else if (k === 'PageDown') this.act('down'); else if (k === 'Home') this.act('walls'); else if (k === 'KeyR') this.act('roof'); else if (k === 'KeyB') this.act('build');
+      else if (k === 'KeyF') { w.cam.follow = w.cam.follow ? null : () => w.people.at(this.selected); } else if (k === 'Escape') { if (!this.closeMenu() && !this.closeDialog()) w.cam.follow = null; } else if (k === 'KeyN') { this.open = !this.open; this.refresh(); }
+      else if (k === 'Period' || k === 'Comma') w.cam.turn((k === 'Comma' ? -1 : 1) * Math.PI / 4);
+    });
+  }
+  private hoverT = 0;
+  private hoverAt(e: PointerEvent) {
+    const now = performance.now(); if (now - this.hoverT < 60 || e.buttons) return; this.hoverT = now;
+    const h = this.world.pick(e.clientX, e.clientY); let t = '';
+    if (h?.kind === 'person') t = this.personInfo(h.id)?.first ?? ''; else if (h?.kind === 'object') { t = h.placed!.def.name; const l = h.placed!.live; if (l?.broken) t += ' (broken)'; else if ((l?.dirt ?? 0) > 45) t += ' (dirty)'; }
+    this.hover.textContent = t; this.hover.style.transform = `translate(${e.clientX + 14}px,${e.clientY + 18}px)`; this.hover.classList.toggle('on', !!t); this.world.canvas.style.cursor = h && h.kind !== 'floor' ? 'pointer' : '';
+  }
+  click(x: number, y: number, now = false) {
+    const h = this.world.pick(x, y); if (!h) return;
+    const mine = this.home?.members.includes(h.id);
+    if (h.kind === 'floor') { if (!this.selected) return; const r = this.loop.command<{ order: number }>({ cmd: 'go', person: this.selected, x: +h.at.x.toFixed(2), z: +h.at.z.toFixed(2), level: this.world.cam.level }); if (r.ok) { this.goal.position.copy(h.at).y += 0.03; this.goal.visible = true; this.goal.userData.t = 1; } else this.toast(r.error!, 'walk', 2500); this.refresh(); return; }
+    if (h.kind === 'person' && mine && h.id !== this.selected && !this.selected) { this.select(h.id, false); return; }
+    this.openMenu(h.kind, h.id, x, y, now);
+  }
+
+  openMenu(kind: 'person' | 'object' | 'item', id: number, x: number, y: number, now = false) {
+    this.closeMenu(); if (!this.selected) return;
+    let q: MenuQ; try { q = this.loop.query<MenuQ>({ q: 'menu', person: this.selected, [kind === 'person' ? 'target' : kind]: id }); } catch (e) { this.toast(String((e as Error).message), 'question'); return; }
+    const box = el('div.menu', { role: 'menu' }), items = kind === 'object' ? (this.loop.query<{ items?: { id: number; name: string; quality: number }[] }>({ q: 'object', id })?.items ?? []) : [];
+    const soc = new Map<string, MenuLine[]>(); for (const s of q.socials) { const a = soc.get(s.tone ?? 'friendly'); if (a) a.push(s); else soc.set(s.tone ?? 'friendly', [s]); }
+    const mine = kind === 'person' && this.home?.members.includes(id) && id !== this.selected;
+    const run = (l: MenuLine, choice = '') => {
+      const c = l.tone !== undefined ? { cmd: 'social', person: this.selected, target: id, social: l.id } : { cmd: 'queue', person: this.selected, interaction: l.id, choice, now, ...(kind === 'person' ? { target: id } : { [kind]: id }) };
+      const r = this.loop.command(c); if (!r.ok) this.toast(r.error!, l.icon); this.closeMenu(); this.refresh();
+    };
+    const line = (l: MenuLine) => el('button.line', { role: 'menuitem', disabled: !l.enabled, title: l.why ?? l.desc, onclick: (e: Event) => { e.stopPropagation(); if (l.choices?.length) pickFrom(l); else run(l); }, html: `${icon(l.icon, 18)}<span><b>${esc(l.name)}</b>${!l.enabled && l.why ? `<em>${esc(l.why)}</em>` : l.desc && !l.tone ? `<em>${esc(l.desc)}</em>` : ''}</span>${l.hint && l.enabled ? `<i class="odds ${l.hint}" title="Chance that it goes down well: ${l.hint}"></i>` : ''}${l.choices?.length ? icon('right', 14) : ''}` });
+    const list = el('div.list');
+    const fill = (ls: MenuLine[]) => { list.replaceChildren(...[...ls].sort((a, b) => Number(b.enabled) - Number(a.enabled)).map(line)); if (!ls.length) list.append(el('p.none', null, 'Nothing to do here just now.')); };
+    const pickFrom = (l: MenuLine) => { list.replaceChildren(el('button.back', { onclick: (e: Event) => { e.stopPropagation(); fill(q.actions); }, html: `${icon('left', 16)} ${esc(l.name)}` }), ...[...l.choices!].sort((a, b) => Number(b.enabled) - Number(a.enabled)).map(c => el('button.line', { disabled: !c.enabled, onclick: () => run(l, c.id), html: `${icon('pot', 18)}<span><b>${esc(c.name)}</b><em>${esc(c.why ?? c.desc)}</em></span><small>${money(c.cost)}</small>` }))); };
+    box.append(el('header', null, el('b', null, q.title), mine ? el('button.switch', { onclick: () => this.select(id) }, `Switch to ${this.personInfo(id)?.first}`) : null));
+    if (soc.size) {
+      const tabs = el('nav'), show = (k: string) => { tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); fill(k === 'do' ? q.actions : soc.get(k)!); };
+      for (const k of [...soc.keys(), ...(q.actions.length ? ['do'] : [])]) tabs.append(el('button', { 'data-k': k, onclick: () => show(k) }, k === 'do' ? 'Do' : TONES[k] ?? k));
+      box.append(tabs, list); show([...soc.keys()][0]);
+    } else { fill(q.actions); box.append(list); }
+    if (items.length) box.append(el('footer', null, ...items.slice(0, 6).map(i => el('button', { onclick: () => this.openMenu('item', i.id, x, y, now) }, i.name))));
+    this.root.append(box); this.menu = box;
+    const r = box.getBoundingClientRect(), m = 10; box.style.left = `${Math.min(Math.max(m, x + 12), innerWidth - r.width - m)}px`; box.style.top = `${Math.min(Math.max(m, y - 30), innerHeight - r.height - m)}px`;
+    this.hover.classList.remove('on');
+  }
+  closeMenu(): boolean { const h = !!this.menu; this.menu?.remove(); this.menu = null; return h; }
+
+  // ---- words over heads, notes at the side
+  private events(ev: SimEvent[]) {
+    const quiet = this.loop.speed === 3;
+    for (const e of ev) {
+      if (e.k === 'say' && e.text) this.bubble(e.who!, String(e.text), e.icon as string, e.tone as string, quiet);
+      else if (e.k === 'notice') { if (!e.home || e.home === this.home?.id || ['death', 'baby', 'fire'].includes(e.kind)) this.toast(String(e.text), { love: 'heart', danger: 'fire', birthday: 'gift', baby: 'baby', death: 'moon', skill: 'star', bills: 'bill', piece: 'paint', job: 'briefcase', broke: 'wrench', family: 'home', accident: 'bolt' }[e.kind as string] ?? 'paper', 7000, e.who); }
+      else if (e.k === 'money' && e.home === this.home?.id && Math.abs(Number(e.amount)) >= 1) this.float(Number(e.amount));
+      else if ((e.k === 'rel') && (e.a === this.selected || e.b === this.selected) && Math.abs(Number(e.friend ?? 0) + Number(e.romance ?? 0)) >= 2) this.spark(Number(e.a === this.selected ? e.b : e.a), Number(e.romance ?? 0) ? 'heart' : 'star', Number(e.friend ?? 0) + Number(e.romance ?? 0) > 0);
+      else if (e.k === 'want_done' && e.who === this.selected) this.toast(`A wish came true: ${e.text}`, 'star', 6000);
+    }
+  }
+  private bubble(who: number, text: string, ic: string, tone: string, quiet: boolean) {
+    if (quiet) return;
+    this.bubbles.filter(b => b.who === who).forEach(b => { b.until = 0; });
+    const e = el(`div.bubble.${tone ?? 'friendly'}`, { html: `${icon(ic, 16)}<span>${esc(text)}</span>` }); this.parts.bubbles.append(e);
+    const n = performance.now(); this.bubbles.push({ e, who, born: n, until: n + 2200 + text.length * 45 });
+  }
+  private spark(who: number, ic: string, good: boolean) { const e = el(`div.spark.${good ? 'good' : 'bad'}`, { html: icon(ic, 18) + (good ? '+' : '-') }); this.parts.bubbles.append(e); const n = performance.now(); this.bubbles.push({ e, who, born: n, until: n + 1400 }); }
+  private float(n: number) { const e = el(`div.cash.${n > 0 ? 'good' : 'bad'}`, null, `${n > 0 ? '+' : ''}${money(n)}`); this.parts.house.after(e); setTimeout(() => e.remove(), 1900); this.house(); }
+  toast(text: string, ic = 'paper', ms = 5000, who?: number) {
+    const e = el('button.toast', { html: `${icon(ic)}<span>${esc(text)}</span>`, onclick: () => { if (who) this.select(who); e.remove(); } });
+    this.parts.toasts.append(e); while (this.parts.toasts.children.length > 5) this.parts.toasts.firstElementChild!.remove();
+    setTimeout(() => { e.classList.add('bye'); setTimeout(() => e.remove(), 500); }, ms);
+  }
+
+  // ---- dialogs
+  private dlg: HTMLElement | null = null;
+  dialog(title: string, markup: string, wide = false): HTMLElement {
+    this.closeDialog(); const body = el('div.body', { html: markup });
+    this.dlg = el('div.veil', { onpointerdown: (e: Event) => { if (e.target === this.dlg) this.closeDialog(); } }, el(`div.dialog${wide ? '.wide' : ''}`, { role: 'dialog', 'aria-label': title }, el('header', null, el('h2', null, title), el('button.shut', { onclick: () => this.closeDialog(), 'aria-label': 'Close', html: icon('no', 18) })), body));
+    this.root.append(this.dlg); return body;
+  }
+  closeDialog(): boolean { const h = !!this.dlg; this.dlg?.remove(); this.dlg = null; return h; }
+  private settingsDialog() {
+    const s = this.settings, w = this.loop.world.settings, opt = (v: string, l: string, cur: string) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`;
+    const b = this.dialog('Settings', `<div class="set">
+      <label>Picture quality <select name="quality">${opt('low', 'Low, for any computer', s.quality)}${opt('high', 'High', s.quality)}${opt('ultra', 'Ultra, for strong graphics cards', s.quality)}</select></label>
+      <label>Size of the panels <input type="range" name="uiScale" min="0.8" max="1.5" step="0.05" value="${s.uiScale}"></label>
+      <label><input type="checkbox" name="reducedMotion"${s.reducedMotion ? ' checked' : ''}> Less movement on screen</label>
+      <label><input type="checkbox" name="edgeTurn"${s.edgeTurn ? ' checked' : ''}> Turn the view at the screen edge</label>
+      <label><input type="checkbox" name="autosave"${s.autosave ? ' checked' : ''}> Save by itself every morning</label>
+      <h3>The town</h3>
+      <label>People decide for themselves <select name="autonomy">${opt('0', 'Never, they only obey', String(w.autonomy))}${opt('1', 'When a need is pressing', String(w.autonomy))}${opt('2', 'Always', String(w.autonomy))}</select></label>
+      <label>Length of a life <select name="lifespan">${['short', 'normal', 'long', 'off'].map(x => opt(x, { short: 'Short', normal: 'Normal', long: 'Long', off: 'Nobody ages' }[x]!, w.lifespan)).join('')}</select></label>
+      <label><input type="checkbox" name="death"${w.death ? ' checked' : ''}> People can die</label>
+      <label><input type="checkbox" name="neighbours"${w.neighbours ? ' checked' : ''}> Neighbours' lives move on</label>
+      <h3>Keys</h3><dl class="keys">${[['W A S D, arrows', 'move the view'], ['Q E, right drag', 'turn the view'], ['Wheel', 'closer, further'], ['Space, 1 2 3', 'pause, speeds'], ['Tab', 'next person'], ['F', 'follow'], ['Page Up, Page Down', 'floors'], ['Home', 'walls'], ['R', 'roof'], ['B', 'build and buy'], ['N', 'notebook'], ['Shift + click', 'do it at once']].map(([k, t]) => `<dt>${k}</dt><dd>${t}</dd>`).join('')}</dl>
+      <p><button data-tutorial>Show the first steps again</button></p></div>`);
+    b.onchange = e => {
+      const i = e.target as HTMLInputElement, n = i.name as keyof Settings, v = i.type === 'checkbox' ? i.checked : i.type === 'range' ? Number(i.value) : i.value;
+      if (['autonomy', 'lifespan', 'death', 'neighbours'].includes(n)) { const r = this.loop.command({ cmd: 'settings', [n]: n === ('autonomy' as any) ? Number(v) : v }); if (!r.ok) this.toast(r.error!, 'gear'); this.loop.refreshStatic(); return; }
+      (s as any)[n] = v; saveSettings(s); this.root.style.setProperty('--scale', String(s.uiScale)); this.world.reducedMotion = s.reducedMotion; this.world.cam.edge = s.edgeTurn;
+      if (n === 'quality') { this.saves.quick(); this.toast('The picture changes when the page is loaded again.', 'eye'); const g = el('button', { onclick: () => { sessionStorage.setItem('alderwick.resume', 'quick'); location.reload(); } }, 'Load it now'); b.querySelector('label')!.after(g); }
+    };
+    b.querySelector<HTMLElement>('[data-tutorial]')!.onclick = () => { s.tutorial = 0; saveSettings(s); this.closeDialog(); tips(this, this.parts.tips); };
+  }
+
+  frame(dt: number) {
+    this.clock += dt;
+    if (this.clock > 0.4) { this.clock = 0; this.refresh(); }
+    void this.studio.pump();
+    const v = new THREE.Vector3(), cam = this.world.view.camera, n = performance.now();
+    for (const b of this.bubbles) {
+      const a = this.world.people.actors.get(b.who); if (!a || a.hidden) { b.e.style.opacity = '0'; continue; }
+      v.copy(a.shown); v.y += a.state.posture === 'stand' ? (a.info.stage === 'child' ? 1.5 : 1.95) : a.state.posture === 'sit' ? 1.55 : 1.1; v.project(cam);
+      const age = (n - b.born) / 1000, out = v.z > 1; b.e.style.opacity = out ? '0' : String(Math.min(1, age * 6, (b.until - n) / 300));
+      b.e.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v.y) / 2 * innerHeight - (b.e.classList.contains('spark') ? 20 + age * 24 : 0)).toFixed(1)}px) translate(-50%,-100%)`;
+    }
+    this.bubbles = this.bubbles.filter(b => { if (n < b.until) return true; b.e.remove(); return false; });
+    const me = this.world.people.actors.get(this.selected); this.ring.visible = !!me && !me.hidden && !this.build.on;
+    if (me) { this.ring.position.set(me.shown.x, me.shown.y + 0.025, me.shown.z); const s = me.state.posture === 'lie' ? 2.2 : 1 + Math.sin(n / 500) * (this.settings.reducedMotion ? 0 : 0.035); this.ring.scale.setScalar(s); ((this.ring.material as THREE.MeshBasicNodeMaterial).color as THREE.Color).set(this.moodColor(me.state.mood)).lerp(new THREE.Color('#fff4d8'), 0.45); }
+    if (this.goal.visible) { this.goal.userData.t -= dt * 0.8; (this.goal.material as any).opacity = Math.max(0, this.goal.userData.t); this.goal.scale.setScalar(2 - this.goal.userData.t); if (this.goal.userData.t <= 0) this.goal.visible = false; }
+    this.build.frame(dt); this.saves.frame();
+  }
 }

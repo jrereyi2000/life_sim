@@ -20,6 +20,7 @@ export class View {
   private lampList: Lamp[] = [];
   private uExposure = uniform(1); private uVignette = uniform(0.22);
   webgpu = false;
+  env!: THREE.Texture;
   ready = false;
   reduced = false;
 
@@ -40,7 +41,7 @@ export class View {
     s.add(this.sky.dome, this.sky.sun, this.sky.sun.target);
     if (this.q.pcss && this.webgpu) (this.sky.sun.shadow as any).filterNode = softShadow;
     // indirect light: everything comes from the room field, tinted sky outdoors
-    (s as any).environmentNode = pmremTexture(Sky.environment(r)).mul(this.field.ambient());
+    (s as any).environmentNode = pmremTexture(this.env = Sky.environment(r)).mul(this.field.ambient());
     const amb = new THREE.AmbientLight(0xffffff, 1); (amb as any).colorNode = this.field.lit().rgb.mul(1.9); s.add(amb);
     // the few lamps nearest to the view are real lights with shadows; the field carries all others
     for (let i = 0; i < this.q.lamps; i++) {
