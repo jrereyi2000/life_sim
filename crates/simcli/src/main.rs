@@ -76,7 +76,7 @@ fn data_dir(a: &Args) -> PathBuf {
 }
 
 const HELP: &str = "simcli <command> [--data DIR] [--world NAME] [--seed N]
-  check                         read all data and report mistakes
+  check  [--assets DIR]         read all data and report every mistake; also looks for the models
   bundle OUT.json               write the data bundle
   watch  --days D [--talk] [--needs] [--who NAME] [--quiet] [--family]   print what everybody does
                                 (--family: the random family of soak seed N)
@@ -116,6 +116,7 @@ fn run(cmd: &str, a: &Args) -> Result<(), String> {
     let days = a.num("days", 1.0);
     match cmd {
         "check" => {
+            check_rest(&d, a)?;
             let s = Sim::start(d.clone(), seed)?;
             println!(
                 "fine: {} objects, {} interactions, {} socials, {} traits, {} careers, {} moodlets, {} recipes, {} wants; world \"{}\" with {} people and {} placed objects",
@@ -157,6 +158,37 @@ fn run(cmd: &str, a: &Args) -> Result<(), String> {
         _ => return Err(format!("there is no command \"{cmd}\"\n{HELP}")),
     }
     Ok(())
+}
+
+/// What the core cannot see: the models on the disk, and the worlds nobody asked for.
+fn check_rest(d: &Defs, a: &Args) -> Result<(), String> {
+    let data = data_dir(a);
+    let assets = a.get("assets").map(PathBuf::from).or_else(|| Some(data.join("../assets")).filter(|p| p.is_dir())).unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets"));
+    let mut wrong = missing_models(d, &assets);
+    if let Ok(l) = std::fs::read_dir(data.join("worlds")) {
+        let mut names: Vec<String> = l.filter_map(|f| f.ok()?.file_name().to_str()?.strip_suffix(".json").map(String::from)).collect();
+        names.sort();
+        for n in names.iter().filter(|n| Some(n.as_str()) != a.get("world")) {
+            if let Err(e) = bundle(&data, n).and_then(Defs::from_bundle).and_then(|d| Sim::start(Arc::new(d), 1)) {
+                wrong.push(format!("worlds/{n}.json: {e}"));
+            }
+        }
+    }
+    if wrong.is_empty() { Ok(()) } else { Err(wrong.join("\n")) }
+}
+
+/// Models named in the data that no file in assets/ holds.
+fn missing_models(d: &Defs, assets: &Path) -> Vec<String> {
+    if !assets.is_dir() {
+        return vec![format!("the models were not checked: there is no folder {} (use --assets DIR)", assets.display())];
+    }
+    let mut out = vec![];
+    for (kind, id, model) in d.models() {
+        if !assets.join(kind).join(format!("{model}.glb")).is_file() {
+            out.push(format!("{kind} > {id} > model: there is no file assets/{kind}/{model}.glb"));
+        }
+    }
+    out
 }
 
 fn watch(mut s: Sim, a: &Args, days: f64) {

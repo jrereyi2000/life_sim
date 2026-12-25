@@ -7,7 +7,13 @@ target/release/simcli sweep --only my_interaction # does it run to the end on ev
 target/release/simcli watch --days 3 --family --seed 4   # do people use it?
 target/release/simcli soak --households 40 --days 14     # does the town still live well?
 ```
-Every file is a list `[{"id": ...}, ...]` (except `tuning`, `names`, `texts`). Ids are lower_snake_case and are what saves refer to: rename never, delete with care. Misspelt fields and unknown ids are refused. The exact field lists, with comments, are the structs in `crates/simcore/src/defs/`.
+Every file is a list `[{"id": ...}, ...]` (except `tuning`, `names`, `texts`). Ids are lower_snake_case and are what saves refer to: rename never, delete with care. Misspelt fields and unknown ids are refused.
+`check` tells every mistake it can find at once (40 lines at most): file, entry, field, what stands there, what may stand there, and the nearest known word. Besides ids and fields it looks at
+numbers (prices, sizes, factors, chances, levels 0 to 10, hours 0 to 24, weekdays 0 to 6, `[shortest, longest]` the right way round), words from a fixed set (tones, stages, seasons, kinds of place, recipe kinds,
+stats, outfits, party `hit`s, lists in `texts.json`, words in braces), empty `steps`, branches, goals and lists, tags that nothing asks for, file names nobody reads, casts and worlds (people, traits, jobs, ties),
+blueprints, and whether the models are in `assets/` (`--assets DIR` when they are elsewhere). It cannot see whether something is fun, or whether anybody will ever want to do it: that is what `sweep`, `watch` and `soak` are for.
+The rules are the table at the top of `crates/simcore/src/defs/check.rs`. A tag that only describes a thing goes into `TAGS` there.
+ The exact field lists, with comments, are the structs in `crates/simcore/src/defs/`.
 
 | File | One entry is |
 |---|---|
@@ -114,7 +120,7 @@ Small habits (`interactions/self.json`: humming, straightening pictures, practis
  "ranks":[{"title":"Flour carrier","pay":10,"hours":[5,12],"days":[0,1,2,3,4],"needs":{}}],
  "anecdotes":["The bread rose. So did I, eventually."],"likes":{"early_bird":2,"foodie":2}}
 ```
-`kind` `adult` has exactly 10 `ranks` (the example shows one), `teen` up to 5. `needs` = skills for the step to this rank. `venue` = kind of lot where the work is seen (then `stations` = tags of the things they work at), `""` = out of town by bus. Titles stand in sentences ("I am a flour carrier now"): begin them with a noun, or add the first word to `as_job` in `diary.rs`. The daily `task` counts fully when the player orders it, a quarter when they do it by themselves.
+`kind` `adult` has exactly 10 `ranks` (the example shows one), `teen` up to 5. `needs` = skills for the step to this rank. `venue` = kind of lot where the work is seen (then `stations` = tags of the things they work at), `"out_of_town"` or `""` = by bus. Titles stand in sentences ("I am a flour carrier now"): begin them with a noun, or add the first word to `as_job` in `diary.rs`. The daily `task` counts fully when the player orders it, a quarter when they do it by themselves.
 
 ## A cast
 `data/casts/harbour_folk.json` is the example to copy: `households` with `people` (`key` = short name for `ties`, everything but `stage` and `first` may be left out), `ties` by key or by the full name of somebody in the town, `news` for the paper. Alderwick has one free home; households without one are named in `left_out` of the answer, so move somebody out or give `homes` first.

@@ -101,3 +101,102 @@ fn money_of_the_first_household() {
         println!("seed {seed}: funds {:?}; {:?}", s.w.homes.get(home).map(|h| h.funds), &l[..l.len().min(9)]);
     }
 }
+
+/// N3: one mistake of every kind docs/CONTENT.md promises to find, and the words it is told with.
+#[test]
+fn the_checker_names_every_mistake() {
+    use serde_json::Value;
+    let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    let good = crate::bundle(&data, "first_house").unwrap();
+    // File, entry, place in it (a JSON pointer), what to put there, what the answer must say.
+    let cases: Vec<(&str, &str, &str, Value, &[&str])> = vec![
+        ("objects/seating.json", "", "/tags/0", json!("chiar"), &["tags", "chiar", "did you mean \"chair\""]),
+        ("objects/seating.json", "", "/price", json!(-5), &["price: is -5", "below 0"]),
+        ("objects/seating.json", "", "/size/0", json!(0), &["size[0]: is 0"]),
+        ("objects/seating.json", "", "/prize", json!(3), &["unknown field `prize`"]),
+        ("objects/seating.json", "", "/swatches", json!([]), &["swatch"]),
+        ("careers.json", "kitchen", "/ranks/0/days/0", json!(9), &["ranks[0].days[0]: is 9", "between 0 and 6"]),
+        ("careers.json", "kitchen", "/ranks/0/hours/1", json!(30), &["ranks[0].hours[1]: is 30", "between 0 and 24"]),
+        ("careers.json", "kitchen", "/ranks/1/needs", json!({"cooking": 12}), &["needs.cooking: is 12", "between 1 and 10"]),
+        ("careers.json", "kitchen", "/venue", json!("cafee"), &["venue", "cafee", "did you mean \"cafe\""]),
+        ("careers.json", "kitchen", "/ranks", json!([]), &["0 ranks"]),
+        ("careers.json", "kitchen", "/likes", json!({"foodie": -3}), &["likes.foodie: is -3"]),
+        ("recipes.json", "porridge", "/level", json!(50), &["level: is 50", "between 0 and 10"]),
+        ("recipes.json", "porridge", "/kind", json!("pudding"), &["pudding", "possible: grill, meal, snack"]),
+        ("recipes.json", "porridge", "/cost", json!(-1), &["cost: is -1"]),
+        ("recipes.json", "porridge", "/meals/0", json!("supper"), &["meals[0]", "supper"]),
+        ("recipes.json", "porridge", "/plate", json!("meal_sop"), &["no item called \"meal_sop\"", "meal_soup"]),
+        ("traits.json", "cheerful", "/activities", json!({"talk": -3}), &["activities.talk: is -3"]),
+        ("traits.json", "cheerful", "/says", json!({"freindly": 2}), &["freindly", "did you mean \"friendly\""]),
+        ("traits.json", "cheerful", "/group", json!("mind"), &["group", "feelings, hobby, social, habits"]),
+        ("traits.json", "cheerful", "/excludes", json!([]), &["not the other way round"]),
+        ("interactions/kids.json", "play_with_toys", "/steps", json!([]), &["steps: is empty"]),
+        ("interactions/kids.json", "play_with_toys", "/steps/2/minutes", json!([40, 15]), &["minutes"]),
+        ("interactions/kids.json", "play_with_toys", "/steps/2/anim", json!("play_flor"), &["no animation called", "did you mean \"play_floor\""]),
+        ("interactions/kids.json", "play_with_toys", "/steps/0/role", json!("sofa"), &["role \"sofa\""]),
+        ("interactions/kids.json", "play_with_toys", "/steps/3", json!({"do": "call", "name": "fihs"}), &["no call named \"fihs\"", "fish"]),
+        ("interactions/kids.json", "play_with_toys", "/steps/3", json!({"do": "chance", "p": 0.5}), &["neither \"then\" nor \"else\""]),
+        ("interactions/kids.json", "play_with_toys", "/steps/3", json!({"do": "chance", "p": 5, "then": [{"do": "stand"}]}), &["steps[3].p: is 5"]),
+        ("interactions/kids.json", "play_with_toys", "/steps/3", json!({"do": "say", "line": "baby_tlak"}), &["texts.json", "baby_talk"]),
+        ("interactions/kids.json", "play_with_toys", "/steps/3", json!({"do": "diary", "text": "Saw {yuo}."}), &["nobody fills in {yuo}", "you"]),
+        ("interactions/kids.json", "play_with_toys", "/when", json!([{"if": "skill", "skill": "repair", "min": 12}]), &["when[0].min: is 12"]),
+        ("interactions/kids.json", "play_with_toys", "/when", json!([{"if": "season", "any": ["Sumer"]}]), &["sumer", "summer"]),
+        ("interactions/kids.json", "play_with_toys", "/auto/hours/0/1", json!(33), &["auto.hours[0][1]: is 33"]),
+        ("moodlets.json", "", "/hours", json!(-2), &["hours: is -2"]),
+        ("moodlets.json", "", "/mood", json!("hapy"), &["no mood called \"hapy\"", "happy"]),
+        ("socials.json", "tell_joke", "/chance", json!(4), &["chance: is 4", "between 0 and 1"]),
+        ("socials.json", "tell_joke", "/tone", json!("silly"), &["tone", "silly"]),
+        ("socials.json", "tell_joke", "/lines", json!([]), &["at least one"]),
+        ("wants.json", "", "/goal", json!({"kind": "party", "tier": 7}), &["goal.tier: is 7"]),
+        ("parties.json", "dinner_party", "/goals/0/points", json!(99), &["points add up to"]),
+        ("parties.json", "dinner_party", "/goals/0/hit", json!("act:danec"), &["danec", "dance"]),
+        ("parties.json", "dinner_party", "/where/0", json!("moon"), &["where[0]", "moon"]),
+        ("clubs.json", "", "/day", json!(7), &["day: is 7"]),
+        ("finds.json", "", "/size", json!([3, 1]), &["size: is [3, 1]", "smaller number comes first"]),
+        ("venues.json", "cafe", "/hours/1", json!(25), &["hours[1]: is 25"]),
+        ("upgrades.json", "", "/level", json!(11), &["level: is 11"]),
+        ("tuning.json", "", "/bill_rat", json!(1), &["bill_rat", "bill_rate"]),
+        ("texts.json", "", "/yes_hugg", json!(["Oh."]), &["yes_hugg", "did you mean \"hug\""]),
+        ("texts.json", "", "/day_end@shyy", json!(["Oh."]), &["there is no trait \"shyy\""]),
+        ("trait.json", "", "", json!([]), &["trait.json", "does not read", "traits"]),
+        ("lots/homes.json", "", "/objects/0/def", json!("fridg"), &["no object called \"fridg\""]),
+        ("casts/harbour_folk.json", "", "/households/0/people/0/traits/0", json!("outdorsy"), &["Hester", "no trait called \"outdorsy\"", "outdoorsy"]),
+        ("casts/harbour_folk.json", "", "/households/0/people/0/stage", json!("eldest"), &["Hester", "eldest"]),
+        ("casts/harbour_folk.json", "", "/households/0/people/0/hat", json!("red"), &["Hester", "hat"]),
+        ("casts/harbour_folk.json", "", "/households/0/people/0/skills", json!({"repair": 14}), &["Hester", "skills > repair: is 14"]),
+        ("casts/harbour_folk.json", "", "/households/0/people/0/age", json!(400), &["Hester", "age: is 400"]),
+        ("casts/harbour_folk.json", "", "/households/0/people/0/first", json!(""), &["needs a \"first\" name"]),
+        ("casts/harbour_folk.json", "", "/households/0/ties", json!([{"between": [0, 7], "friend": 10}]), &["there is no person 7"]),
+        ("casts/harbour_folk.json", "", "/households/0/funds", json!(-20), &["funds: is -20"]),
+        ("casts/harbour_folk.json", "", "/households/0/people", json!([]), &["has 0 people"]),
+        ("casts/harbour_folk.json", "", "/ties/0/between/0", json!("guliver"), &["nobody is called \"guliver\"", "gulliver"]),
+    ];
+    assert!(Defs::from_bundle(good.clone()).is_ok());
+    let mut bad = vec![];
+    for (file, id, at, value, words) in &cases {
+        let mut b = good.clone();
+        let f = b.as_object_mut().unwrap().entry(file.to_string()).or_insert(json!([]));
+        let e = match f {
+            Value::Array(l) if !at.is_empty() => l.iter_mut().find(|e| id.is_empty() || e["id"] == *id).unwrap_or_else(|| panic!("{file} has no {id}")),
+            x => x,
+        };
+        // The last part of the way may be new.
+        if let Some((up, last)) = at.rsplit_once('/') {
+            let up = if up.is_empty() { e } else { e.pointer_mut(up).unwrap_or_else(|| panic!("{file} {id}: no {up}")) };
+            match up {
+                Value::Array(l) => l[last.parse::<usize>().unwrap()] = value.clone(),
+                x => x[last] = value.clone(),
+            }
+        }
+        let e = Defs::from_bundle(b).err().unwrap_or_default();
+        if !words.iter().all(|w| e.contains(w)) || !at.is_empty() && !e.contains(file.split('/').next_back().unwrap()) || e.lines().count() > 12 {
+            bad.push(format!("{file} {id} {at} = {value}\n   -> {e}"));
+        }
+    }
+    assert!(bad.is_empty(), "{} of {}:\n{}", bad.len(), cases.len(), bad.join("\n"));
+    // Models are looked for on the disk.
+    let mut b = good;
+    b["objects/seating.json"][0]["model"] = json!("nowhere");
+    let l = crate::missing_models(&Defs::from_bundle(b).unwrap(), &data.join("../assets"));
+    assert!(l.len() == 1 && l[0].contains("assets/objects/nowhere.glb"), "{l:?}");
+}

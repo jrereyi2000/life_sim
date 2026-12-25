@@ -36,24 +36,30 @@ impl Index {
             .iter()
             .map(|n| (edit_distance(n, name), n))
             .min()
-            .filter(|(d, _)| *d <= 3)
+            // One slip in a short word, three in a long one: "hum" is not a misspelt "chop".
+            .filter(|(d, _)| *d <= match name.chars().count() { 0..=4 => 1, 5..=7 => 2, _ => 3 })
             .map(|(_, n)| n.as_str())
     }
 }
 
+/// Letters to add, drop, change or swap with their neighbour.
 fn edit_distance(a: &str, b: &str) -> usize {
-    let b: Vec<char> = b.chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.chars().enumerate() {
-        let mut prev = row[0];
-        row[0] = i + 1;
-        for (j, cb) in b.iter().enumerate() {
-            let cur = row[j + 1];
-            row[j + 1] = (prev + (ca != *cb) as usize).min(cur + 1).min(row[j] + 1);
-            prev = cur;
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut t = vec![vec![0; b.len() + 1]; a.len() + 1];
+    for i in 0..=a.len() {
+        for j in 0..=b.len() {
+            t[i][j] = if i == 0 || j == 0 {
+                i + j
+            } else {
+                let mut x = (t[i - 1][j - 1] + (a[i - 1] != b[j - 1]) as usize).min(t[i - 1][j] + 1).min(t[i][j - 1] + 1);
+                if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                    x = x.min(t[i - 2][j - 2] + 1);
+                }
+                x
+            };
         }
     }
-    row[b.len()]
+    t[a.len()][b.len()]
 }
 
 macro_rules! keys {

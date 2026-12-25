@@ -1,5 +1,6 @@
 //! Everything read from data/. See docs/CONTENT.md for the file formats.
 pub mod activity;
+mod check;
 pub mod load;
 pub mod people;
 pub mod steps;

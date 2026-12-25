@@ -200,8 +200,10 @@ impl Defs {
         let l_fears = raw.list("fears");
         let l_places = raw.list("lot_traits");
         let l_feelings = raw.list("feelings");
-        let lots: Vec<Value> = raw.list("lots").into_iter().map(|x| x.1.clone()).collect();
-        let casts: Vec<Value> = raw.list("casts").into_iter().map(|x| x.1.clone()).collect();
+        let l_lots = raw.list("lots");
+        let l_casts = raw.list("casts");
+        let lots: Vec<Value> = l_lots.iter().map(|x| x.1.clone()).collect();
+        let casts: Vec<Value> = l_casts.iter().map(|x| x.1.clone()).collect();
         {
             let mut add = |ix: &mut Index, l: &Vec<(String, &Value)>| {
                 for (path, v) in l {
@@ -297,8 +299,31 @@ impl Defs {
         d.people_names = single(&raw, "names.json", &mut errors);
         d.texts = single(&raw, "texts.json", &mut errors);
         d.tuning = single(&raw, "tuning.json", &mut errors);
-        if errors.is_empty() {
+        let tables: BTreeMap<&str, &check::List> = [
+            ("activities", &l_activities), ("ambitions", &l_ambitions), ("anims", &l_anims), ("careers", &l_careers), ("clubs", &l_clubs), ("fears", &l_fears),
+            ("feelings", &l_feelings), ("finds", &l_finds), ("interactions", &l_inter), ("items", &l_items), ("lot_traits", &l_places), ("moodlets", &l_moodlets),
+            ("moods", &l_moods), ("needs", &l_needs), ("objects", &l_objects), ("parties", &l_parties), ("perks", &l_perks), ("recipes", &l_recipes), ("skills", &l_skills),
+            ("socials", &l_socials), ("stages", &l_stages), ("surfaces", &l_surfaces), ("traits", &l_traits), ("upgrades", &l_upgrades), ("venues", &l_venues),
+            ("wants", &l_wants),
+        ].into_iter().map(|(k, l)| (k, l.as_slice())).collect();
+        let sound = errors.is_empty();
+        check::tables(&tables, raw.files.get("texts.json").copied(), raw.files.get("tuning.json").copied(), &raw.files.keys().collect::<Vec<_>>(), &mut errors);
+        if sound {
+            let known = errors.len();
             d.link(&mut errors);
+            // The entry is known by now; say which file it stands in.
+            for x in &mut errors[known..] {
+                let place = x.split_once(" > ").and_then(|(k, r)| Some((k, tables.get(k)?, r.split([':', ' ']).next()?)));
+                if let Some((k, (file, _))) = place.and_then(|(k, l, id)| Some((k, l.iter().find(|e| id_of(e.1) == id)?))) {
+                    *x = format!("{file}{}", &x[k.len()..]);
+                } else if x.starts_with("texts > ") {
+                    *x = x.replacen("texts", "texts.json", 1);
+                }
+            }
+            if d.stages.len() == 7 {
+                let worlds: Vec<&Value> = raw.files.iter().filter(|f| f.0.starts_with("worlds/")).map(|f| *f.1).chain([&d.world]).collect();
+                with_names(&d.names.clone(), || d.guests(&l_lots, &l_casts, &worlds, &mut errors));
+            }
         }
         if errors.is_empty() {
             Ok(d)

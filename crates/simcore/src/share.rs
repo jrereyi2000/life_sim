@@ -41,7 +41,7 @@ fn read<T: DeserializeOwned>(v: &Value, what: &str) -> Result<T, String> {
 }
 
 /// A file from outside may leave things out or name places at the end of the world.
-fn sound(f: &LotFile) -> Result<(), String> {
+pub(crate) fn sound(f: &LotFile) -> Result<(), String> {
     let odd = |what: &str| Err(format!("This lot file is damaged: {what}"));
     let near = |x: &i32| (-500..=500).contains(x);
     let flat = |x: &f32| x.is_finite() && x.abs() < 500.0;
