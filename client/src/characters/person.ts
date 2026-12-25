@@ -17,6 +17,10 @@ interface Foot { x: number; z: number; yaw: number; on: boolean; k: number; fx: 
 const q0 = new Float32Array(4), q1 = new Float32Array(4), v0 = new Float32Array(3), M = new THREE.Matrix4(), Y = new THREE.Vector3(0, 1, 0);
 const BIG = /^(plate|meal|pan|pot|board|grocery|cake|gift|trash|laptop|toy|baby|bowl|teddy)/;
 
+/** everybody drawn now: pair clips look for their partner here */
+const LIVE = new Set<Person3D>();
+/** pair clips in which hands meet; in the others they lie on the partner */
+const MEET = /^(handshake|high_five|give|hold_hands|propose)/;
 export class Person3D {
   readonly object = new THREE.Group();
   /** clip actually playing (mood variants of walk and idle are chosen here) */ playing = '';
@@ -32,7 +36,7 @@ export class Person3D {
 
   constructor(readonly factory: CharacterFactory, appearance: Partial<Appearance>, readonly stage: string = 'adult', private outfitName = 'everyday') {
     const r = this.rig = factory.rig, n = r.n; this.appearance = complete(appearance); this.skel = new FastSkeleton(n); this.L = r.lr.slice(); this.cur = r.lr.slice(); this.snap = r.lr.slice(); this.O = r.lr.slice(); this.P = new Float32Array(n * 3); this.Q = new Float32Array(n * 4); this.SP = new Float32Array(n * 3); this.SQ = new Float32Array(n * 4); this.T = r.lt.slice(); this.ST = r.lt.slice();
-    this.rest = r.lr.slice(); factory.bank.get('idle').sample(0, this.rest, v0); this.object.add(this.held.r, this.held.l); this.held.r.matrixAutoUpdate = this.held.l.matrixAutoUpdate = false; this.rebuild();
+    this.rest = r.lr.slice(); factory.bank.get('idle').sample(0, this.rest, v0); this.object.add(this.held.r, this.held.l); this.held.r.matrixAutoUpdate = this.held.l.matrixAutoUpdate = false; this.rebuild(); LIVE.add(this);
   }
   setAppearance(a: Partial<Appearance>) { this.appearance = complete(a); this.rebuild(); }
   wear(outfitName: string) { if (outfitName !== this.outfitName) { this.outfitName = outfitName; this.rebuild(); } }
@@ -43,7 +47,7 @@ export class Person3D {
     for (const l of [0, 1]) { add(b.skin[l], mt.skin, l); add(b.cloth[l], mt.cloth, l); add(b.hair[l], mt.hair, l); } add(b.eyes, mt.eyes, 3, false); add(b.far, mt.far, 2); this.face = new Face(b.face); this.showLod(0);
   }
   private drop() { for (const { m } of this.meshes) { m.removeFromParent(); m.geometry.dispose(); } this.meshes = []; }
-  dispose() { this.drop(); this.skel.dispose(); this.object.removeFromParent(); }
+  dispose() { LIVE.delete(this); this.drop(); this.skel.dispose(); this.object.removeFromParent(); }
   private showLod(l: number) { for (const x of this.meshes) x.m.visible = x.lod === l || (x.lod === 3 && l < 2); }
 
   /** which clip to show for what was asked: moods colour standing and walking */
@@ -72,12 +76,13 @@ export class Person3D {
     // ---- hips to the seat
     this.hipW += ((s.hips && s.posture !== 'stand' ? 1 : 0) - this.hipW) * (1 - Math.exp(-dt * 14)); if (this.age > 8) this.hipW = s.hips && s.posture !== 'stand' ? 1 : 0;
     if (s.hips && s.posture !== 'stand') { toLocal(s.hips, v0); const under = .092 * b.scale[J.pelvis]; this.hipD[0] = v0[0] - (m.hips ? 0 : this.pel[0]); this.hipD[1] = m.hips ? v0[1] - hy : v0[1] + under - this.pel[1]; this.hipD[2] = v0[2] - (m.hips ? 0 : this.pel[2]); if (name === 'lie_down' || name === 'get_up' || sit) { /* the clip itself travels to the seat */ } }
+    const mate = m.partner && s.posture === 'stand' ? this.findMate(m.partner, m.distance ?? .8) : null; this.stoop(dt, mate, name);
     const T = this.T; for (let i = 0; i < 3; i++) T[3 + i] = this.pel[i] + this.hipD[i] * this.hipW;
     rig.fk(L, T, P, Q);
     // ---- eyes and head
     const deep = m.group === 'lie' || name === 'sleep', asleep = name === 'sleep'; this.look(dt, s, toLocal, deep);
     // ---- hands: contact heights stay true to the furniture although bodies differ in size
-    const hands = s.speed < .05 && !deep; if ((m.surface !== undefined || m.distance !== undefined) && hands) this.keepContacts(c, tm, w, m);
+    const hands = s.speed < .05 && !deep; if ((m.surface !== undefined || m.distance !== undefined) && hands) { if (mate) this.pairHands(c, tm, w, m, mate, name); else this.keepContacts(c, tm, w, m); }
     for (const x of ['l', 'r'] as const) { const g = hands ? s.hands?.[x] : null; let on = 0; if (g) { toLocal(g, v0); const o = x === 'l' ? 0 : 3, mean = bank.palms(c), dx = v0[0] - mean[o] * k, dy = v0[1] - mean[o + 1] * (m.surface !== undefined ? 1 : k), dz = v0[2] - mean[o + 2] * k; on = 1 - ss(.32, .5, Math.hypot(dx, dy, dz)); if (on > 0) { const h = J['hand_' + x] * 3; const u = this.handW[x] * w; ik2(rig, L, P, Q, J['upperarm_' + x], J['lowerarm_' + x], J['hand_' + x], P[h] + dx, P[h + 1] + dy, P[h + 2] + dz, u); } } this.handW[x] += (on - this.handW[x]) * (1 - Math.exp(-dt * 9)); }
     // ---- feet
     if (!deep && s.posture !== 'lie') this.legs(dt, s, c, tm, sit, footDrop, cy, sy, toLocal);
@@ -115,6 +120,34 @@ export class Person3D {
   private turn(i: number, q: Float32Array) { const { rig, L, Q, P } = this, p = rig.par[i]; qmul(q2, 0, Q, i * 4, IDQ, 0); qmul(q2, 0, q, 0, q2, 0); qdiv(L, i * 4, Q, p * 4, q2, 0); for (let j = i; j < rig.n; j++) { if (j !== i && !this.under(j, i)) continue; const u = rig.par[j]; qrot(P, j * 3, Q, u * 4, this.T[j * 3], this.T[j * 3 + 1], this.T[j * 3 + 2]); for (let c = 0; c < 3; c++) P[j * 3 + c] += P[u * 3 + c]; qmul(Q, j * 4, Q, u * 4, L, j * 4); } }
   private under(j: number, i: number) { while (j > i) j = this.rig.par[j]; return j === i; }
 
+  /** how far the hips go down and back, and the lean of the back, to meet somebody smaller */
+  private bow = new Float32Array(3); private bowBack = 0;
+  private findMate(clip: string, d: number): Person3D | null {
+    let best: Person3D | null = null, bd = d + .45; const a = this.object.position; for (const o of LIVE) { if (o === this || o.playing !== clip || o.object.parent !== this.object.parent || !o.object.visible) continue; const b = o.object.position, k = Math.hypot(a.x - b.x, a.z - b.z); if (k < bd && Math.abs(a.y - b.y) < .5) { bd = k; best = o; } } return best;
+  }
+  /** height of the shoulders above the floor, standing straight */
+  private get shoulder() { return this.built.bind[this.rig.ix.upperarm_l * 3 + 1]; }
+  private stoop(dt: number, mate: Person3D | null, name: string) {
+    const b = this.bow; let down = 0, lean = 0, step = 0; if (mate) { const d = this.shoulder - mate.shoulder, near = !MEET.test(name), leg = this.built.legScale, most = (near ? .40 : .24) * leg; if (d > .06) { down = Math.min(most, (d - .06) * (near ? .62 : .40)); lean = Math.min(near ? .55 : .42, Math.max(0, d - .06 - down) * (near ? 1.0 : .7)); step = near ? -.02 - down * .10 : Math.min(.34, d * .62); } }
+    const k = 1 - Math.exp(-dt * 7); b[0] += (down - b[0]) * k; b[2] += (lean - b[2]) * k; b[1] += (step - b[1]) * k; const back = this.bowBack = Math.sin(b[2]) * .12 + b[0] * .10; if (b[0] + b[2] < .002) { b[0] = b[1] = b[2] = this.bowBack = 0; return; }
+    this.pel[1] -= b[0]; this.pel[2] += b[1] - back; this.lean('spine_01', b[2] * .45); this.lean('spine_02', b[2] * .35); this.lean('spine_03', b[2] * .2); this.lean('neck_01', -b[2] * .35);
+  }
+  /** hands of a pair: both work out the same meeting point, or reach for the same place on the other's body, whatever the two sizes are */
+  private pairHands(c: Clip, tm: number, w: number, m: Clip['meta'], mate: Person3D, name: string) {
+    const { rig, SP, SQ, ST, O, L, P, Q } = this, J = rig.ix, std = rig.bp[J.upperarm_l * 3 + 1], d = m.distance!, ra = this.shoulder / std, rb = mate.shoulder / std; c.sample(tm, O, this.oP); ST.set(this.oP, 3); rig.fk(O, ST, SP, SQ);
+    const A = this.object, B = mate.object, ca = Math.cos(A.rotation.y), sa = Math.sin(A.rotation.y), cb = Math.cos(B.rotation.y), sb = Math.sin(B.rotation.y), gap = Math.hypot(A.position.x - B.position.x, A.position.z - B.position.z), meet = MEET.test(name);
+    for (const x of ['l', 'r'] as const) {
+      const span = m.contacts?.[x]; if (m.contacts && !span) continue; const t0 = span ? span[0] : .4, t1 = span ? span[1] ?? span[0] + .15 : m.duration - .4, e = m.loop ? 1 : ss(t0 - .5, t0 - .04, tm) * (1 - ss(t1, t1 + .45, tm)); if (e <= 0) continue;
+      const h = J['hand_' + x] * 3, sh = J['upperarm_' + x] * 3; let X, Y, Z;
+      if (meet) { const r = (ra + rb) / 2, low = Math.min(P[sh + 1], mate.P[sh + 1]), top = low + .42 * Math.min(ra, rb); X = SP[h] * r; Y = Math.min(SP[h + 1] * (r * .55 + Math.min(ra, rb) * .45), top); Z = SP[h + 2] + (gap - d) / 2 + (ra - rb) * .42 * d; }
+      else {
+        const MS = mate.SP, y = SP[h + 1], j = (y > 1.5 ? J.Head : y > 1.18 ? J.spine_03 : y > 1.0 ? J.spine_01 : J.pelvis), k = mate.built.scale[j], qx = -SP[h] - MS[j * 3], qy = y - MS[j * 3 + 1], qz = d - SP[h + 2] - MS[j * 3 + 2], bx = mate.P[j * 3] + qx * k, by = mate.P[j * 3 + 1] + qy * k, bz = mate.P[j * 3 + 2] + qz * k;
+        const wx = B.position.x + cb * bx + sb * bz - A.position.x, wz = B.position.z - sb * bx + cb * bz - A.position.z; X = ca * wx - sa * wz; Z = sa * wx + ca * wz; Y = Math.min(B.position.y + by - A.position.y, P[sh + 1] + .16);
+        if (MS[J.Head * 3 + 1] < .5) continue; // the partner has not been posed yet
+      }
+      ik2(rig, L, P, Q, J['upperarm_' + x], J['lowerarm_' + x], J['hand_' + x], X, Y, Z, w * e);
+    }
+  }
   /** move the hands to where they are on the standard body, so that they stay on tables, or on the partner */
   private keepContacts(c: Clip, tm: number, w: number, m: Clip['meta']) {
     const { rig, SP, SQ, ST, O, L, P, Q, built: b } = this, J = rig.ix; c.sample(tm, O, this.oP); ST.set(this.oP, 3); rig.fk(O, ST, SP, SQ);
@@ -126,7 +159,7 @@ export class Person3D {
   private legs(dt: number, s: AnimState, c: Clip, tm: number, sit: boolean, footDrop: number, cy: number, sy: number, toLocal: (w: THREE.Vector3, o: Float32Array) => void) {
     const { rig, L, P, Q } = this, J = rig.ix, seated = sit && s.posture !== 'stand', dY = this.hipD[1] * this.hipW, dX = this.hipD[0] * this.hipW, dZ = this.hipD[2] * this.hipW, still = s.speed < .05 && c.meta.group !== 'move' && !seated && s.posture === 'stand' && this.age > 0;
     for (const x of ['l', 'r'] as const) {
-      const f = this.feet[x], a = J['foot_' + x], A = a * 3; let tx = P[A], ty = P[A + 1], tz = P[A + 2], dq = 0, w = 1; const goal = s.feet?.[x];
+      const f = this.feet[x], a = J['foot_' + x], A = a * 3; let tx = P[A], ty = P[A + 1] + this.bow[0], tz = P[A + 2] + this.bowBack, dq = 0, w = 1; const goal = s.feet?.[x];
       if (goal) { toLocal(goal, v0); tx = v0[0]; ty = v0[1] + rig.tp[A + 1] * this.built.scale[a]; tz = v0[2]; f.on = false; }
       else if (seated) { void dX; void dZ; ty = P[A + 1] - dY + footDrop; const hip = J['thigh_' + x] * 3, len = Math.hypot(tx - P[hip], ty - P[hip + 1], tz - P[hip + 2]), lim = (rig.tp[J['thigh_' + x] * 3 + 1] - rig.tp[A + 1]) * this.built.legScale; w = 1 - ss(.99, 1.12, len / lim); f.on = false; }
       else if (still && c.planted(x, tm)) {
