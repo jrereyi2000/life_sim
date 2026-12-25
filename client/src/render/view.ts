@@ -61,7 +61,7 @@ export class View {
     const q = this.q, pipe = new THREE.RenderPipeline(this.renderer), sp: any = pass(this.scene, this.camera, { samples: 0 } as any);
     const outs: any = { output, normal: packNormalToRGB(normalView), velocity };
     if (q.ssr) outs.gloss = vec2(metalness, roughness);
-    sp.setMRT(mrt(outs));
+    const targets: any = mrt(outs); targets.setBlendMode('normal', new (THREE as any).BlendMode(THREE.MaterialBlending)); sp.setMRT(targets);
     for (const k of ['normal', ...(q.ssr ? ['gloss'] : [])]) sp.getTexture(k).type = THREE.UnsignedByteType;
     const beauty = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), nrm = sample((u: any) => unpackRGBToNormal(sp.getTextureNode('normal').sample(u)));
     let col: any = beauty;

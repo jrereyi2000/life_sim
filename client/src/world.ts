@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { ObjDef, SimEvent, Snapshot, StaticS, SurfaceDef, WorldQ, LotS } from './sim/types';
 import type { SimLoop } from './sim/loop';
+import { Effects } from './render/effects';
 import { MaterialLibrary } from './render/materials';
 import { ModelStore, ObjectLayer, type Placed } from './render/objects';
 import { RoomField, roomAt } from './render/field';
@@ -30,6 +31,7 @@ export class World {
   private cut = new CutTable();
   private loose = new THREE.Group();
   private looseKey = '';
+  readonly effects: Effects;
   mode: WallMode = 'cut';
   showRoof = false;
   activeLot = 0;
@@ -42,7 +44,7 @@ export class World {
     for (const k in bundle) if (k.startsWith('objects/')) for (const d of bundle[k] as ObjDef[]) this.defs.set(d.id, d);
     for (const s of (bundle['surfaces.json'] ?? []) as SurfaceDef[]) this.surfaces.set(s.id, s);
     this.lib = new MaterialLibrary(assets, q); this.store = new ModelStore(assets);
-    this.view = new View(canvas, q, this.field);
+    this.effects = new Effects(q); this.view = new View(canvas, q, this.field);
     this.objects = new ObjectLayer(this.store, this.lib, this.defs); this.objects.lodDist = q.lod;
     this.people = new PeopleLayer(this.objects);
     this.cam = new CameraRig(this.view.camera, canvas);
@@ -55,7 +57,7 @@ export class World {
     progress('Mixing paint'); await this.lib.load();
     progress('Opening the curtains'); await this.view.init();
     this.ground = new Ground(this.lib, this.q, this.defs);
-    this.view.scene.add(this.ground.group, this.objects.group, this.people.group, this.loose);
+    this.view.scene.add(this.ground.group, this.objects.group, this.people.group, this.loose, this.effects.mesh);
     this.loop.on({ static: (s, w) => this.setStatic(s, w), snapshot: s => this.snapshot(s), events: e => this.events(e) });
   }
 
@@ -216,7 +218,8 @@ export class World {
     this.people.update(dt, loop.now, loop.people());
     this.ground.update(view.camera.position, cam.target, cam.dist);
     // lamps and soft light
-    const lamps = this.objects.lamps(), lk = lamps.map(l => l.id).join();
+    this.effects.sources = this.objects.sources(); this.effects.update(this.reducedMotion ? dt * 0.4 : dt, view.camera);
+    const lamps = [...this.objects.lamps(), ...this.effects.lamps()], lk = lamps.map(l => l.id).join();
     if (lk !== this.lampKey || Math.abs(minute - this.fieldAt) > 12) {
       const lampsChanged = lk !== this.lampKey; this.lampKey = lk; this.fieldAt = minute;
       this.field.update(lamps, view.sky.toSun, view.sky.sunE, this.q.lamps ? 0.62 : 1.15);

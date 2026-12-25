@@ -3,6 +3,7 @@ import type { ObjDef, ObjS, SnapObj } from '../sim/types';
 import type { MaterialLibrary } from './materials';
 import { joinParts, parseGlb, type Model } from './glb';
 import { grow } from './plants';
+import type { Source } from './effects';
 import type { Lamp } from './field';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -212,6 +213,20 @@ export class ObjectLayer {
       a.root.updateMatrixWorld(true);
     }
     void minute;
+  }
+
+  /** Fire, smoke, steam, sparks and flies that belong to things in view. */
+  sources(): Source[] {
+    const out: Source[] = [];
+    for (const p of this.placed.values()) {
+      const o = p.live; if (!o || !p.vis) continue; const t = p.def.tags, b = p.box, h = Math.max(0.1, b.max.y), w = Math.min(1.4, Math.max(0.4, b.max.x - b.min.x));
+      const at = (kind: Source['kind'], y: number, size: number, power = 1) => out.push({ kind, x: p.pos.x, y: p.pos.y + y, z: p.pos.z, size, power, seed: p.s.id });
+      if (o.fire) at('fire', h * 0.95, w * 1.15, Math.min(1, o.fire > 1 ? o.fire / 100 : o.fire));
+      else if (o.broken) { if (t.some(x => ['sink', 'shower', 'bathtub', 'toilet'].includes(x))) at('steam', h * 0.4, w, 0.6); else { at('smoke', h, w * 0.5); at('spark', h * 0.8, w); } }
+      else if (p.look.on && (t.includes('shower') || t.includes('bathtub'))) at('steam', t.includes('shower') ? 1.1 : 0.55, w);
+      if ((o.dirt ?? 0) > 70 && !o.fire) at('flies', h, w);
+    }
+    return out;
   }
 
   lamps(): Lamp[] {
