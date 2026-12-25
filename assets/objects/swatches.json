@@ -1,0 +1,641 @@
+{
+  "base": {
+    "wood:*": {"tex":"wood_oak","tint":"#ffffff"},
+    "wood:main": {"tex":"wood_oak","tint":"#ffffff"},
+    "wood:front": {"tex":"wood_oak","tint":"#ffffff"},
+    "wood:oak": {"tex":"wood_oak","tint":"#ffffff"},
+    "wood:second": {"tex":"wood_oak","tint":"#f3e4cf"},
+    "wood:trim": {"tex":"wood_white","tint":"#ffffff"},
+    "wood:riser": {"tex":"wood_white","tint":"#ffffff"},
+    "wood:inner": {"tex":"wood_pale","tint":"#ffffff"},
+    "wood:dark": {"tex":"wood_walnut","tint":"#ffffff"},
+    "wood:black": {"tex":"wood_black","tint":"#ffffff"},
+    "wood:white": {"tex":"wood_white","tint":"#ffffff"},
+    "wood:grey": {"tex":"wood_grey","tint":"#ffffff"},
+    "wood:pale": {"tex":"wood_pale","tint":"#ffffff"},
+    "fabric:*": {"tex":"linen","tint":"#d9cfbd"},
+    "fabric:main": {"tex":"linen","tint":"#93a283"},
+    "fabric:second": {"tex":"linen","tint":"#e9deca"},
+    "fabric:seat": {"tex":"linen","tint":"#93a283"},
+    "fabric:clothes": {"tex":"linen","tint":"#ffffff"},
+    "fabric:throw": {"tex":"knit","tint":"#d9b27c"},
+    "fabric:duvet": {"tex":"cotton","tint":"#93a283"},
+    "fabric:canvas": {"tex":"linen","tint":"#efe6d4"},
+    "fabric:dark": {"tex":"linen","tint":"#3b3b40"},
+    "cotton:*": {"tex":"cotton","tint":"#f6f1e6"},
+    "cotton:sheet": {"tex":"cotton","tint":"#f4efe4"},
+    "cotton:pillow": {"tex":"cotton","tint":"#f8f4ea"},
+    "cotton:stripe": {"tex":"stripe","tint":"#ffffff"},
+    "cotton:towel": {"tex":"knit","tint":"#e9e2d2"},
+    "leather:*": {"tex":"leather","tint":"#8a5a3a"},
+    "leather:black": {"tex":"leather","tint":"#2d2b2b"},
+    "metal:*": {"tex":"metal_brushed","tint":"#c9c9c8"},
+    "metal:handle": {"tex":"metal_brushed","tint":"#c9b17f","rough":0.9},
+    "metal:steel": {"tex":"metal_brushed","tint":"#cfd0d0","scale":2,"normal":0.4},
+    "metal:chrome": {"tex":"metal_brushed","tint":"#e4e6e8","rough":0.35,"normal":0.3},
+    "metal:brass": {"tex":"metal_brushed","tint":"#d8b46a","rough":0.8},
+    "metal:gilt": {"tex":"metal_brushed","tint":"#dcb865"},
+    "metal:dark": {"tex":"metal_cast","tint":"#3a3a3c","metal":0.6},
+    "metal:iron": {"tex":"metal_cast","tint":"#2c2c2e","metal":0.5},
+    "metal:main": {"tex":"metal_brushed","tint":"#d8b46a","rough":0.8},
+    "metal:copper": {"tex":"metal_brushed","tint":"#d08a62","rough":0.8},
+    "metal:bronze": {"tex":"metal_cast","tint":"#8c6a3f","metal":0.9,"rough":0.7},
+    "paint:*": {"tex":"lacquer","tint":"#ece7dc"},
+    "paint:body": {"tex":"lacquer","tint":"#efece4"},
+    "paint:trim": {"tex":"lacquer","tint":"#f1ede4"},
+    "paint:text": {"tex":"lacquer","tint":"#2f2f31"},
+    "paint:black": {"tex":"lacquer","tint":"#26262a"},
+    "paint:white": {"tex":"lacquer","tint":"#f2efe8"},
+    "paint:accent": {"tex":"lacquer","tint":"#d9783f"},
+    "paint:red": {"tex":"lacquer","tint":"#b8402f"},
+    "paint:green": {"tex":"lacquer","tint":"#4d6b52"},
+    "paint:blue": {"tex":"lacquer","tint":"#40658a"},
+    "paint:yellow": {"tex":"lacquer","tint":"#dcae4b"},
+    "ceramic:*": {"tex":"ceramic","tint":"#f7f5f0"},
+    "ceramic:main": {"tex":"ceramic","tint":"#f7f5f0"},
+    "ceramic:pot": {"tex":"terracotta","tint":"#ffffff"},
+    "ceramic:glaze": {"tex":"ceramic","tint":"#6f8f98"},
+    "stone:*": {"tex":"granite","tint":"#ffffff"},
+    "stone:top": {"tex":"granite","tint":"#ddd6ca","rough":0.6,"coat":0.4},
+    "stone:marble": {"tex":"marble","tint":"#ffffff"},
+    "stone:slate": {"tex":"slate","tint":"#ffffff"},
+    "stone:concrete": {"tex":"concrete","tint":"#ffffff"},
+    "stone:hearth": {"tex":"slate","tint":"#e6e6e6"},
+    "brick:*": {"tex":"brick","tint":"#ffffff"},
+    "soil:*": {"tex":"soil","tint":"#ffffff"},
+    "grass:*": {"tex":"turf","tint":"#ffffff"},
+    "bark:*": {"tex":"bark_oak","tint":"#ffffff"},
+    "bark:oak": {"tex":"bark_oak","tint":"#ffffff"},
+    "bark:birch": {"tex":"bark_birch","tint":"#ffffff"},
+    "wicker:*": {"tex":"wicker","tint":"#ffffff"},
+    "plastic:*": {"tex":"plastic","tint":"#e9e6df"},
+    "plastic:black": {"tex":"plastic","tint":"#26272a"},
+    "plastic:grey": {"tex":"plastic","tint":"#8d8f92"},
+    "plastic:main": {"tex":"plastic","tint":"#e9e6df"},
+    "rubber:*": {"tex":"rubber","tint":"#2b2b2d"},
+    "paper:*": {"tex":"paper","tint":"#ffffff"},
+    "paper:mount": {"tex":"paper","tint":"#f7f3e8"},
+    "wood:frame": {"tex":"wood_walnut","tint":"#ffffff","coat":0.4},
+    "wood:mantel": {"tex":"wood_oak","tint":"#e8d8c0"},
+    "brick:soot": {"tex":"brick","tint":"#4a4340"},
+    "glass:screenoff": {"tex":"ceramic","tint":"#111316","coat":0.6},
+    "plastic:key": {"tex":"plastic","tint":"#d8d6d0"},
+    "plastic:grille": {"tex":"plastic","tint":"#3a3a3d"},
+    "metal:street": {"tex":"metal_cast","tint":"#33403c","metal":0.4},
+    "ceramic:lamp": {"tex":"ceramic","tint":"#5f7f86"},
+    "paper:pages": {"tex":"paper","tint":"#fff6e2"},
+    "food:*": {"tex":"food","tint":"#ffffff","rough":0.8},
+    "food:wet": {"tex":"food","tint":"#ffffff","rough":0.35,"coat":0.5,"normal":0.5},
+    "food:wax": {"tex":"lacquer","tint":"#ffffff","rough":1.4,"coat":0},
+    "glass:*": {"tex":"ceramic","tint":"#f3fbfa","glass":0.09,"coat":0,"rough":0.3},
+    "glass:dark": {"tex":"ceramic","tint":"#1b1e22","glass":0.72,"rough":0.3},
+    "plastic:foam": {"tex":"plastic","tint":"#ffffff"},
+    "stone:main": {"tex":"marble","tint":"#ffffff"},
+    "glass:frost": {"tex":"ceramic","tint":"#f4f6f4","glass":0.62,"rough":2.6},
+    "glass:mirror": {"tex":"ceramic","tint":"#f2f5f5","rough":0.12,"normal":0,"metal":1,"coat":0,"mirror":1},
+    "glass:tint": {"tex":"ceramic","tint":"#7fa6a0","glass":0.4,"rough":0.3},
+    "water:*": {"tex":"ceramic","tint":"#8fbcbc","glass":0.5,"water":1,"rough":0.2},
+    "glow:*": {"tex":"ceramic","tint":"#ffd6a0","glow":6},
+    "glow:shade": {"tex":"linen","tint":"#ffe6c6","glow":1.6},
+    "glow:glass": {"tex":"ceramic","tint":"#ffe3bf","glow":2.2},
+    "glow:dial": {"tex":"ceramic","tint":"#ffd28a","glow":2.5},
+    "glow:bulb": {"tex":"ceramic","tint":"#ffd9a6","glow":8},
+    "fabric:shade": {"tex":"linen","tint":"#f1e4cd"},
+    "glow:led": {"tex":"ceramic","tint":"#7ff0a0","glow":3},
+    "glow:ember": {"tex":"soil","tint":"#ff6a24","glow":5},
+    "glow:cool": {"tex":"ceramic","tint":"#dcebff","glow":4},
+    "glow:red": {"tex":"ceramic","tint":"#ff4030","glow":3},
+    "flame:*": {"tex":"flame","tint":"#ffffff","glow":5,"add":1},
+    "screen:*": {"tex":"screen_tv","tint":"#ffffff","glow":1.3,"coat":0.6},
+    "screen:pc": {"tex":"screen_pc","tint":"#ffffff","glow":1.3},
+    "screen:phone": {"tex":"screen_phone","tint":"#ffffff","glow":1.1},
+    "screen:off": {"tex":"ceramic","tint":"#17191c"},
+    "art:*": {"tex":"art_harbour","tint":"#ffffff","coat":0.1},
+    "art:photos": {"tex":"art_photos","tint":"#ffffff","coat":0.3},
+    "print:signs": {"tex":"sign_atlas","tint":"#ffffff"},
+    "print:news": {"tex":"newspaper","tint":"#ffffff"},
+    "print:homework": {"tex":"homework","tint":"#ffffff"},
+    "print:book": {"tex":"bookpage","tint":"#ffffff"},
+    "print:chalk": {"tex":"chalkboard","tint":"#ffffff"},
+    "print:*": {"tex":"sign_atlas","tint":"#ffffff"},
+    "rug:*": {"tex":"rug_large","tint":"#93a283"},
+    "rug:edge": {"tex":"linen","tint":"#e2d7c2"},
+    "leaf:*": {"tex":"leaf_broad","tint":"#ffffff"},
+    "leaf:petal": {"tex":"paper","tint":"#ffffff","normal":0.3},
+    "leaf:plain": {"tex":"leaf_broad","tint":"#ffffff"},
+    "leaves:oak": {"tex":"leaves_oak","tint":"#ffffff"},
+    "leaves:birch": {"tex":"leaves_birch","tint":"#ffffff"},
+    "leaves:hedge": {"tex":"leaves_hedge","tint":"#ffffff"},
+    "leaves:grass": {"tex":"grass_blades","tint":"#ffffff"},
+    "leaves:*": {"tex":"leaves_hedge","tint":"#ffffff"}
+  },
+  "sets": {
+    "oak": {
+      "wood:main": {"tex":"wood_oak","tint":"#ffffff"},
+      "wood:front": {"tex":"wood_oak","tint":"#ffffff"}
+    },
+    "walnut": {
+      "wood:main": {"tex":"wood_walnut","tint":"#ffffff"},
+      "wood:front": {"tex":"wood_walnut","tint":"#ffffff"},
+      "fabric:seat": {"tex":"linen","tint":"#c9b797"}
+    },
+    "white": {
+      "wood:main": {"tex":"wood_white","tint":"#ffffff"},
+      "wood:front": {"tex":"wood_white","tint":"#ffffff"},
+      "fabric:seat": {"tex":"linen","tint":"#a9b9bd"},
+      "paint:body": {"tex":"lacquer","tint":"#f3f1eb"},
+      "ceramic:main": {"tex":"ceramic","tint":"#f3f1eb"},
+      "plastic:main": {"tex":"plastic","tint":"#f3f1eb"},
+      "metal:main": {"tex":"lacquer","tint":"#f0ede6"},
+      "leaf:petal": {"tex":"paper","tint":"#fbf7ec","normal":0.3}
+    },
+    "black": {
+      "wood:main": {"tex":"wood_black","tint":"#ffffff"},
+      "wood:front": {"tex":"wood_black","tint":"#ffffff"},
+      "metal:handle": {"tex":"metal_brushed","tint":"#c9b17f","rough":0.9},
+      "fabric:seat": {"tex":"linen","tint":"#8a8d8f"},
+      "paint:body": {"tex":"lacquer","tint":"#2a2b2e"},
+      "ceramic:main": {"tex":"ceramic","tint":"#2a2b2e"},
+      "plastic:main": {"tex":"plastic","tint":"#2a2b2e"},
+      "metal:main": {"tex":"metal_cast","tint":"#2b2b2d","metal":0.4}
+    },
+    "slate": {
+      "wood:front": {"tex":"wood_white","tint":"#5f7078"},
+      "wood:main": {"tex":"wood_white","tint":"#5f7078"},
+      "ceramic:main": {"tex":"ceramic","tint":"#5d6a72"},
+      "paint:body": {"tex":"lacquer","tint":"#5d6a72"}
+    },
+    "sage": {
+      "fabric:main": {"tex":"linen","tint":"#93a283"},
+      "fabric:seat": {"tex":"linen","tint":"#93a283"},
+      "fabric:duvet": {"tex":"cotton","tint":"#93a283"},
+      "fabric:second": {"tex":"linen","tint":"#e9deca"},
+      "rug:main": {"tex":"rug_large","tint":"#93a283"},
+      "rubber:main": {"tex":"rubber","tint":"#93a283"},
+      "fabric:curtain": {"tex":"linen","tint":"#93a283","scale":1.5}
+    },
+    "rust": {
+      "fabric:main": {"tex":"linen","tint":"#a85a3e"},
+      "fabric:seat": {"tex":"linen","tint":"#a85a3e"},
+      "fabric:duvet": {"tex":"cotton","tint":"#a85a3e"},
+      "fabric:second": {"tex":"linen","tint":"#e6d2ae"},
+      "rug:main": {"tex":"rug_large","tint":"#a85a3e"},
+      "rubber:main": {"tex":"rubber","tint":"#a85a3e"},
+      "fabric:curtain": {"tex":"linen","tint":"#a85a3e","scale":1.5}
+    },
+    "navy": {
+      "fabric:main": {"tex":"linen","tint":"#3a4c6e"},
+      "fabric:seat": {"tex":"linen","tint":"#3a4c6e"},
+      "fabric:duvet": {"tex":"cotton","tint":"#3a4c6e"},
+      "fabric:second": {"tex":"linen","tint":"#d9b88a"},
+      "rug:main": {"tex":"rug_large","tint":"#3a4c6e"},
+      "rubber:main": {"tex":"rubber","tint":"#3a4c6e"},
+      "fabric:curtain": {"tex":"linen","tint":"#3a4c6e","scale":1.5}
+    },
+    "cream": {
+      "fabric:main": {"tex":"linen","tint":"#e9deca"},
+      "fabric:seat": {"tex":"linen","tint":"#e9deca"},
+      "fabric:duvet": {"tex":"cotton","tint":"#e9deca"},
+      "fabric:second": {"tex":"linen","tint":"#a9b59a"},
+      "rug:main": {"tex":"rug_large","tint":"#e9deca"},
+      "rubber:main": {"tex":"rubber","tint":"#e9deca"},
+      "fabric:curtain": {"tex":"linen","tint":"#e9deca","scale":1.5},
+      "paint:body": {"tex":"lacquer","tint":"#efe5d0"},
+      "ceramic:main": {"tex":"ceramic","tint":"#efe5d0"},
+      "plastic:main": {"tex":"plastic","tint":"#efe5d0"}
+    },
+    "charcoal": {
+      "fabric:main": {"tex":"linen","tint":"#55565b"},
+      "fabric:seat": {"tex":"linen","tint":"#55565b"},
+      "fabric:duvet": {"tex":"cotton","tint":"#55565b"},
+      "fabric:second": {"tex":"linen","tint":"#c98a5a"},
+      "rug:main": {"tex":"rug_large","tint":"#55565b"},
+      "rubber:main": {"tex":"rubber","tint":"#55565b"},
+      "fabric:curtain": {"tex":"linen","tint":"#55565b","scale":1.5}
+    },
+    "mint": {
+      "paint:body": {"tex":"lacquer","tint":"#a9d1bf"},
+      "ceramic:main": {"tex":"ceramic","tint":"#a9d1bf"},
+      "plastic:main": {"tex":"plastic","tint":"#a9d1bf"}
+    },
+    "red": {
+      "paint:body": {"tex":"lacquer","tint":"#b33c30"},
+      "ceramic:main": {"tex":"ceramic","tint":"#b33c30"},
+      "plastic:main": {"tex":"plastic","tint":"#b33c30"}
+    },
+    "blue": {
+      "paint:body": {"tex":"lacquer","tint":"#3f6a92"},
+      "ceramic:main": {"tex":"ceramic","tint":"#3f6a92"},
+      "plastic:main": {"tex":"plastic","tint":"#3f6a92"}
+    },
+    "coral": {
+      "paint:body": {"tex":"lacquer","tint":"#e58a70"},
+      "ceramic:main": {"tex":"ceramic","tint":"#e58a70"},
+      "plastic:main": {"tex":"plastic","tint":"#e58a70"},
+      "leaf:petal": {"tex":"paper","tint":"#ef8468","normal":0.3}
+    },
+    "steel": {
+      "paint:body": {"tex":"metal_brushed","tint":"#c6c8c9","scale":2.2,"normal":0.3},
+      "ceramic:main": {"tex":"ceramic","tint":"#c4c6c7"},
+      "plastic:main": {"tex":"plastic","tint":"#c4c6c7"}
+    },
+    "brass": {
+      "metal:main": {"tex":"metal_brushed","tint":"#d8b46a","rough":0.8}
+    },
+    "harbour": {
+      "art:main": {"tex":"art_harbour","tint":"#ffffff","coat":0.1}
+    },
+    "hills": {
+      "art:main": {"tex":"art_hills","tint":"#ffffff","coat":0.1}
+    },
+    "abstract": {
+      "art:main": {"tex":"art_abstract","tint":"#ffffff","coat":0.1}
+    },
+    "portrait": {
+      "art:main": {"tex":"art_portrait","tint":"#ffffff","coat":0.1}
+    },
+    "stone": {
+      "stone:main": {"tex":"granite","tint":"#ddd8ce"}
+    },
+    "bronze": {
+      "stone:main": {"tex":"metal_cast","tint":"#94703f","metal":0.9,"rough":0.7}
+    },
+    "violet": {
+      "leaf:petal": {"tex":"paper","tint":"#9a7cc4","normal":0.3}
+    }
+  },
+  "objects": {
+    "rug_round": {
+      "sage": {
+        "rug:main": {"tex":"rug_round","tint":"#93a283","sheen":0.3},
+        "rug:edge": {"tex":"linen","tint":"#93a283"}
+      },
+      "rust": {
+        "rug:main": {"tex":"rug_round","tint":"#a85a3e","sheen":0.3},
+        "rug:edge": {"tex":"linen","tint":"#a85a3e"}
+      },
+      "navy": {
+        "rug:main": {"tex":"rug_round","tint":"#3a4c6e","sheen":0.3},
+        "rug:edge": {"tex":"linen","tint":"#3a4c6e"}
+      },
+      "cream": {
+        "rug:main": {"tex":"rug_round","tint":"#e9deca","sheen":0.3},
+        "rug:edge": {"tex":"linen","tint":"#e9deca"}
+      },
+      "charcoal": {
+        "rug:main": {"tex":"rug_round","tint":"#55565b","sheen":0.3},
+        "rug:edge": {"tex":"linen","tint":"#55565b"}
+      }
+    },
+    "rug_large": {
+      "sage": {
+        "rug:main": {"tex":"rug_large","tint":"#93a283","sheen":0.3},
+        "rug:edge": {"tex":"linen","tint":"#93a283"}
+      },
+      "rust": {
+        "rug:main": {"tex":"rug_large","tint":"#a85a3e","sheen":0.3},
+        "rug:edge": {"tex":"linen","tint":"#a85a3e"}
+      },
+      "navy": {
+        "rug:main": {"tex":"rug_large","tint":"#3a4c6e","sheen":0.3},
+        "rug:edge": {"tex":"linen","tint":"#3a4c6e"}
+      },
+      "cream": {
+        "rug:main": {"tex":"rug_large","tint":"#e9deca","sheen":0.3},
+        "rug:edge": {"tex":"linen","tint":"#e9deca"}
+      },
+      "charcoal": {
+        "rug:main": {"tex":"rug_large","tint":"#55565b","sheen":0.3},
+        "rug:edge": {"tex":"linen","tint":"#55565b"}
+      }
+    },
+    "rug_small": {
+      "sage": {
+        "rug:main": {"tex":"rug_small","tint":"#93a283","sheen":0.3},
+        "rug:edge": {"tex":"linen","tint":"#93a283"}
+      },
+      "rust": {
+        "rug:main": {"tex":"rug_small","tint":"#a85a3e","sheen":0.3},
+        "rug:edge": {"tex":"linen","tint":"#a85a3e"}
+      },
+      "navy": {
+        "rug:main": {"tex":"rug_small","tint":"#3a4c6e","sheen":0.3},
+        "rug:edge": {"tex":"linen","tint":"#3a4c6e"}
+      },
+      "cream": {
+        "rug:main": {"tex":"rug_small","tint":"#e9deca","sheen":0.3},
+        "rug:edge": {"tex":"linen","tint":"#e9deca"}
+      },
+      "charcoal": {
+        "rug:main": {"tex":"rug_small","tint":"#55565b","sheen":0.3},
+        "rug:edge": {"tex":"linen","tint":"#55565b"}
+      }
+    },
+    "sofa_three": {
+      "sage": {
+        "fabric:main": {"tex":"linen","tint":"#93a283"}
+      },
+      "rust": {
+        "fabric:main": {"tex":"velvet","tint":"#a85a3e"}
+      },
+      "navy": {
+        "fabric:main": {"tex":"velvet","tint":"#3a4c6e"}
+      },
+      "cream": {
+        "fabric:main": {"tex":"linen","tint":"#e9deca"}
+      },
+      "charcoal": {
+        "fabric:main": {"tex":"linen","tint":"#55565b"}
+      }
+    },
+    "armchair_reading": {
+      "sage": {
+        "fabric:main": {"tex":"velvet","tint":"#93a283"}
+      },
+      "rust": {
+        "fabric:main": {"tex":"velvet","tint":"#a85a3e"}
+      },
+      "navy": {
+        "fabric:main": {"tex":"velvet","tint":"#3a4c6e"}
+      },
+      "cream": {
+        "fabric:main": {"tex":"linen","tint":"#e9deca"}
+      },
+      "charcoal": {
+        "fabric:main": {"tex":"linen","tint":"#55565b"}
+      }
+    },
+    "yoga_mat": {
+      "sage": {
+        "rubber:main": {"tex":"rubber","tint":"#93a283"}
+      },
+      "rust": {
+        "rubber:main": {"tex":"rubber","tint":"#a85a3e"}
+      },
+      "navy": {
+        "rubber:main": {"tex":"rubber","tint":"#3a4c6e"}
+      },
+      "cream": {
+        "rubber:main": {"tex":"rubber","tint":"#e9deca"}
+      },
+      "charcoal": {
+        "rubber:main": {"tex":"rubber","tint":"#55565b"}
+      }
+    },
+    "chair_office": {
+      "sage": {
+        "fabric:main": {"tex":"knit","tint":"#93a283","scale":2.2}
+      },
+      "rust": {
+        "fabric:main": {"tex":"knit","tint":"#a85a3e","scale":2.2}
+      },
+      "navy": {
+        "fabric:main": {"tex":"knit","tint":"#3a4c6e","scale":2.2}
+      },
+      "cream": {
+        "fabric:main": {"tex":"knit","tint":"#e9deca","scale":2.2}
+      },
+      "charcoal": {
+        "fabric:main": {"tex":"knit","tint":"#55565b","scale":2.2}
+      }
+    },
+    "sink_bathroom": {
+      "oak": {
+        "ceramic:main": {"tex":"ceramic","tint":"#f7f5f0"},
+        "wood:front": {"tex":"wood_oak","tint":"#ffffff"}
+      },
+      "white": {
+        "wood:front": {"tex":"wood_white","tint":"#ffffff"}
+      },
+      "slate": {
+        "ceramic:main": {"tex":"ceramic","tint":"#f7f5f0"},
+        "wood:front": {"tex":"wood_white","tint":"#5f7078"}
+      }
+    },
+    "shower_basic": {
+      "white": {
+        "stone:main": {"tex":"marble","tint":"#ffffff","scale":1.5},
+        "ceramic:main": {"tex":"ceramic","tint":"#f7f5f0"}
+      },
+      "slate": {
+        "stone:main": {"tex":"slate","tint":"#ffffff","scale":1.2},
+        "ceramic:main": {"tex":"ceramic","tint":"#5d6a72"}
+      }
+    },
+    "shower_rain": {
+      "white": {
+        "stone:main": {"tex":"marble","tint":"#ffffff","scale":1.5},
+        "ceramic:main": {"tex":"ceramic","tint":"#f7f5f0"}
+      },
+      "slate": {
+        "stone:main": {"tex":"slate","tint":"#ffffff","scale":1.2},
+        "ceramic:main": {"tex":"ceramic","tint":"#5d6a72"}
+      }
+    },
+    "counter_plain": {
+      "white": {
+        "stone:top": {"tex":"wood_oak","tint":"#ffffff","coat":0.4}
+      },
+      "slate": {
+        "stone:top": {"tex":"marble","tint":"#ffffff","coat":0.6}
+      },
+      "black": {
+        "stone:top": {"tex":"marble","tint":"#ffffff","coat":0.6}
+      },
+      "oak": {
+        "stone:top": {"tex":"granite","tint":"#e6e0d4","rough":0.6,"coat":0.4}
+      },
+      "walnut": {
+        "stone:top": {"tex":"marble","tint":"#ffffff","coat":0.6}
+      }
+    },
+    "counter_corner": {
+      "white": {
+        "stone:top": {"tex":"wood_oak","tint":"#ffffff","coat":0.4}
+      },
+      "slate": {
+        "stone:top": {"tex":"marble","tint":"#ffffff","coat":0.6}
+      },
+      "black": {
+        "stone:top": {"tex":"marble","tint":"#ffffff","coat":0.6}
+      },
+      "oak": {
+        "stone:top": {"tex":"granite","tint":"#e6e0d4","rough":0.6,"coat":0.4}
+      },
+      "walnut": {
+        "stone:top": {"tex":"marble","tint":"#ffffff","coat":0.6}
+      }
+    },
+    "counter_island": {
+      "white": {
+        "stone:top": {"tex":"wood_oak","tint":"#ffffff","coat":0.4}
+      },
+      "slate": {
+        "stone:top": {"tex":"marble","tint":"#ffffff","coat":0.6}
+      },
+      "black": {
+        "stone:top": {"tex":"marble","tint":"#ffffff","coat":0.6}
+      },
+      "oak": {
+        "stone:top": {"tex":"granite","tint":"#e6e0d4","rough":0.6,"coat":0.4}
+      },
+      "walnut": {
+        "stone:top": {"tex":"marble","tint":"#ffffff","coat":0.6}
+      }
+    },
+    "sink_kitchen": {
+      "white": {
+        "stone:top": {"tex":"wood_oak","tint":"#ffffff","coat":0.4}
+      },
+      "slate": {
+        "stone:top": {"tex":"marble","tint":"#ffffff","coat":0.6}
+      },
+      "black": {
+        "stone:top": {"tex":"marble","tint":"#ffffff","coat":0.6}
+      },
+      "oak": {
+        "stone:top": {"tex":"granite","tint":"#e6e0d4","rough":0.6,"coat":0.4}
+      },
+      "walnut": {
+        "stone:top": {"tex":"marble","tint":"#ffffff","coat":0.6}
+      }
+    },
+    "door_panel": {
+      "red": {
+        "wood:main": {"tex":"wood_white","tint":"#b5432f"}
+      },
+      "blue": {
+        "wood:main": {"tex":"wood_white","tint":"#3f6687"}
+      }
+    },
+    "bed_child": {
+      "blue": {
+        "wood:main": {"tex":"wood_white","tint":"#6d93ae"},
+        "fabric:duvet": {"tex":"cotton","tint":"#6d93ae"}
+      },
+      "coral": {
+        "wood:main": {"tex":"wood_white","tint":"#e08d74"},
+        "fabric:duvet": {"tex":"cotton","tint":"#e08d74"}
+      },
+      "mint": {
+        "wood:main": {"tex":"wood_white","tint":"#a6cdba"},
+        "fabric:duvet": {"tex":"cotton","tint":"#a6cdba"}
+      }
+    },
+    "toy_box": {
+      "blue": {
+        "wood:main": {"tex":"wood_white","tint":"#6d93ae"},
+        "fabric:duvet": {"tex":"cotton","tint":"#6d93ae"}
+      },
+      "coral": {
+        "wood:main": {"tex":"wood_white","tint":"#e08d74"},
+        "fabric:duvet": {"tex":"cotton","tint":"#e08d74"}
+      },
+      "mint": {
+        "wood:main": {"tex":"wood_white","tint":"#a6cdba"},
+        "fabric:duvet": {"tex":"cotton","tint":"#a6cdba"}
+      }
+    },
+    "dollhouse": {
+      "blue": {
+        "wood:main": {"tex":"wood_white","tint":"#6d93ae"},
+        "fabric:duvet": {"tex":"cotton","tint":"#6d93ae"}
+      },
+      "coral": {
+        "wood:main": {"tex":"wood_white","tint":"#e08d74"},
+        "fabric:duvet": {"tex":"cotton","tint":"#e08d74"}
+      },
+      "mint": {
+        "wood:main": {"tex":"wood_white","tint":"#a6cdba"},
+        "fabric:duvet": {"tex":"cotton","tint":"#a6cdba"}
+      }
+    },
+    "fireplace": {
+      "brick": {
+        "brick:main": {"tex":"brick","tint":"#ffffff"}
+      },
+      "stone": {
+        "brick:main": {"tex":"stone_wall","tint":"#ffffff"}
+      },
+      "white": {
+        "brick:main": {"tex":"brick_white_obj","tint":"#ffffff"}
+      }
+    },
+    "guitar_stand": {
+      "oak": {
+        "wood:body": {"tex":"wood_oak","tint":"#ffdca8","coat":0.8},
+        "wood:side": {"tex":"wood_walnut","tint":"#ffffff","coat":0.6}
+      },
+      "black": {
+        "wood:body": {"tex":"wood_black","tint":"#ffffff","coat":0.9},
+        "wood:side": {"tex":"wood_black","tint":"#ffffff","coat":0.9}
+      },
+      "red": {
+        "wood:body": {"tex":"wood_oak","tint":"#c0402c","coat":0.9},
+        "wood:side": {"tex":"wood_walnut","tint":"#b04a38","coat":0.9}
+      }
+    },
+    "stereo": {
+      "oak": {
+        "wood:main": {"tex":"wood_oak","tint":"#ffffff"}
+      },
+      "red": {
+        "wood:main": {"tex":"lacquer","tint":"#b33c30"}
+      }
+    },
+    "piano_upright": {
+      "black": {
+        "wood:main": {"tex":"lacquer","tint":"#1d1c1e","rough":0.45,"coat":1}
+      },
+      "walnut": {
+        "wood:main": {"tex":"wood_walnut","tint":"#ffffff","coat":0.7}
+      }
+    },
+    "fence_wood": {
+      "oak": {
+        "wood:main": {"tex":"wood_grey","tint":"#e2d3bd"}
+      }
+    },
+    "chair_garden": {
+      "oak": {
+        "wood:main": {"tex":"wood_oak","tint":"#e9dcc8","rough":1.25}
+      }
+    },
+    "table_garden": {
+      "oak": {
+        "wood:main": {"tex":"wood_oak","tint":"#e9dcc8","rough":1.25}
+      }
+    },
+    "bench_park": {
+      "oak": {
+        "wood:main": {"tex":"wood_oak","tint":"#e9dcc8","rough":1.25}
+      }
+    },
+    "filing_cabinet": {
+      "oak": {
+        "paint:body": {"tex":"wood_oak","tint":"#ffffff"}
+      },
+      "steel": {
+        "paint:body": {"tex":"lacquer","tint":"#8b979b"}
+      }
+    },
+    "exam_bed": {
+      "white": {
+        "leather:main": {"tex":"leather","tint":"#e9e9e6"}
+      },
+      "mint": {
+        "leather:main": {"tex":"leather","tint":"#9fcab8"}
+      }
+    },
+    "garden_bed": {
+      "*": {
+        "wood:main": {"tex":"wood_grey","tint":"#dcc8ac"}
+      }
+    },
+    "mailbox": {
+      "black": {
+        "paint:body": {"tex":"lacquer","tint":"#2c2d30"}
+      }
+    }
+  }
+}
