@@ -25,14 +25,14 @@ Seeds 100 to 111 were also used to find and fix the faults listed here; 112 to 1
 Per town and day (28 days): 19.7 meals (1.0 burnt), 14.7 visits, 0.7 doorbells nobody opened, 0.9 ambition steps, 0.34 new fears and 0.20 beaten,
 1.2 upgrades, 0.03 shocks, 0.7 ghosts (2.4 in the long runs, there are more dead), 0.1 paintings hung, 0.35 works published, 0.36 sold.
 
-Found by these runs and fixed, each with a test:
+Found by these runs and fixed (the first three with a test of their own, the last only through the dinner replay):
 
 - Leftovers were nobody's while being eaten. Others sat down to the same plate, or put it into the fridge empty, and "ate" it from there.
   About once a day somebody in town got nothing from a meal; one teenager ate 14 empty plates in a night (11.9 h without food).
 - Whoever changed home while at work, and lived alone afterwards, stayed "at work" for the rest of their life.
 - A baby whose carrier was gone lay in the street for 32 hours.
 - The cook of a dinner party left the pan three times for an uninvited caller, and nobody got dinner. Still true: in 6 of 40 runs of the
-  dinner replay with other seeds somebody goes without a plate (in 1 of the 40 one of the guests). The replay uses a seed where all eat.
+  dinner replay with other seeds somebody goes without a plate (in 3 of the 40 it is one of the guests). The replay uses a seed where all eat.
 
 One earlier "stuck" was a false alarm: a teacher who began the same lesson again on the same spot.
 
