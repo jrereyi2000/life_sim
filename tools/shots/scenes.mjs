@@ -1,5 +1,5 @@
 // The six reference views of the art direction, taken in one browser session. Usage:
-//   node tools/shots/scenes.mjs outdir [--q=ultra] [--only=living,kitchen] [--port=5199] [--size=960x540] [--set={..}] [--webgl] [--jpg] [--season=summer] [--frames=8]
+//   node tools/shots/scenes.mjs outdir [--q=ultra] [--only=living,kitchen] [--port=5199] [--size=960x540] [--set={..}] [--webgl] [--jpg] [--season=summer] [--frames=8] [--js='return ...aw...']
 // Needs a running server (see PROGRESS.md, ## Client).
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
@@ -18,7 +18,7 @@ export const VIEWS = {
   face: { hour: 19.6, face: true },
   town: { hour: 20.2, at: [60, 46], cam: { dist: 72, pitch: 0.42, yaw: 0.5 } },
   bedroom: { hour: 22.6, near: ['bed_double'], cam: { dist: 7, pitch: 0.65 } },
-  bath: { hour: 9, near: ['mirror_wall'], extra: true, cam: { dist: 3.2, pitch: 0.34 } }, // only when asked for: the mirror
+  bath: { hour: 9, near: ['mirror_wall'], extra: true, cam: { dist: 1.1, pitch: 0.9 } }, // only when asked for: the mirror
 };
 const b = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-watchdog', '--disable-gpu-process-crash-limit', '--disable-dawn-features=disallow_unsafe_apis'] });
 const p = await b.newPage({ viewport: { width: w, height: h } }), logs = new Map(), log = t => logs.set(t, (logs.get(t) ?? 0) + 1);
@@ -29,7 +29,7 @@ for (const [name, v] of Object.entries(VIEWS)) {
   if (v.extra && !A.only || A.only && !String(A.only).split(',').includes(name)) continue;
   try {
     const r = await p.evaluate(async v => {
-      const aw = window.__aw, W = aw.world; W.instant = true; W.showRoof = !!v.roof; let eye = null; W.__upd ??= W.cam.update.bind(W.cam); W.cam.update = dt => { W.__upd(dt); if (eye) { const c = W.view.camera; c.position.set(eye[0] + Math.sin(eye[3]) * 1.35, eye[1] + 0.05, eye[2] + Math.cos(eye[3]) * 1.35); c.lookAt(eye[0], eye[1], eye[2]); c.updateMatrixWorld(); } }; const want = Math.round(v.hour * 600), now = aw.loop.b.tick % 14400; aw.step((want - now + 14400) % 14400 || 1);
+      const aw = window.__aw, W = aw.world; W.instant = true; W.showRoof = !!v.roof; W.mode = v.extra ? 'up' : 'cut'; let eye = null; W.__upd ??= W.cam.update.bind(W.cam); W.cam.update = dt => { W.__upd(dt); if (v.extra) { const o = aw.loop.static.objects.find(q => q.def === 'mirror_wall'), a = o.rot * Math.PI / 4 + 0.5; eye ??= [o.x, o.level * 3 + 1.5, o.z, a]; } if (eye) { const c = W.view.camera; c.position.set(eye[0] + Math.sin(eye[3]) * 1.35, eye[1] + 0.05, eye[2] + Math.cos(eye[3]) * 1.35); c.lookAt(eye[0], eye[1], eye[2]); c.updateMatrixWorld(); } }; const want = Math.round(v.hour * 600), now = aw.loop.b.tick % 14400; aw.step((want - now + 14400) % 14400 || 1);
       const objs = aw.loop.static.objects, lot = aw.loop.static.lots.find(l => l.id === (aw.loop.b.p.find(q => q.lot)?.lot)) ?? aw.loop.static.lots[0]; let info = {};
       if (v.at) aw.cam(v.at[0], v.at[1], { ...v.cam, level: 0 });
       else if (v.face) { const q = aw.loop.b.p.find(q => !q.out && q.l === 0 && q.lot === 1 && q.post !== 'lie') ?? aw.loop.b.p.find(q => !q.out && q.post !== 'lie'); aw.cam(q.x, q.z, { dist: 1.7, pitch: 0.12, yaw: q.yaw + 0.35, level: q.l }); eye = [q.x, q.l * 3 + 1.52, q.z, q.yaw + 0.4]; info = { person: q.id, x: q.x, z: q.z, post: q.post, lot: q.lot }; }
@@ -40,5 +40,6 @@ for (const [name, v] of Object.entries(VIEWS)) {
     console.log(name, Math.round((Date.now() - t0) / 1000) + 's', JSON.stringify(r).slice(0, 420));
   } catch (e) { console.log(name, 'FAILED', e.message.slice(0, 300)); }
 }
+if (A.js) console.log(JSON.stringify(await p.evaluate(j => new Function('aw', j)(window.__aw), A.js)));
 for (const [t, n] of [...logs].slice(0, 8)) console.log(`x${n}`, t);
 await b.close();
