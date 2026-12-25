@@ -19,6 +19,18 @@ impl World {
         &c.ranks[j.rank.min(c.ranks.len() - 1)]
     }
 
+    /// Working hours and days of a job.
+    pub fn hours_of<'a>(&self, d: &'a Defs, j: &Job) -> ([f32; 2], &'a [usize]) {
+        let c = &d.careers[j.career.i()];
+        match c.shifts.get(j.shift as usize) {
+            Some(s) => (s.hours, &s.days),
+            None => {
+                let r = self.rank(d, j);
+                (r.hours, &r.days)
+            }
+        }
+    }
+
     pub fn hire(&mut self, d: &Defs, pid: u32, career: CareerKey) -> Result<(), String> {
         let c = d.careers.get(career.i()).ok_or("There is no such job")?;
         let p = self.p(pid);
@@ -34,7 +46,11 @@ impl World {
             return Err(format!("{} already works there", p.first));
         }
         let (t, today) = (self.tick, day(self.tick));
-        let start = c.ranks[0].hours[0];
+        // The shift with the fewest colleagues.
+        let shift = (0..c.shifts.len())
+            .min_by_key(|i| self.people.iter().filter(|q| !q.dead && q.job.as_ref().is_some_and(|j| j.career == career && j.shift as usize == *i)).count())
+            .unwrap_or(0);
+        let start = c.shifts.get(shift).map(|s| s.hours[0]).unwrap_or(c.ranks[0].hours[0]);
         // Starting tomorrow if today's shift has begun.
         let last = if self.hour() + 1.5 > start { today } else { today.wrapping_sub(1) };
         self.pm(pid).job = Some(Job {
@@ -49,6 +65,7 @@ impl World {
             came: 0,
             leave: 2,
             homework: 0.0,
+            shift: shift as u8,
         });
         self.event(json!({"t": t, "k": "hired", "who": pid, "career": c.id, "title": c.ranks[0].title}));
         if c.kind != "school" {
@@ -93,11 +110,11 @@ impl World {
         if j.last_day == today {
             return;
         }
-        let r = self.rank(d, j);
-        if !r.days.contains(&weekday(t)) {
+        let (hours, days) = self.hours_of(d, j);
+        if !days.contains(&weekday(t)) {
             return;
         }
-        let start = (r.hours[0] * 60.0) as i32;
+        let start = (hours[0] * 60.0) as i32;
         let now = minute(t) as i32;
         let school = d.careers[j.career.i()].kind == "school";
         let lead = d.tune("commute_minutes", 25.0) as i32;
@@ -179,9 +196,9 @@ impl World {
                 }
             }
             2 => {
-                let r = self.rank(d, &j);
-                let mins = shift_minutes(r.hours);
-                let start = (r.hours[0] * 60.0) as u32;
+                let (hours, _) = self.hours_of(d, &j);
+                let mins = shift_minutes(hours);
+                let start = (hours[0] * 60.0) as u32;
                 let now = minute(t);
                 let late = now.saturating_sub(start).min(mins);
                 let left = if now < start { mins + (start - now) } else { mins - late };
@@ -420,7 +437,12 @@ impl World {
             if !fits || p.job.as_ref().is_some_and(|j| j.career.i() == i) {
                 continue;
             }
-            let mut x = 1.0;
+            // Places in town have so many posts, and look for people when nobody stands at the counter.
+            let mut x = match self.posts(d, CareerKey(i as u16)) {
+                Some((0, _)) => 3.0,
+                Some((n, max)) if n >= max => continue,
+                _ => 1.0,
+            };
             for t in &p.traits {
                 x *= c.likes.get(t).copied().unwrap_or(1.0);
             }
@@ -456,27 +478,5 @@ impl World {
                 j.performance -= 8.0;
             }
         }
-    }
-
-    pub fn work_spot(&mut self, d: &Defs, pid: u32) -> Option<Order> {
-        let p = self.p(pid);
-        let j = p.job.as_ref()?;
-        let c = &d.careers[j.career.i()];
-        let cache = self.cache(p.lot)?;
-        let mut l = vec![];
-        for (a, o) in &cache.offers {
-            let it = d.act(*a);
-            if it.activity == d.k.work && it.hidden && it.on.tags().iter().any(|t| c.stations.contains(t)) {
-                l.push((*a, *o));
-            }
-        }
-        for _ in 0..4 {
-            let (a, o) = *self.rng.pick(&l)?;
-            if self.available(d, pid, a, Target::Object(o)).is_ok() {
-                let id = self.new_id();
-                return Some(Order { id, act: a, target: Target::Object(o), source: Source::Duty, ..Default::default() });
-            }
-        }
-        None
     }
 }

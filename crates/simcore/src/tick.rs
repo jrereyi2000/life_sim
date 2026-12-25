@@ -44,6 +44,9 @@ impl World {
         if t % TICKS_PER_HOUR == 0 {
             self.hour_items(d);
             self.hour_objects(d);
+            if t % TICKS_PER_DAY == 5 * TICKS_PER_HOUR {
+                self.venues_reset(d);
+            }
             if t % TICKS_PER_DAY == 6 * TICKS_PER_HOUR {
                 self.day_money(d);
                 self.day_bonds(d);
@@ -74,6 +77,12 @@ impl World {
         }
         if m % 4 == 0 {
             self.small_talk(d, id);
+        }
+        if m % 5 == 0 {
+            self.venue_minute(d, id);
+        }
+        if m % 10 == 0 && self.people.0[i].stage <= crate::defs::Stage::Toddler {
+            self.minder(d, id);
         }
         if m % 90 == 0 {
             self.new_wants(d, id);

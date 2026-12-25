@@ -2,6 +2,7 @@
 use crate::clock::*;
 use crate::defs::*;
 use crate::exec::Flow;
+use crate::keys::RecipeKey;
 use crate::math::*;
 use crate::person::*;
 use crate::state::World;
@@ -14,6 +15,7 @@ pub const CALLS: &[&str] = &[
     "chill", "commute", "odd_jobs", "pay_bills", "find_job", "repaired", "claim_bed", "chess", "fish", "harvest",
     "pick_baby", "lay_baby", "visit", "go_home", "put_out", "wash_up", "clean_done", "birthday", "wait_mate",
     "check_homework", "lamp", "upgrade", "tips", "go_point", "meal_make", "mopped", "greet_host",
+    "go_out", "order", "medic", "lunch_box",
 ];
 
 impl World {
@@ -145,6 +147,19 @@ impl World {
                 self.lay_baby(d, pid);
                 Flow::Next
             }
+            "go_out" => self.go_out(d, pid, phase),
+            "order" => self.order_at(d, pid, phase),
+            "lunch_box" => {
+                // From home, in a tin.
+                let i = self.p(pid).hands[0];
+                if let Some(i) = self.items.get_mut(i) {
+                    i.recipe = RecipeKey::find(&d.names, "cheese_sandwich").unwrap_or_default();
+                    i.quality = 52.0;
+                    i.claim = pid;
+                }
+                Flow::Next
+            }
+            "medic" => self.see_medic(d, pid, phase),
             "visit" => self.visit(d, pid, phase),
             "greet_host" => self.greet_host(d, pid),
             "go_home" => self.go_home(d, pid, phase),

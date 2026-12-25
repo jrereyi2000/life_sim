@@ -39,5 +39,6 @@
 {"id": "care", "name": "looking after somebody", "stale": 0, "leisure": false, "effort": 1.0},
 {"id": "homework", "name": "homework", "stale": 0, "leisure": false, "effort": 1.0},
 {"id": "admin", "name": "paperwork", "stale": 0, "leisure": false, "effort": 1.0},
-{"id": "mourn", "name": "remembering", "stale": 24, "leisure": false, "effort": 1.0}
+{"id": "mourn", "name": "remembering", "stale": 24, "leisure": false, "effort": 1.0},
+{"id": "shop", "name": "Out and about", "stale": 0}
 ]

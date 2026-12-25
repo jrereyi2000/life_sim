@@ -118,7 +118,7 @@ impl World {
             "time": {"day": DAY_NAMES[weekday(self.tick)], "clock": hhmm(self.tick), "season": SEASONS[season(self.tick)]},
             "needs": needs,
             "mood": {"is": d.moods[p.mood.i()].id, "strength": p.ms, "because": moodlets},
-            "job": p.job.as_ref().map(|j| { let r = self.rank(d, j); json!({"title": r.title, "career": d.careers[j.career.i()].name, "hours": r.hours}) }),
+            "job": p.job.as_ref().map(|j| { let r = self.rank(d, j); json!({"title": r.title, "career": d.careers[j.career.i()].name, "hours": self.hours_of(d, j).0}) }),
             "money": self.home_of(pid).map(|h| h.funds), "away": p.out,
             "wishes": p.wants.iter().map(|w| d.wants[w.def.i()].text.clone()).collect::<Vec<_>>(),
             "diary": p.diary.iter().rev().take(12).map(|e| json!({"day": day(e.t), "text": e.text})).collect::<Vec<_>>(),

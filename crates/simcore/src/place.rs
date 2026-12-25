@@ -69,6 +69,20 @@ pub struct Lot {
     /// Land price.
     #[serde(default)]
     pub land: i32,
+    /// Quarter turns from its blueprint, and which blueprint that was.
+    #[serde(default)]
+    pub turn: u8,
+    #[serde(default)]
+    pub blueprint: String,
+    /// Where the town buries its dead, in lot metres [x, z, w, d].
+    #[serde(default)]
+    pub graves: [f32; 4],
+    /// Further ways in besides `gate`.
+    #[serde(default)]
+    pub gates: Vec<[f32; 2]>,
+    /// Ponds nobody walks through: ellipses [x, z, half width, half depth].
+    #[serde(default)]
+    pub water: Vec<[f32; 4]>,
 }
 impl HasId for Lot {
     fn id(&self) -> u32 {
@@ -81,6 +95,11 @@ impl Lot {
     }
     pub fn gate_world(&self) -> V2 {
         self.origin() + v2(self.gate[0], self.gate[1])
+    }
+    /// The way in closest to a place in town.
+    pub fn gate_to(&self, p: V2) -> V2 {
+        let o = self.origin();
+        self.gates.iter().map(|g| o + v2(g[0], g[1])).fold(self.gate_world(), |a, b| if b.dist2(p) < a.dist2(p) { b } else { a })
     }
     pub fn local(&self, p: V2) -> V2 {
         p - self.origin()

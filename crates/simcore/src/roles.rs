@@ -83,6 +83,7 @@ impl World {
                 if !it.anyway {
                     self.usable(d, o)?;
                 }
+                self.may_use(d, pid, o)?;
                 if let Some(want) = World::target_want(it) {
                     let mine = p.slot.map(|s| s.0) == Some(o.id);
                     let slots = o.slot_by(d, want);

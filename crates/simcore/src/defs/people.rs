@@ -259,6 +259,9 @@ pub struct CareerDef {
     /// Tags of the objects they work at there.
     #[serde(default)]
     pub stations: Vec<Tag>,
+    /// Hours and days that replace those of the ranks; colleagues are spread over them.
+    #[serde(default)]
+    pub shifts: Vec<ShiftDef>,
     pub mood: MoodKey,
     pub task: TaskDef,
     pub ranks: Vec<RankDef>,
@@ -345,4 +348,52 @@ pub struct NameLists {
     pub he: Vec<String>,
     pub they: Vec<String>,
     pub last: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ShiftDef {
+    pub hours: [f32; 2],
+    pub days: Vec<usize>,
+}
+
+/// A kind of public building or place (data/venues.json). Its id is the `kind` of lots.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct VenueDef {
+    pub id: String,
+    pub name: String,
+    /// "going to the café"
+    pub verb: String,
+    /// Opening hours for customers; [0, 24] = always.
+    pub hours: [f32; 2],
+    /// Weekdays it is open, 0 = Monday; empty = all.
+    pub days: Vec<usize>,
+    /// Most people who can have a job here.
+    pub staff: usize,
+    /// Tags of things only the staff uses.
+    pub private: Vec<Tag>,
+    pub closed_to_guests: bool,
+    /// How long people like to stay, in minutes.
+    pub stay: [f32; 2],
+    /// What draws people here on their own: needs, plain appeal, hours [from, to, factor], traits, stages.
+    pub offers: BTreeMap<Need, f32>,
+    pub base: f32,
+    pub when: Vec<[f32; 3]>,
+    pub traits: BTreeMap<TraitKey, f32>,
+    pub stages: BTreeMap<Stage, f32>,
+    pub menu: Vec<MenuDef>,
+}
+/// Something to order at the counter.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MenuDef {
+    pub id: String,
+    pub name: String,
+    pub price: i32,
+    /// Handed over: an item, or a plate of a recipe.
+    pub item: Option<ItemKey>,
+    pub recipe: Option<RecipeKey>,
+    /// Worth of groceries that go into the kitchen at home.
+    pub pantry: i32,
 }

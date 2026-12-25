@@ -141,9 +141,10 @@ impl World {
     /// Lot path, then sidewalk, then lot path.
     fn town_path(&mut self, from: Way, dest: Dest, out: &mut Vec<Way>, pid: u32) -> bool {
         let mut at = from.p();
+        let end = self.lot(dest.lot).map(|l| l.gate_world()).unwrap_or(dest.near);
         if from.lot != 0 {
             let gate = match self.lot(from.lot) {
-                Some(l) => l.gate_world(),
+                Some(l) => l.gate_to(end),
                 None => return false,
             };
             if !self.lot_path(from, 0, gate, out, pid) {
@@ -153,7 +154,7 @@ impl World {
         }
         let goal = if dest.lot != 0 {
             match self.lot(dest.lot) {
-                Some(l) => l.gate_world(),
+                Some(l) => l.gate_to(at),
                 None => return false,
             }
         } else {

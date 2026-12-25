@@ -63,6 +63,9 @@ pub struct Household {
     pub ledger: Vec<(u32, i32, String)>,
     #[serde(default)]
     pub meals: u32,
+    /// Groceries in the house, in money's worth; cooking uses them before it costs anything.
+    #[serde(default)]
+    pub pantry: i32,
 }
 fn auto() -> u8 {
     255
@@ -180,6 +183,9 @@ impl HasId for Pair {
 pub struct Street {
     pub nodes: Vec<[f32; 2]>,
     pub edges: Vec<[u32; 2]>,
+    /// How the streets look: roads, sidewalks, crossings, props... Passed through to clients, see docs/API.md.
+    #[serde(flatten)]
+    pub looks: std::collections::BTreeMap<String, Value>,
 }
 
 /// Counted, never acted upon.
@@ -205,6 +211,13 @@ pub struct Counters {
     pub pairs: u32,
     pub cutoffs: u32,
     pub rescues: u32,
+    /// Level 4: orders at counters, visits, guests turned away, parties by kind and tier, weddings, break-ups...
+    pub more: std::collections::BTreeMap<String, u32>,
+}
+impl Counters {
+    pub fn add(&mut self, key: &str) {
+        *self.more.entry(key.to_string()).or_insert(0) += 1;
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

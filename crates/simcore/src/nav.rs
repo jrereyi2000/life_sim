@@ -98,6 +98,13 @@ impl Nav {
             }
         }
         let origin = lot.origin();
+        for e in &lot.water {
+            let dry = |p: V2| objects.iter().any(|o| d.obj(o.def).walk && o.covers(d, p + origin, 0.0));
+            n.paint(0, v2(e[0], e[1]), e[2].max(e[3]) + 0.3, |_, p| {
+                let (x, z) = ((p.x - e[0]) / (e[2] + BODY), (p.z - e[1]) / (e[3] + BODY));
+                x * x + z * z < 1.0 && !dry(p)
+            }, BLOCKED);
+        }
         for o in objects {
             let def = d.obj(o.def);
             if let Some(s) = &def.stairs {

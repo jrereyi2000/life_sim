@@ -6,7 +6,9 @@ use simcore::Sim;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+mod plan;
 mod soak;
+mod town_soak;
 mod test_room;
 #[cfg(test)]
 mod tests;
@@ -107,6 +109,8 @@ fn run(cmd: &str, a: &Args) -> Result<(), String> {
                 }
             }
         }
+        "pulse" => town_soak::pulse(d, a, seed, days as f32)?,
+        "town" => plan::report(&Sim::start(d, seed)?, a.get("lot").unwrap_or(""))?,
         "watch" => watch(if a.has("lots") { soak::town(&d, seed, a.num("lots", 4.0) as usize) } else if a.has("family") { soak::family(&d, seed) } else { Sim::start(d, seed)? }, a, days),
         "hash" => {
             let mut s = Sim::start(d, seed)?;

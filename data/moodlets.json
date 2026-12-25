@@ -170,5 +170,8 @@
 {"id": "hates_exercise", "name": "Out of breath", "mood": "tense", "strength": 1.5, "hours": 3, "why": "Sport was a mistake, as suspected."},
 {"id": "hates_reading", "name": "That was a lot of words", "mood": "bored", "strength": 1.3, "hours": 2, "why": "The book had no pictures at all."},
 {"id": "duty_done", "name": "Family first", "mood": "happy", "strength": 1.5, "hours": 5, "why": "Did something for the people who matter."},
-{"id": "winner", "name": "Unstoppable", "mood": "confident", "strength": 1.8, "hours": 5, "why": "Better than yesterday. Better than most."}
+{"id": "winner", "name": "Unstoppable", "mood": "confident", "strength": 1.8, "hours": 5, "why": "Better than yesterday. Better than most."},
+{"id": "unwell", "name": "Coming down with something", "mood": "sad", "strength": 2.2, "hours": 40, "why": "A cold is moving in. It has brought luggage.", "diary": 1},
+{"id": "borrowed_book", "name": "A borrowed book", "mood": "focused", "strength": 1.0, "hours": 10, "why": "A library book, due back in a fortnight."},
+{"id": "reassured", "name": "In good hands", "mood": "happy", "strength": 1.3, "hours": 8, "why": "The clinic says it is nothing. A named, stamped nothing."}
 ]

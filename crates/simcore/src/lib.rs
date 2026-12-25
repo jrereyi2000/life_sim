@@ -34,6 +34,7 @@ pub mod table;
 pub mod talk;
 pub mod tick;
 pub mod town;
+pub mod venue;
 pub mod wants;
 pub mod wits;
 pub mod words;

@@ -43,7 +43,7 @@ impl World {
         } else {
             (self.hungry_here(pid, 85.0).iter().filter(|q| !self.p(**q).asleep || **q == pid).count() + 1).clamp(2, 7) as i32
         };
-        let funds = self.home_of(pid).map(|h| h.funds).unwrap_or(0);
+        let funds = self.home_of(pid).map(|h| h.funds + h.pantry).unwrap_or(0);
         let hour = meal_name(self.hour());
         let lv = self.p(pid).skill(d.skill("cooking"));
         let pick = match RecipeKey::find(&d.names, &choice).filter(|k| list.contains(k)) {
@@ -68,7 +68,12 @@ impl World {
         };
         let r = &d.recipes[pick.i()];
         let home = self.p(pid).home;
-        if r.cost > 0 && !self.money(home, -r.cost * serves, "groceries") {
+        // What is in the cupboards costs nothing now.
+        let stock = self.homes.get(home).map(|h| h.pantry).unwrap_or(0).min(r.cost * serves);
+        if let Some(h) = self.homes.get_mut(home) {
+            h.pantry -= stock;
+        }
+        if r.cost * serves > stock && !self.money(home, stock - r.cost * serves, "groceries") {
             return Flow::Fail("there is no money for groceries".into());
         }
         let a = self.pm(pid).action.as_mut().unwrap();

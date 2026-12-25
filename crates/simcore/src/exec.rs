@@ -809,10 +809,7 @@ impl World {
             let q = org + v2(self.rng.range(0.5, w - 0.5), self.rng.range(0.5, dd - 0.5));
             let room = self.room_of(lot, l, q);
             let area = self.cache(lot).and_then(|c| c.nav.cell(l, q - org).map(|i| c.nav.area[i])).unwrap_or(0);
-            let gate = self
-                .cache(lot)
-                .and_then(|c| c.nav.snap(0, self.lot(lot).unwrap().local(self.lot(lot).unwrap().gate_world()), 1.0).map(|i| c.nav.area[i]))
-                .unwrap_or(0);
+            let gate = self.cache(lot).map(|c| c.main).unwrap_or(0);
             if room != 0
                 && indoors.is_none_or(|i| i != self.outside(lot, room))
                 && area == gate

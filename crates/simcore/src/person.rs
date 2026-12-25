@@ -182,6 +182,9 @@ pub struct Job {
     pub leave: u8,
     #[serde(default)]
     pub homework: f32,
+    /// Which of the career's shifts.
+    #[serde(default)]
+    pub shift: u8,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -326,6 +329,15 @@ pub struct Person {
     pub line: String,
     /// Next tick at which the action or the wits need attention.
     pub next: u32,
+    /// Out visiting or in a venue: not before this tick will they think of going home.
+    #[serde(default)]
+    pub stay: u32,
+    /// The party they are invited to and attending, 0 = none.
+    #[serde(default)]
+    pub party: u32,
+    /// Lots visited lately, for variety: lot, tick.
+    #[serde(default)]
+    pub trips: Vec<(u32, u32)>,
     /// Work that was interrupted: interaction, target, minutes already done, expiry.
     pub unfinished: Vec<(ActKey, Target, f32, u32)>,
 

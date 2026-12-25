@@ -18,10 +18,36 @@ pub struct WorldFile {
     pub street: Street,
     pub lots: Vec<LotFile>,
     pub households: Vec<HomeFile>,
+    /// Ties across homes, by the people's keys.
+    pub ties: Vec<TownTie>,
+    pub news: Vec<String>,
+}
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TownTie {
+    /// Keys ("maren") or full names.
+    pub between: [String; 2],
+    pub friend: f32,
+    pub romance: f32,
+    pub bond: Bond,
+    pub parent: bool,
+    /// Feelings of the first about the second, and the other way round.
+    pub feels: Vec<FeelKey>,
+    pub felt: Vec<FeelKey>,
+    pub note: String,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct LotFile {
+    /// Id of a blueprint in data/lots: everything not given here comes from it.
+    #[serde(rename = "use")]
+    pub blueprint: String,
+    /// Quarter turns, counter-clockwise seen from above: a blueprint's front is z = 0; 1 puts it at x = 0, 2 at the far z, 3 at the far x.
+    pub turn: u8,
+    pub graves: [f32; 4],
+    pub gates: Vec<[f32; 2]>,
+    pub water: Vec<[f32; 4]>,
+    pub about: String,
     pub id: String,
     pub name: String,
     pub kind: String,
@@ -97,6 +123,10 @@ pub struct HomeFile {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PersonFile {
+    /// Short name for ties; the first name in lower case when left out.
+    pub key: String,
+    /// What they remember: [days ago, weight 1..5, text].
+    pub diary: Vec<(f32, u8, String)>,
     pub first: String,
     pub last: String,
     pub pronoun: String,
@@ -143,18 +173,40 @@ impl World {
             ..Default::default()
         };
         let mut ids = BTreeMap::new();
+        let mut bad = vec![];
         for l in &f.lots {
-            let id = w.add_lot(d, l).map_err(|e| format!("lot \"{}\": {e}", l.id))?;
-            ids.insert(l.id.clone(), id);
+            let l = &d.blueprint_lot(l)?;
+            match w.add_lot(d, l) {
+                Ok(id) => {
+                    ids.insert(l.id.clone(), id);
+                }
+                Err(e) => bad.push(format!("lot \"{}\": {e}", l.id)),
+            }
+        }
+        if !bad.is_empty() {
+            return Err(bad.join("\n"));
         }
         w.rebuild(d);
+        let mut keys: BTreeMap<String, u32> = BTreeMap::new();
         for h in &f.households {
             let lot = *ids.get(&h.lot).ok_or(format!("household \"{}\": there is no lot \"{}\"", h.name, h.lot))?;
             let id = w.add_home(d, h, lot)?;
+            for (x, p) in h.people.iter().zip(w.homes.get(id).unwrap().members.clone()) {
+                keys.insert(x.first.to_lowercase(), p);
+                keys.insert(format!("{} {}", x.first, x.last), p);
+                if !x.key.is_empty() {
+                    keys.insert(x.key.clone(), p);
+                }
+            }
             if w.settings.active == 0 {
                 w.settings.active = id;
             }
         }
+        for t in &f.ties {
+            w.add_tie(d, t, &keys)?;
+        }
+        // Joining the story does not count as news.
+        w.notices.clear();
         Ok(w)
     }
 
@@ -180,6 +232,11 @@ impl World {
             palette: vec![SurfKey::NONE],
             roof: f.roof.clone(),
             land: f.land,
+            turn: f.turn % 4,
+            blueprint: f.blueprint.clone(),
+            graves: f.graves,
+            gates: f.gates.clone(),
+            water: f.water.clone(),
         });
         self.rebuild_lot(d, id);
         for x in &f.floors {
@@ -198,12 +255,17 @@ impl World {
             self.paint_room(d, id, x.level, x.room, x.mat).map_err(|e| format!("paint {:?}: {e}", x.room))?;
         }
         // Tables before what stands on them.
+        let mut bad = vec![];
         for small in [false, true] {
             for x in f.objects.iter().filter(|x| (d.obj(x.def).place == Place::Surface) == small) {
                 let at = [x.at[0] + f.origin[0], x.at[1] + f.origin[1]];
-                let (_, ids) = self
-                    .place(d, id, x.def, x.level, at[0], at[1], x.rot, &x.swatch)
-                    .map_err(|e| format!("{} at {:?}: {e}", d.obj(x.def).id, x.at))?;
+                let ids = match self.place(d, id, x.def, x.level, at[0], at[1], x.rot, &x.swatch) {
+                    Ok(r) => r.1,
+                    Err(e) => {
+                        bad.push(format!("{} at {:?} level {}: {e}", d.obj(x.def).id, x.at, x.level));
+                        continue;
+                    }
+                };
                 self.objects.get_mut(ids[0]).unwrap().state = x.state.clone();
                 if small {
                     self.rebuild_lot(d, id);
@@ -211,7 +273,39 @@ impl World {
             }
             self.rebuild_lot(d, id);
         }
+        if !bad.is_empty() {
+            return Err(bad.join("\n  "));
+        }
         Ok(id)
+    }
+
+    /// A tie between people of different homes.
+    pub fn add_tie(&mut self, d: &Defs, t: &TownTie, keys: &BTreeMap<String, u32>) -> Result<(), String> {
+        let find = |k: &String| keys.get(k).copied().ok_or(format!("a tie names \"{k}\", whom nobody knows"));
+        let (a, b) = (find(&t.between[0])?, find(&t.between[1])?);
+        if (t.romance > 0.0 || t.bond != Bond::None) && !self.both_grown(a, b) {
+            return Err("a tie: love is for grown-ups".into());
+        }
+        let r = self.rel_mut(a, b);
+        (r.friend, r.romance, r.bond) = (t.friend, t.romance, t.bond);
+        r.kissed = t.bond != Bond::None;
+        if matches!(t.bond, Bond::Dating | Bond::Engaged | Bond::Married) {
+            self.pm(a).partner = b;
+            self.pm(b).partner = a;
+        }
+        if t.parent {
+            self.pm(b).parents.push(a);
+            self.pm(a).children.push(b);
+        }
+        for (x, y, l) in [(a, b, &t.feels), (b, a, &t.felt)] {
+            for k in l {
+                let def = &d.feelings[k.i()];
+                let until = self.tick + (def.days * 14_400.0) as u32;
+                let cause = self.fill(d, x, y, &def.why);
+                self.rel_mut(x, y).feelings.push(Feeling { def: *k, of: x, until, cause });
+            }
+        }
+        Ok(())
     }
 
     pub fn add_home(&mut self, d: &Defs, h: &HomeFile, lot: u32) -> Result<u32, String> {
@@ -252,6 +346,7 @@ impl World {
         Ok(id)
     }
 
+    /// (see also `share.rs` for casts)
     pub fn add_from_file(&mut self, d: &Defs, x: &PersonFile, home: u32) -> Result<u32, String> {
         if x.first.trim().is_empty() {
             return Err("a person needs a first name".into());
@@ -289,16 +384,100 @@ impl World {
         for (n, v) in &x.needs {
             p.needs[n.i()] = v.clamp(0.0, 100.0);
         }
+        // Older pages come first; ticks before the story began all read as its first moment.
+        p.diary = x.diary.iter().map(|e| Entry { t: self.tick.saturating_sub((e.0 * 14_400.0) as u32), w: e.1.clamp(1, 5), text: e.2.clone() }).collect();
         let id = self.settle_in(d, p, home);
         if !x.career.is_none() {
             self.hire(d, id, x.career)?;
             let top = d.careers[x.career.i()].ranks.len() - 1;
             let j = self.pm(id).job.as_mut().unwrap();
             j.rank = x.rank.min(top);
-            self.pm(id).diary.clear();
+            self.pm(id).diary.truncate(x.diary.len());
             // Joining the story does not count as news.
             self.notices.clear();
         }
         Ok(id)
+    }
+}
+
+impl LotFile {
+    /// Turn the whole plan a quarter counter-clockwise: (x, z) becomes (z, w - x).
+    fn quarter(&mut self) {
+        let w = self.size[0] as i32;
+        let wf = w as f32;
+        self.size = [self.size[1], self.size[0]];
+        self.gate = [self.gate[1], wf - self.gate[0]];
+        for g in &mut self.gates {
+            *g = [g[1], wf - g[0]];
+        }
+        for e in &mut self.water {
+            *e = [e[1], wf - e[0], e[3], e[2]];
+        }
+        let g = self.graves;
+        self.graves = [g[1], wf - g[0] - g[2], g[3], g[2]];
+        for x in &mut self.walls {
+            let along_z = x.from[0] == x.to[0];
+            for p in [&mut x.from, &mut x.to] {
+                *p = [p[1], w - p[0]];
+            }
+            if along_z && x.paint.len() > 1 {
+                x.paint.swap(0, 1);
+            }
+        }
+        for x in &mut self.openings {
+            if x.along == "z" {
+                x.at = [x.at[1], w - x.at[0]];
+                x.along = "x".into();
+            } else {
+                x.at = [x.at[1], w - x.at[0] - 1];
+                x.along = "z".into();
+            }
+        }
+        for x in &mut self.floors {
+            let r = x.rect;
+            x.rect = [r[1], w - r[0] - r[2], r[3], r[2]];
+        }
+        for x in &mut self.paint {
+            x.room = [x.room[1], w - x.room[0] - 1];
+        }
+        for x in &mut self.objects {
+            x.at = [x.at[1], wf - x.at[0]];
+            x.rot = (x.rot + 2) % 8;
+        }
+    }
+}
+
+impl Defs {
+    /// Fill a world file's lot from its blueprint and turn it.
+    pub fn blueprint_lot(&self, l: &LotFile) -> Result<LotFile, String> {
+        let mut out = l.clone();
+        if !l.blueprint.is_empty() {
+            let v = self.lots.iter().find(|v| v["id"] == l.blueprint.as_str()).ok_or(format!("there is no blueprint \"{}\"", l.blueprint))?;
+            out = with_names(&self.names, || {
+                take_missing();
+                let f = serde_json::from_value::<LotFile>(v.clone());
+                match (f, take_missing().first()) {
+                    (Err(e), _) => Err(format!("blueprint {}: {e}", l.blueprint)),
+                    (_, Some(m)) => Err(format!("blueprint {}: {m}", l.blueprint)),
+                    (Ok(f), None) => Ok(f),
+                }
+            })?;
+            out.blueprint = l.blueprint.clone();
+            out.origin = l.origin;
+            if !l.id.is_empty() {
+                out.id = l.id.clone();
+            }
+            if !l.name.is_empty() {
+                out.name = l.name.clone();
+            }
+            if !l.roof.is_null() {
+                out.roof = l.roof.clone();
+            }
+        }
+        for _ in 0..l.turn % 4 {
+            out.quarter();
+        }
+        out.turn = l.turn;
+        Ok(out)
     }
 }

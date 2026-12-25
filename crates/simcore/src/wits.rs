@@ -138,12 +138,12 @@ impl World {
             bed += d.traits[t.i()].bedtime;
         }
         if let Some(j) = &p.job {
-            let r = self.rank(d, j);
-            let start = r.hours[0];
+            let (hours, _) = self.hours_of(d, j);
+            let start = hours[0];
             let needed = start - 9.6 + 24.0;
             if start >= 12.0 {
                 // Evening and night shifts turn the day around.
-                let end = if r.hours[1] < start { r.hours[1] + 24.0 } else { r.hours[1] };
+                let end = if hours[1] < start { hours[1] + 24.0 } else { hours[1] };
                 bed = bed.max(end + 1.2);
             } else if needed < bed {
                 bed = needed;
@@ -277,6 +277,14 @@ impl World {
         let mut x = s * (0.55 + 0.45 * like.min(2.5));
         if m.level >= 2 {
             x += au.base * like;
+            if Some(act) == d.k.go_out {
+                x = self.outing_pull(d, p.id) * like;
+            }
+        }
+        if Some(act) == d.k.go_home {
+            // Stay a while, then feel like leaving.
+            let late = (self.tick as f32 - p.stay as f32) / 600.0;
+            x = if late < 0.0 { x * 0.12 } else { (x + 0.25) * (1.0 + late) };
         }
         if x <= 0.0 {
             return 0.0;

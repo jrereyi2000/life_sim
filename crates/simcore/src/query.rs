@@ -175,7 +175,7 @@ impl World {
                 .map(|(s, l)| json!({"skill": d.skills[s.i()].name, "level": l, "have": p.skill(*s)}))
                 .collect();
             json!({"career": c.id, "name": c.name, "kind": c.kind, "title": r.title, "rank": j.rank + 1, "ranks": c.ranks.len(), "pay": r.pay,
-                "hours": r.hours, "days": r.days, "performance": r1(j.performance), "best_mood": d.moods[c.mood.i()].name,
+                "hours": self.hours_of(d, j).0, "days": self.hours_of(d, j).1, "performance": r1(j.performance), "best_mood": d.moods[c.mood.i()].name,
                 "task": {"text": c.task.text, "done": r1(j.task.min(c.task.minutes)), "of": c.task.minutes},
                 "next_title": c.ranks.get(j.rank + 1).map(|r| r.title.clone()), "needs": needs, "at_work": j.until != 0,
                 "days_off": j.leave, "homework": r1(j.homework), "warnings": j.warnings})
@@ -289,6 +289,32 @@ impl World {
                         json!({"id": r.id, "name": r.name, "desc": r.desc, "cost": r.cost, "enabled": why.is_none(), "why": why})
                     })
                     .collect::<Vec<_>>()
+                    .into();
+            }
+            if it.choices == "venue" {
+                let here = self.p(pid).lot;
+                line["choices"] = self
+                    .lots
+                    .iter()
+                    .filter(|l| l.kind != "home" && l.id != here)
+                    .map(|l| {
+                        let open = self.is_open(d, l.id);
+                        json!({"id": l.id.to_string(), "name": l.name, "desc": d.venue(&l.kind).map(|v| v.name.clone()), "enabled": open, "why": if open { None } else { Some("It is closed") }})
+                    })
+                    .collect::<Vec<_>>()
+                    .into();
+            }
+            if it.choices == "menu" {
+                let funds = self.home_of(pid).map(|h| h.funds).unwrap_or(0);
+                line["choices"] = self
+                    .venue_of(d, self.objects.get(t.id()).map(|o| o.lot).unwrap_or(0))
+                    .map(|v| {
+                        v.menu
+                            .iter()
+                            .map(|m| json!({"id": m.id, "name": m.name, "cost": m.price, "enabled": m.price <= funds, "why": if m.price <= funds { None } else { Some("There is no money for that") }}))
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default()
                     .into();
             }
             if it.choices == "career" {

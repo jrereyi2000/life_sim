@@ -50,5 +50,7 @@ Owner paths: client/** (not client/src/characters), root package.json, tools/sta
 
 ## Level 4 (sim)
 Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, tools/town/**.
-- Done: planned API written at the end of docs/API.md.
-- Next: tools/town/make_town.py -> data/lots/*.json + data/worlds/alderwick.json, then crates/simcore/src/venue.rs.
+- Town plan: `python3 tools/town/make_town.py` writes data/lots/*.json (19 blueprints from homes.py, venues.py) and data/worlds/alderwick.json (28 people from people.py). `simcli town --world alderwick` checks reachability, 0.75 m walkways, gates. Edit the .py files, not the JSON.
+- Venues (crates/simcore/src/venue.rs, data/venues.json, data/interactions/venue.json): trips, orders at the counter, staff, school. `simcli pulse --world alderwick --days 2 --news` = who is where, hour by hour.
+- API: planned parts at the end of docs/API.md (test `the_manual_is_right` fails until all of them exist).
+- Next: visit.rs (doorbell, guests), then family.rs, party.rs, neighbours, replays, fire, casts.

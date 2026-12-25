@@ -41,6 +41,7 @@ pub struct Defs {
     pub traits: Vec<TraitDef>,
     pub skills: Vec<SkillDef>,
     pub careers: Vec<CareerDef>,
+    pub venues: Vec<VenueDef>,
     pub moods: Vec<MoodDef>,
     pub moodlets: Vec<MoodletDef>,
     pub needs: Vec<NeedDef>,
@@ -62,6 +63,9 @@ pub struct Defs {
     pub on_broken: Vec<ActKey>,
     pub k: Known,
     pub world: Value,
+    /// Blueprints (data/lots) and casts (data/casts), as they are in the files.
+    pub lots: Vec<Value>,
+    pub casts: Vec<Value>,
 }
 
 /// Names the code itself relies on, resolved once.
@@ -87,6 +91,8 @@ pub struct Known {
     pub travel: ActivityKey,
     pub work: ActivityKey,
     pub school: ActivityKey,
+    pub go_out: Option<ActKey>,
+    pub go_home: Option<ActKey>,
 }
 
 struct Raw<'a> {
@@ -108,7 +114,7 @@ impl<'a> Raw<'a> {
                 }
             }
         }
-        if out.is_empty() {
+        if out.is_empty() && !matches!(what, "lots" | "casts") {
             self.errors.push(format!("no entries found for {what} (looked for {single} and {folder}*.json)"));
         }
         out
@@ -167,6 +173,7 @@ impl Defs {
         let l_traits = raw.list("traits");
         let l_skills = raw.list("skills");
         let l_careers = raw.list("careers");
+        let l_venues = raw.list("venues");
         let l_moods = raw.list("moods");
         let l_moodlets = raw.list("moodlets");
         let l_needs = raw.list("needs");
@@ -177,6 +184,8 @@ impl Defs {
         let l_surfaces = raw.list("surfaces");
         let l_wants = raw.list("wants");
         let l_feelings = raw.list("feelings");
+        let lots: Vec<Value> = raw.list("lots").into_iter().map(|x| x.1.clone()).collect();
+        let casts: Vec<Value> = raw.list("casts").into_iter().map(|x| x.1.clone()).collect();
         {
             let mut add = |ix: &mut Index, l: &Vec<(String, &Value)>| {
                 for (path, v) in l {
@@ -226,6 +235,7 @@ impl Defs {
                 traits: typed(&l_traits, e),
                 skills: typed(&l_skills, e),
                 careers: typed(&l_careers, e),
+                venues: typed(&l_venues, e),
                 moods: typed(&l_moods, e),
                 moodlets: typed(&l_moodlets, e),
                 needs: typed(&l_needs, e),
@@ -241,6 +251,8 @@ impl Defs {
         });
         d.names = names;
         d.world = world;
+        d.lots = lots;
+        d.casts = casts;
         fn single<T: DeserializeOwned + Default>(raw: &Raw, file: &str, e: &mut Vec<String>) -> T {
             match raw.files.get(file) {
                 None => {
@@ -374,6 +386,8 @@ impl Defs {
         k.travel = ActivityKey(need(&n.activities, "activity", "travel"));
         k.work = ActivityKey(need(&n.activities, "activity", "work"));
         k.school = ActivityKey(need(&n.activities, "activity", "school"));
+        k.go_out = k.acts.get("go_out").copied();
+        k.go_home = k.acts.get("go_home").copied();
         self.k = k;
     }
 
@@ -384,6 +398,9 @@ impl Defs {
         &self.interactions[k.i()]
     }
     /// Look up an interaction the code itself starts.
+    pub fn venue(&self, kind: &str) -> Option<&VenueDef> {
+        self.venues.iter().find(|v| v.id == kind)
+    }
     pub fn act_named(&self, id: &str) -> Option<ActKey> {
         self.k.acts.get(id).copied()
     }

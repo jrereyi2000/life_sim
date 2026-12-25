@@ -104,6 +104,9 @@ pub struct ObjectDef {
     #[serde(default)]
     pub light: Value,
     pub stairs: Option<StairsDef>,
+    /// People walk on it, also over water: a dock.
+    #[serde(default)]
+    pub walk: bool,
     #[serde(default)]
     pub note: String,
 }
@@ -113,7 +116,7 @@ impl ObjectDef {
     }
     /// Does it stand in the way of walking people?
     pub fn blocks(&self) -> bool {
-        self.place == Place::Floor && self.size[1] > 0.1
+        self.place == Place::Floor && self.size[1] > 0.1 && !self.walk
     }
     pub fn half(&self) -> V2 {
         v2(self.size[0] / 2.0, self.size[2] / 2.0)
