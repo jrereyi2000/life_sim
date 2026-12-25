@@ -1,21 +1,30 @@
-// Plays the game with a real mouse and keyboard and checks that things happen. Usage: node tools/shots/smoke.mjs [--port=5199] [--shots=/tmp]
+// Plays the game with a real mouse and keyboard and checks that things happen. The parts run side by side, each in its own page.
+// Usage: node tools/shots/smoke.mjs [--port=5199] [--shots=/tmp] [--only=live,build,saves]
 import { createRequire } from 'node:module'; import { spawn, execSync } from 'node:child_process'; import path from 'node:path';
 const require = createRequire(import.meta.url); let chromium; try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(path.join(execSync('npm root -g').toString().trim(), 'playwright'))); }
 const A = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('='))), port = A.port ?? 5199, base = `http://127.0.0.1:${port}/`, dir = A.shots;
 let server; if (!(await fetch(base).then(r => r.ok).catch(() => false))) { server = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { cwd: path.join(import.meta.dirname, '../../client'), stdio: 'ignore', detached: true }); for (let i = 0; i < 60 && !(await fetch(base).then(r => r.ok).catch(() => false)); i++) await new Promise(r => setTimeout(r, 250)); }
-const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 1100, height: 620 } }); let bad = 0; const errs = [];
-p.on('pageerror', e => errs.push(e.message.slice(0, 300) + (e.stack ?? '').split('\n')[1])); p.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) errs.push(m.text().slice(0, 300)); });
-const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : JSON.stringify(x)); };
-await p.goto(base + '?q=low&manual=1&seed=3'); await p.waitForFunction(() => window.__aw?.ready, null, { timeout: 120000 });
-const aw = (f, a) => p.evaluate(f, a), draw = (n = 2) => p.evaluate(n => window.__aw.frames(n), n), at = (x, y, z) => p.evaluate(v => window.__aw.screen(...v), [x, y, z]);
-const click = async (x, y, z, o) => { const [a, c] = await at(x, y, z); await p.mouse.move(a, c); await draw(1); await p.mouse.click(a, c, o); await draw(1); };
-const drag = async (a, c) => { const s = await at(...a), e = await at(...c); await p.mouse.move(...s); await p.mouse.down(); await p.mouse.move((s[0] + e[0]) / 2, (s[1] + e[1]) / 2); await draw(1); await p.mouse.move(...e); await draw(1); await p.mouse.up(); await draw(1); };
-const shot = async n => { if (dir) await p.screenshot({ path: path.join(dir, `smoke-${n}.png`) }); };
-await aw(() => { window.__aw.world.instant = true; window.__aw.ui.settings.tutorial = 9; document.querySelector('.tips').innerHTML = ''; }); await draw(4);
-// orders
-const lot = await aw(() => { const l = window.__aw.loop.static.lots[0]; return { ...l, walls: 0, floors: 0 }; });
+const lines0 = {}; const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] }); let bad = 0; const parts = {};
+/** A page with the game in it and hands to play it with. */
+async function game(part, { size = [1100, 620], query = 'q=low&manual=1&seed=3' } = {}) {
+  lines0[part] = []; const p = await (await b.newContext({ viewport: { width: size[0], height: size[1] } })).newPage(), errs = [], lines = lines0[part]; p.setDefaultTimeout(9000); const born = Date.now();
+  p.on('pageerror', e => errs.push(e.message.slice(0, 300) + (e.stack ?? '').split('\n')[1])); p.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) errs.push(m.text().slice(0, 300)); });
+  const ok = (n, v, x = '') => { if (!v) bad++; lines.push(`${v ? 'ok  ' : 'FAIL'} ${part}: ${n} ${v ? '' : JSON.stringify(x)}`); };
+  await p.goto(base + '?' + query); await p.waitForFunction(() => window.__aw?.ready, null, { timeout: 120000 });
+  const aw = (f, a) => p.evaluate(f, a), draw = (n = 2) => p.evaluate(n => window.__aw.frames(n), n), at = (x, y, z) => p.evaluate(v => window.__aw.screen(...v), [x, y, z]);
+  const click = async (x, y, z, o) => { const [a, c] = await at(x, y, z); await p.mouse.move(a, c); await draw(1); await p.mouse.click(a, c, o); await draw(1); };
+  const drag = async (a, c) => { const s = await at(...a), e = await at(...c); await p.mouse.move(...s); await p.mouse.down(); await p.mouse.move((s[0] + e[0]) / 2, (s[1] + e[1]) / 2); await draw(1); await p.mouse.move(...e); await draw(1); await p.mouse.up(); await draw(1); };
+  const shot = async n => { if (dir) await p.screenshot({ path: path.join(dir, `smoke-${n}.png`) }); };
+  await aw(() => { window.__aw.world.instant = true; window.__aw.ui.settings.tutorial = 9; document.querySelector('.tips').innerHTML = ''; }); await draw(3);
+  const lot = await aw(() => { const l = window.__aw.loop.static.lots[0]; return { ...l, walls: 0, floors: 0 }; });
+  const look = (x, z, dist = 14, level = 0) => aw(v => window.__aw.cam(v[0], v[1], { dist: v[2], yaw: Math.PI - .4, pitch: 1.1, level: v[3] }), [x, z, dist, level]).then(() => draw(3));
+  const toast = () => p.locator('.toast').last().innerText().catch(() => '');
+  return { p, ok, aw, draw, at, click, drag, shot, lot, look, toast, end: () => { ok('no errors in the console', !errs.length, errs.slice(0, 4)); console.log(lines.join('\n') + `\n     ${part}: ${((Date.now() - born) / 1000).toFixed(0)} s`); return p.close(); } };
+}
+
+parts.live = async () => {
+const { p, ok, aw, draw, click, shot, lot, look, end } = await game('live');
 await aw(l => window.__aw.cam(l.x + l.w / 2, l.z + l.d / 2 + 4, { dist: 24, yaw: Math.PI - .4, pitch: 1 }), lot); await draw(3);
-const look = (x, z, dist = 14) => aw(v => window.__aw.cam(v[0], v[1], { dist: v[2], yaw: Math.PI - .4, pitch: 1.1 }), [x, z, dist]).then(() => draw(3));
 await aw(() => window.__aw.ui.world.cam && 0); await look(lot.x + lot.w / 2, lot.z + 1.5); await click(lot.x + lot.w / 2, 0, lot.z + 1.5); ok('click on the lawn sends the selected person', await aw(() => { const u = window.__aw.ui; return !!(u.person.now || u.person.queue.length); }), await aw(() => window.__aw.ui.person));
 await aw(() => window.__aw.step(30)); await draw(1);
 const bed = await aw(() => { const w = window.__aw.world, o = [...w.objects.placed.values()].find(p => /^(piano|guitar|tv|stereo|fridge)/.test(p.def.id)); return o && [o.pos.x, o.pos.y + .45, o.pos.z]; });
@@ -23,11 +32,14 @@ if (bed) { await look(bed[0], bed[2]); await click(...bed); ok('click on a thing
 for (const t of ['skills', 'work', 'people', 'diary', 'wishes', 'now']) { await p.locator(`[data-tab=${t}]`).click(); ok(`notebook page ${t}`, await p.locator('.scroll').innerText().then(x => x.length > 5)); if (t === 'people' || t === 'work') await shot(t); }
 await p.keyboard.press('Tab'); ok('Tab goes to the next person', await aw(() => window.__aw.ui.selected !== window.__aw.ui.home.members[0]));
 await p.keyboard.press('Space'); ok('Space pauses', await aw(() => window.__aw.loop.paused)); await p.keyboard.press('Space');
-// building
+await end();
+};
+
+parts.build = async () => {
+const { p, ok, aw, draw, click, drag, shot, look, toast, end } = await game('build');
 await p.keyboard.press('b'); await draw(1); ok('B opens building', await p.locator('.shop').count() === 1);
 await aw(() => window.__aw.cmd({ cmd: 'debug', what: 'funds', home: window.__aw.ui.home.id, value: 50000 }));
 const count = () => aw(() => { const s = window.__aw.loop.static; return { o: s.objects.length, w: s.lots[0].walls.length, open: s.lots[0].walls.filter(w => w.open).length, t: window.__aw.ui.build.spot }; });
-const toast = () => p.locator('.toast').last().innerText().catch(() => '');
 let c0 = await count(); // The garden is full of things, so sell what stands on a corner of it first. Undo has to bring it all back.
 const [fx, fz] = await aw(() => { const A = window.__aw, l = A.loop.static.lots[0], x = l.x + l.w - 5, z = l.z + l.d - 6; for (const o of [...A.world.objects.placed.values()]) if (o.pos.x > x - 1 && o.pos.z > z - 1 && o.pos.z < z + 5) A.cmd({ cmd: 'sell', object: o.s.id }); return [x, z]; }); await draw(2); const cs = await count();
 await look(fx + 2, fz + .5, 17);
@@ -40,7 +52,16 @@ await p.locator('[data-tool=floor]').click(); await p.locator('.surfs button').n
 await p.locator('[data-tool=paint]').click(); await p.locator('.surfs button').nth(4).click(); await click(fx + 2.5, 0.15, fz + 4 - 0.07); await shot('paint'); const paints = await aw(f => window.__aw.loop.static.lots[0].walls.filter(w => w.dir === 0 && w.z === f[1] + 4 - window.__aw.loop.static.lots[0].z && w.x === f[0] + 2 - window.__aw.loop.static.lots[0].x).map(w => w.paint), [fx, fz]); ok('the wall is painted', JSON.stringify(paints).includes('wall_blue') || paints.length, paints);
 for (let i = 0; i < 60 && await p.locator('[data-do=undo]:not([disabled])').count(); i++) await p.keyboard.press('Control+z'); await draw(1); const c4 = await count(); ok('undo brings everything back', c4.w === c0.w && c4.o === c0.o, [c0, c4]);
 await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await draw(1); ok('Escape leaves building', await p.locator('.shop').count() === 0);
-// saves
+await end();
+};
+
+parts.saves = async () => {
+const { p, ok, aw, draw, shot, end } = await game('saves');
 await p.locator('[data-v=save]').click(); await p.locator('[data-save="1"]').click(); await p.waitForTimeout(400); ok('a save is listed', await p.locator('[data-load="1"]').count() === 1); const h0 = await aw(() => window.__aw.loop.sim.hash()); await aw(() => window.__aw.step(50)); await p.locator('[data-load="1"]').click(); await p.waitForTimeout(500); ok('loading brings back the same world', h0 === await aw(() => window.__aw.loop.sim.hash()));
 await p.locator('[data-v=gear]').click(); await draw(1); await shot('settings');
-ok('no errors in the console', !errs.length, errs.slice(0, 4)); await b.close(); if (server) process.kill(-server.pid); console.log(bad ? `${bad} failed` : 'all fine'); process.exit(bad ? 1 : 0);
+await end();
+};
+
+const want = A.only ? A.only.split(',') : Object.keys(parts);
+await Promise.all(want.map(k => parts[k]().catch(e => { bad++; console.log((lines0[k] ?? []).join('\n')); console.log(`FAIL ${k} stopped: ${e.message.slice(0, 500)}`); })));
+await b.close(); if (server) process.kill(-server.pid); console.log(bad ? `${bad} failed` : 'all fine'); process.exit(bad ? 1 : 0);

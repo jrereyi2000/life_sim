@@ -22,7 +22,7 @@ export class Studio {
   }
   private queue(key: string, make: () => Promise<string>): Promise<string> {
     let p = this.made.get(key);
-    if (!p) this.made.set(key, p = new Promise(res => this.jobs.push(async () => { try { res(await make()); } catch (e) { console.warn('studio', key, e); res(''); } })));
+    if (!p) this.made.set(key, p = new Promise(res => this.jobs.push(async () => { try { let u = ''; for (let i = 0; i < 4 && !u; i++) { if (i) await new Promise(r => setTimeout(r, 150)); u = await make(); } res(u); if (!u) this.made.delete(key); } catch (e) { console.warn('studio', key, e); res(''); } })));
     return p;
   }
   forget(key: string) { this.made.delete(key); }
@@ -40,6 +40,7 @@ export class Studio {
     const cv = document.createElement('canvas'); cv.width = cv.height = s;
     const im = new ImageData(s, s), row = px.length / s, flip = !this.world.view.webgpu;
     for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) { const q = (flip ? s - 1 - y : y) * row + x * 4, i = (y * s + x) * 4; im.data[i] = px[q]; im.data[i + 1] = px[q + 1]; im.data[i + 2] = px[q + 2]; im.data[i + 3] = px[q + 3]; }
+    let any = 0; for (let i = 3; i < im.data.length; i += 64) any += im.data[i]; if (any < 255 * 12) return ''; // nothing was drawn yet: ask again
     cv.getContext('2d')!.putImageData(im, 0, 0);
     return cv.toDataURL('image/png');
   }

@@ -11,7 +11,7 @@ const info = await p.evaluate(async A => {
   const aw = window.__aw, L = aw.loop; aw.world.instant = true; aw.world.mode = 'down'; const id = Number(A.who ?? 0) || aw.ui.home.members[0], obj = Number(A.obj); await aw.frames(2);
   window.__go = async (n) => { for (let i = 0; i < n; i++) { L.advance(1); L.now = L.b.tick; aw.world.frame(0.1); } };
   if (A.auto !== '1') for (const m of aw.ui.home.members) L.command({ cmd: 'set_autonomy', person: m, level: 0 });
-  const o = aw.world.objects.placed.get(obj), side = Number(A.side ?? 1.57); aw.world.cam.goto(o.pos.x, o.pos.z, { dist: Number(A.dist ?? 3.6), yaw: o.yaw + side, pitch: Number(A.pitch ?? 0.25), level: o.level, now: true });
+  const o = aw.world.objects.placed.get(Number(A.look ?? obj)), side = Number(A.side ?? 1.57); aw.world.cam.goto(o.pos.x, o.pos.z, { dist: Number(A.dist ?? 3.6), yaw: o.yaw + side, pitch: Number(A.pitch ?? 0.25), level: o.level, now: true });
   const r = L.command({ cmd: 'queue', person: id, interaction: A.act, object: obj, choice: A.choice ?? '', now: true }); if (!r.ok) return { fail: r.error, menu: L.query({ q: 'menu', person: id, object: obj }).actions.map(a => a.id + (a.enabled ? '' : ' (' + a.why + ')')) };
   const until = A.until ?? 'sit', me = () => aw.person(id); let n = 0; for (; n < 1500; n++) { const q = me(); if (q.tr?.to === until || q.anim?.id === until) break; L.advance(1); L.now = L.b.tick; aw.world.people.update(0.1, L.now, L.people()); } window.__who = id; if (until === 'stand' && 0) return {};
   return { waited: n, tr: me().tr, anim: me().anim?.id };

@@ -124,9 +124,9 @@ export class ObjectLayer {
   private dropActor(id: number) { const a = this.actors.get(id); if (!a) return; a.root.traverse(o => (o as THREE.Mesh).geometry?.dispose()); a.root.removeFromParent(); this.actors.delete(id); this.dirty = true; }
 
   private geo(model: Model, look: Look, lod: 0 | 1): Map<string, THREE.BufferGeometry> {
-    const k = `${model.name}|${+look.water}${+look.flame}${+look.closed}${+look.made}|${lod}`;
+    const k = `${model.name}|${+look.water}${+look.flame}${+look.closed}${+look.made}${+look.on}|${lod}`;
     let g = this.geos.get(k);
-    if (!g) this.geos.set(k, g = joinParts(model.parts.filter(p => partVisible(p.name, look)), lod));
+    if (!g) this.geos.set(k, g = joinParts(model.parts.filter(p => partVisible(p.name, look)), lod, m => (look.on && m === 'glass:screenoff' ? '' : m)));
     return g;
   }
   private shadowGeo(model: Model, look: Look): THREE.BufferGeometry | undefined {
@@ -161,15 +161,15 @@ export class ObjectLayer {
         const cap = Math.max(2, Math.ceil(w.p.length * 1.5));
         b = { cap, ids: [], shadow: null, meshes: [...this.geo(w.model, w.look, w.lod)].map(([m, g]) => {
           const e = this.lib.resolve(w.p[0].model, w.p[0].s.swatch, m), x = new THREE.InstancedMesh(g, this.lib.get(e, { off: !w.look.on }), cap);
-          x.receiveShadow = !e.glow; x.userData.batch = k; x.renderOrder = e.glass !== undefined ? 2 : 0; this.group.add(x); return x;
+          x.receiveShadow = !e.glow; x.userData.clean = x.material; x.userData.dirty = () => this.lib.get(e, { off: !w.look.on, grime: true }); x.renderOrder = e.glass !== undefined ? 2 : 0; this.group.add(x); return x;
         }) };
         this.batches.set(k, b);
       }
       b.ids = w.p.map(p => p.s.id);
-      const grime = w.p.some(p => (p.live?.dirt ?? 0) > 20);
+      const grime = w.p.some(p => (p.live?.dirt ?? 0) > 18);
       for (const m of b.meshes) {
-        m.visible = true; m.count = w.p.length;
-        w.p.forEach((p, i) => { m.setMatrixAt(i, p.matrix); if (grime || m.instanceColor) { const d = Math.min(1, (p.live?.dirt ?? 0) / 100); m.setColorAt(i, tint.setRGB(1 - d * 0.35, 1 - d * 0.42, 1 - d * 0.55)); } });
+        m.visible = true; m.count = w.p.length; m.material = grime ? m.userData.dirty() : m.userData.clean;
+        w.p.forEach((p, i) => { m.setMatrixAt(i, p.matrix); if (grime || m.instanceColor) { const d = Math.min(1, (p.live?.dirt ?? 0) / 100); m.setColorAt(i, tint.setScalar(1 - d * 0.5)); } });
         m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
         m.computeBoundingSphere();
       }
@@ -255,6 +255,7 @@ export class ObjectLayer {
       const v = new THREE.Vector3(...L.pos).applyMatrix4(p.matrix);
       out.push({ id: p.s.id, x: v.x, y: v.y, z: v.z, level: p.level, color: new THREE.Color(L.color), power: L.lumens / 800 * 1.7, radius: L.radius * 1.25, spot: p.def.place === 'ceiling' });
     }
+    for (const p of this.placed.values()) if (p.def.tags.includes('tv') && Number(p.live?.st?.on ?? 0) > 0 && !p.live?.broken) out.push({ id: p.s.id, x: p.pos.x + Math.sin(p.yaw) * 0.5, y: p.pos.y + p.def.size[1] * 0.6, z: p.pos.z + Math.cos(p.yaw) * 0.5, level: p.level, color: new THREE.Color('#a9c4ff'), power: 0.55, radius: 3.6, spot: false });
     return out;
   }
 

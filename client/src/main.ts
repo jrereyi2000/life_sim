@@ -51,7 +51,7 @@ async function start() {
     loop.frame(dt); world.frame(dt); ui.frame(dt);
   };
   if (url.has('manual')) api.manual = true;
-  say('Nearly there'); await world.settled(8000);
+  say('Nearly there'); await world.settled(8000); await ui.faces(6000);
   boot.classList.add('gone'); setTimeout(() => boot.remove(), 700);
   api.ready = true;
   tick();

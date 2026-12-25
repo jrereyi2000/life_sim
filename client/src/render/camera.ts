@@ -38,7 +38,7 @@ export class CameraRig {
   }
   /** Set while a build tool is dragging with one finger. */
   drawing = false;
-  zoom(k: number) { this.gDist = THREE.MathUtils.clamp(this.gDist * k, 3.2, 130); }
+  zoom(k: number) { this.gDist = THREE.MathUtils.clamp(this.gDist * k, 2.2, 130); }
   turn(a: number) { this.gYaw += a; }
   private pan(dx: number, dy: number) { const k = this.dist * 0.00145, s = Math.sin(this.yaw), c = Math.cos(this.yaw); this.aim.x += (dx * c + dy * s) * k; this.aim.z += (-dx * s + dy * c) * k; this.follow = null; this.onMove(); }
   goto(x: number, z: number, o: { dist?: number; yaw?: number; pitch?: number; level?: number; now?: boolean } = {}) {
@@ -56,11 +56,18 @@ export class CameraRig {
     const s = this.instant ? 1 : 1 - Math.exp(-dt * 11), y = this.level * 3;
     this.target.x += (this.aim.x - this.target.x) * s; this.target.z += (this.aim.z - this.target.z) * s; this.target.y += (y - this.target.y) * (this.instant ? 1 : 1 - Math.exp(-dt * 7));
     this.yaw += (this.gYaw - this.yaw) * s; this.pitch += (this.gPitch - this.pitch) * s; this.dist += (this.gDist - this.dist) * s;
-    this.place();
+    this.place(dt);
   }
-  private place() {
-    const c = Math.cos(this.pitch), t = this.target, h = 0.7;
-    this.cam.position.set(t.x + Math.sin(this.yaw) * c * this.dist, Math.max(0.35, t.y + h + Math.sin(this.pitch) * this.dist), t.z + Math.cos(this.yaw) * c * this.dist);
+  /** Is this point inside a wall or a piece of furniture? Set by the world. */
+  blocked: (p: THREE.Vector3) => boolean = () => false;
+  private near = 0;
+  private place(dt = 1) {
+    const c = Math.cos(this.pitch), t = this.target, h = 0.7, p = this.cam.position;
+    const put = (d: number) => p.set(t.x + Math.sin(this.yaw) * c * d, Math.max(t.y + 0.35, t.y + h + Math.sin(this.pitch) * d), t.z + Math.cos(this.yaw) * c * d);
+    // close by, the view comes forward rather than stand inside a wall or a wardrobe
+    let d = this.dist; if (d < 11) while (d > 1.1 && this.blocked(put(d))) d -= 0.12;
+    const back = this.dist - d; this.near = dt >= 1 || back > this.near ? Math.max(back, this.near + (back - this.near) * Math.min(1, dt * 16)) : this.near + (back - this.near) * Math.min(1, dt * 4); if (dt >= 1) this.near = back;
+    put(this.dist - this.near);
     this.cam.lookAt(t.x, t.y + h, t.z); this.cam.updateMatrixWorld();
   }
 }

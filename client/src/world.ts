@@ -48,6 +48,7 @@ export class World {
     this.objects = new ObjectLayer(this.store, this.lib, this.defs); this.objects.lodDist = q.lod;
     this.people = new PeopleLayer(this.objects);
     this.cam = new CameraRig(this.view.camera, canvas);
+    this.cam.blocked = p => this.solid(p);
     this.objects.visible = p => this.objectShown(p);
     this.people.visible = (x, z, l) => this.levelShown(x, z, l);
     this.people.item = m => this.itemMesh(m);
@@ -165,6 +166,20 @@ export class World {
   }
 
   private events(_: SimEvent[]) { /* effects are drawn from state; the interface listens to events itself */ }
+
+  private probe = new THREE.Vector3();
+  /** Would a camera here look out of the inside of something? */
+  private solid(p: THREE.Vector3): boolean {
+    const pad = 0.2, v = this.probe;
+    for (const o of this.objects.placed.values()) {
+      if (!o.vis || Math.abs(o.pos.x - p.x) > 2 || Math.abs(o.pos.z - p.z) > 2 || o.def.place === 'rug' || o.def.place === 'opening') continue;
+      const c = Math.cos(-o.yaw), s = Math.sin(-o.yaw), dx = p.x - o.pos.x, dz = p.z - o.pos.z; v.set(c * dx + s * dz, p.y - o.pos.y, -s * dx + c * dz);
+      if (v.x > o.box.min.x - pad && v.x < o.box.max.x + pad && v.z > o.box.min.z - pad && v.z < o.box.max.z + pad && v.y > o.box.min.y - pad && v.y < o.box.max.y + pad) return true;
+    }
+    const lot = this.lotAt(p.x, p.z); if (!lot) return false; const R = this.lots.get(lot.id)?.view, l = Math.floor(p.y / 3), x = p.x - lot.x, z = p.z - lot.z; if (!R || l >= lot.levels || l < 0 || l > this.cam.level && !this.showRoof) return false;
+    for (const w of lot.walls) if (w.l === l) { const off = w.dir ? x - w.x : z - w.z, u = w.dir ? z - w.z : x - w.x; if (Math.abs(off) < 0.32 && u > -0.25 && u < 1.25 && p.y - l * 3 < 0.4 + 2.7 * (1 - R.hidden(w.l, w.dir, w.x, w.z))) return true; }
+    return false;
+  }
 
   // ---- what is shown
   lotAt(x: number, z: number): LotS | undefined { return this.loop.static.lots.find(l => x >= l.x && z >= l.z && x < l.x + l.w && z < l.z + l.d); }

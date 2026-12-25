@@ -13,7 +13,7 @@ import { BuildMode } from '../build/build';
 import * as THREE from 'three/webgpu';
 
 const TONES: Record<string, string> = { friendly: 'Friendly', funny: 'Funny', deep: 'Deep', romantic: 'Romantic', family: 'Family', mean: 'Mean', kid: 'Playful' };
-interface Bubble { e: HTMLElement; who: number; until: number; born: number }
+interface Bubble { e: HTMLElement; who: number; until: number; born: number; w?: number; h?: number; up?: number }
 
 export class UI {
   selected = 0;
@@ -37,7 +37,7 @@ export class UI {
   constructor(readonly root: HTMLElement, readonly world: World, readonly loop: SimLoop, readonly mod: SimModule | null, readonly bundle: Record<string, any>, readonly settings: Settings) {
     this.studio = new Studio(world); this.saves = new Saves(this); this.build = new BuildMode(this);
     root.style.setProperty('--scale', String(settings.uiScale)); world.cam.edge = settings.edgeTurn;
-    root.append(this.parts.day = el('section.day'), this.parts.house = el('section.house'), this.parts.doing = el('section.doing'), this.parts.panel = el('section.panel'), this.parts.view = el('section.viewbar'), this.parts.toasts = el('section.toasts', { role: 'log', 'aria-live': 'polite' }), this.parts.bubbles = el('section.bubbles'), this.hover = el('div.hover'), this.parts.tips = el('section.tips'));
+    root.append(this.parts.bubbles = el('section.bubbles'), this.parts.day = el('section.day'), this.parts.house = el('section.house'), this.parts.doing = el('section.doing'), this.parts.panel = el('section.panel'), this.parts.view = el('section.viewbar'), this.parts.toasts = el('section.toasts', { role: 'log', 'aria-live': 'polite' }), this.hover = el('div.hover'), this.parts.tips = el('section.tips'));
     this.dayBar(); this.viewBar(); this.input();
     this.parts.panel.onclick = e => this.panelClick(e); this.parts.house.onclick = e => this.houseClick(e); this.parts.doing.onclick = e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-cancel]'); if (b) { this.loop.command({ cmd: 'cancel', person: this.selected, order: Number(b.dataset.cancel) }); this.refresh(); } };
     // the marker: a soft ring of light on the floor, in the colour of the mood
@@ -60,6 +60,8 @@ export class UI {
     this.selected = id; this.closeMenu(); this.refresh();
     if (go) { const p = this.loop.b.p.find(q => q.id === id); if (p && !p.out) { this.world.cam.goto(p.x, p.z, { level: p.l }); } }
   }
+  /** Faces of the household, made before the curtain opens. */
+  async faces(ms: number) { const t = performance.now(); while (performance.now() - t < ms && this.home?.members.some(i => !this.portraits.get(i))) { await this.studio.pump(); await new Promise(r => setTimeout(r, 10)); } }
   private portraitsDue() { for (const id of this.home?.members ?? []) { const p = this.personInfo(id); if (p && !p.dead) void this.studio.portrait(p).then(u => { if (u) { this.portraits.set(id, u); this.house(); } }); } }
   portrait(id: number): string { const p = this.portraits.get(id); if (!p) { const q = this.personInfo(id); if (q && !q.dead) void this.studio.portrait(q).then(u => { if (u) { this.portraits.set(id, u); } }); } return p ?? ''; }
 
@@ -107,7 +109,7 @@ export class UI {
     const rows = h.members.map(id => {
       const p = this.personInfo(id), s = this.loop.b.p.find(q => q.id === id); if (!p || p.dead) return '';
       const col = this.moodColor(s?.mood ?? 'fine'), img = this.portraits.get(id);
-      return `<button class="window${id === this.selected ? ' on' : ''}${s?.out ? ' out' : ''}" data-person="${id}" style="--mood:${col}" title="${esc(p.first)}: ${esc(this.moodName(s?.mood ?? 'fine'))}">${img ? `<img src="${img}" alt="">` : ''}<span>${esc(p.first)}</span></button>`;
+      return `<button class="window${id === this.selected ? ' on' : ''}${s?.out ? ' out' : ''}" data-person="${id}" style="--mood:${col}" title="${esc(p.first)}: ${esc(this.moodName(s?.mood ?? 'fine'))}">${img ? `<img src="${img}" alt="">` : '<svg class="shape" viewBox="0 0 60 60"><circle cx="30" cy="24" r="11"/><path d="M8 60c0-16 9-23 22-23s22 7 22 23z"/></svg>'}<span>${esc(p.first)}</span></button>`;
     }).join('');
     put(this.parts.house, `<div class="gable"><span class="funds" title="Household money">${icon('coin', 16)}${money(f?.funds ?? h.funds)}</span></div><div class="walls">${rows}</div>${f?.bills?.due ? `<button class="bills" data-bills="${h.id}">${icon('bill', 16)} Pay bills, ${money(f.bills.due)}${f.power === false ? ' · no power' : ''}${f.water === false ? ' · no water' : ''}</button>` : ''}`);
   }
@@ -285,12 +287,20 @@ export class UI {
     this.clock += dt;
     if (this.clock > 0.4) { this.clock = 0; this.refresh(); }
     void this.studio.pump();
-    const v = new THREE.Vector3(), cam = this.world.view.camera, n = this.life;
+    const v = new THREE.Vector3(), cam = this.world.view.camera, n = this.life, laid: { x: number; y: number; w: number; h: number }[] = [], show: { b: Bubble; x: number; y: number }[] = [];
     for (const b of this.bubbles) {
       const a = this.world.people.actors.get(b.who); if (!a || a.hidden) { b.e.style.opacity = '0'; continue; }
       v.copy(a.shown); v.y += a.state.posture === 'stand' ? (a.info.stage === 'child' ? 1.5 : 1.95) : a.state.posture === 'sit' ? 1.55 : 1.1; v.project(cam);
-      const age = (n - b.born) / 1000, out = v.z > 1; b.e.style.opacity = out ? '0' : String(Math.min(1, age * 6, (b.until - n) / 300));
-      b.e.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v.y) / 2 * innerHeight - (b.e.classList.contains('spark') ? 20 + age * 24 : 0)).toFixed(1)}px) translate(-50%,-100%)`;
+      const age = (n - b.born) / 1000, out = v.z > 1; b.e.style.opacity = out ? '0' : String(Math.min(1, age * 6, (b.until - n) / 300)); if (out) continue;
+      const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
+      if (b.e.classList.contains('spark')) b.e.style.transform = `translate(${x.toFixed(1)}px,${(y - 20 - age * 24).toFixed(1)}px) translate(-50%,-100%)`; else show.push({ b, x, y });
+    }
+    // the lowest speaker keeps the place over the head, others move up until nobody's words are covered
+    for (const { b, x, y } of show.sort((a, b) => b.y - a.y)) {
+      b.w ??= b.e.offsetWidth; b.h ??= b.e.offsetHeight; const w = b.w, h = b.h + 9, cx = Math.min(innerWidth - w / 2 - 6, Math.max(w / 2 + 6, x)); let top = Math.max(y, h + 4);
+      for (let i = 0; i < 6; i++) { const hit = laid.find(r => Math.abs(r.x - cx) < (r.w + w) / 2 + 4 && top > r.y - r.h && top - h < r.y); if (!hit) break; top = hit.y - hit.h - 2; }
+      laid.push({ x: cx, y: top, w, h }); const up = y - top; b.up = b.up === undefined ? up : b.up + (up - b.up) * Math.min(1, dt * 12);
+      b.e.style.transform = `translate(${cx.toFixed(1)}px,${(y - b.up).toFixed(1)}px) translate(-50%,-100%)`; b.e.style.setProperty('--tail', `${Math.round(x - cx)}px`); b.e.classList.toggle('far', up > 14);
     }
     this.bubbles = this.bubbles.filter(b => { if (n < b.until) return true; b.e.remove(); return false; });
     const me = this.world.people.actors.get(this.selected); this.ring.visible = !!me && !me.hidden && !this.build.on;
