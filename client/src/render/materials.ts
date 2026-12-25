@@ -1,10 +1,10 @@
 import * as THREE from 'three/webgpu';
 import { screenFor } from './screens';
 import { varying, interleavedGradientNoise, screenCoordinate, dot, float, positionWorld, mx_noise_float, varyingProperty, mix, smoothstep, max, normalWorld, normalMap, texture, uv, vec2, vec3, vertexColor, uniform, time, sin } from './tsl';
-import { foliage, snowed } from './season';
+import { bedding, foliage, snowed } from './season';
 import type { Quality } from './quality';
 
-export interface MatEntry { tex: string; tint?: string; rough?: number; metal?: number; scale?: number; normal?: number; coat?: number; sheen?: number; glow?: number; glass?: number; add?: number; water?: number }
+export interface MatEntry { tex: string; tint?: string; rough?: number; metal?: number; scale?: number; normal?: number; coat?: number; sheen?: number; glow?: number; glass?: number; add?: number; water?: number; /** grows in a flower bed: gone in winter (petal), or brown and thin (stem) */ bed?: 'petal' | 'stem' }
 interface TexInfo { group: string; size: number; tile: number; metal: number; coat?: number; sheen?: number; img?: boolean; alpha?: boolean; mean: number[] }
 interface Swatches { base: Record<string, MatEntry>; sets: Record<string, Record<string, MatEntry>>; objects: Record<string, Record<string, Record<string, MatEntry>>> }
 
@@ -45,6 +45,10 @@ export class MaterialLibrary {
 
   /** objects[model][swatch][name] > objects[model]['*'][name] > sets[swatch][name] > base[name] > base['family:*'] */
   resolve(model: string, swatch: string, name: string): MatEntry {
+    if (model === 'flower_patch') { const e = this.find(model, swatch, name), bed = /^(food|leaf:petal)/.test(name) ? 'petal' : name.startsWith('leaf') && !name.startsWith('leaves') ? 'stem' : null; return bed ? { ...e, bed } : e; }
+    return this.find(model, swatch, name);
+  }
+  private find(model: string, swatch: string, name: string): MatEntry {
     const o = this.swatches.objects[model] ?? {};
     return o[swatch]?.[name] ?? o['*']?.[name] ?? this.swatches.sets[swatch]?.[name] ?? this.swatches.base[name] ?? this.swatches.base[name.split(':')[0] + ':*'] ?? { tex: 'plastic', tint: '#c0c0c0' };
   }
@@ -78,7 +82,7 @@ export class MaterialLibrary {
       col = mix(col, max(col.mul(vec3(0.42, 0.33, 0.2)), vec3(0.028, 0.02, 0.01)), a).mul(d.mul(vec3(0.17, 0.24, 0.38)).oneMinus()).div(k.max(0.4));
     }
     if (o.fade) { const k = varyingProperty('vec3', 'vInstanceColor').r; col = col.div(k.max(0.02)); m.maskNode = interleavedGradientNoise(screenCoordinate.xy).lessThan(k.mul(1.04).sub(0.02)); } // leaves one by one, instead of all at once
-    let keep: any = null; if (e.tex.startsWith('leaves_') && !e.glow) ({ col, keep } = foliage(col, e.tex)); else if (e.tex.startsWith('roof_')) col = snowed(col);
+    let keep: any = null; if (e.tex.startsWith('leaves_') && !e.glow) ({ col, keep } = foliage(col, e.tex)); else if (e.tex.startsWith('roof_')) col = snowed(col); else if (e.bed) ({ col, keep } = bedding(col, e.bed)); else if (e.tex === 'soil') col = snowed(col, 0.8);
     m.colorNode = col;
     m.metalness = e.metal ?? L.metal ?? 0;
     m.roughnessNode = (wear ? N.b.mul(wear.mul(0.16).add(1)) : N.b).mul(e.rough ?? 1).clamp(0.06, 1);
@@ -95,6 +99,7 @@ export class MaterialLibrary {
       } else if (on) { m.emissiveNode = col.mul(e.glow * 0.55).mul(this.glowGain); }
       else if (e.tex.startsWith('screen')) { m.colorNode = vec3(0.008, 0.009, 0.011); m.roughnessNode = float(0.12); }
     }
+    if (e.bed) { m.alphaTest = 0.42; m.opacityNode = keep; }
     if (L.alpha) { m.alphaTest = 0.42; m.opacityNode = keep ? A.a.mul(keep) : A.a; m.side = e.tex.startsWith('leaves') ? THREE.FrontSide : THREE.DoubleSide; }
     if (e.add) { m.blending = THREE.AdditiveBlending; m.transparent = true; m.depthWrite = false; m.alphaTest = 0; }
     if (e.glass !== undefined) {
