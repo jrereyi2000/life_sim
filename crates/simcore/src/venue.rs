@@ -575,6 +575,18 @@ impl World {
         if h.lot == 0 {
             return;
         }
+        // A grown-up who changed home while at work: they come back by themselves when the shift is over, even to an empty house.
+        if p.out && p.stage >= Stage::Teen && p.action.is_none() {
+            let until = p.job.as_ref().map(|j| j.until).unwrap_or(0);
+            if until <= self.tick {
+                self.come_back(d, pid);
+                if until > 0 {
+                    self.end_shift(d, pid);
+                }
+                self.pm(pid).next = self.tick + 5;
+            }
+            return;
+        }
         // Out with somebody who still minds them. A guest who walked off with the baby does not count.
         if p.lot != h.lot && !p.out {
             let family = self.people.get(p.carrier).is_some_and(|q| q.home == p.home);

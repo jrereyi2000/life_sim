@@ -290,7 +290,7 @@ impl World {
     }
 
     /// Pay, performance, a story to tell.
-    fn end_shift(&mut self, d: &Defs, pid: u32) {
+    pub(crate) fn end_shift(&mut self, d: &Defs, pid: u32) {
         let t = self.tick;
         let luck = self.rng.range(-2.5, 3.0);
         let p = self.p(pid);

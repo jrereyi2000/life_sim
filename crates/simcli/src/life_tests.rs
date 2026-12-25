@@ -353,3 +353,27 @@ fn places_have_a_character() {
     let saved = s.save();
     assert_eq!(simcore::Sim::resume(d, &saved).unwrap().w.lots.get(home).unwrap().traits.len(), 2);
 }
+
+/// Somebody who moves house while at work once stayed "at work" for the rest of their life.
+#[test]
+fn who_moves_while_out_still_comes_home() {
+    let mut s = town(30);
+    let pid = who(&s, "Maren");
+    let home = s.w.home_lot(pid);
+    // Alone in the house, out, and nothing that would bring them back.
+    let others: Vec<u32> = s.w.homes.get(s.w.p(pid).home).unwrap().members.iter().copied().filter(|m| *m != pid).collect();
+    let hid = s.w.p(pid).home;
+    s.w.homes.get_mut(hid).unwrap().members.retain(|m| !others.contains(m));
+    let elsewhere = s.w.homes.iter().find(|h| h.id != hid && h.lot != 0).unwrap().id;
+    for o in others {
+        s.w.pm(o).home = elsewhere;
+        s.w.homes.get_mut(elsewhere).unwrap().members.push(o);
+    }
+    let p = s.w.pm(pid);
+    (p.out, p.action) = (true, None);
+    if let Some(j) = p.job.as_mut() {
+        j.until = 0;
+    }
+    s.step(200);
+    assert!(!s.w.p(pid).out && s.w.p(pid).lot == home, "{}", s.w.doing(&s.d, pid));
+}
