@@ -58,13 +58,17 @@ export class BuildMode {
 
   private run(c: Record<string, unknown>): boolean {
     this.prune();
-    const r = this.L.command({ ...c, cmd: c.cmd as string }); if (!r.ok) this.ui.toast(r.error!, 'build', 3500); this.asked = ''; this.head(); if (r.ok) this.ui.sound.built(c.cmd as string, true); return r.ok;
+    const r = this.L.command({ ...c, cmd: c.cmd as string }); if (!r.ok) this.ui.toast(r.error!, 'build', 3500); this.warn(r); this.asked = ''; this.head(); if (r.ok) this.ui.sound.built(c.cmd as string, true); return r.ok;
   }
+
+  /** Allowed, but probably not meant: a door onto nothing, a room without a way in. */
+  private warn(r: { ok: boolean; value?: unknown }) { const l = (r.value as { warnings?: { level: number; at: [number, number]; text: string }[] } | null)?.warnings ?? []; for (const w of l.slice(0, 2)) if (w.text !== this.warned || performance.now() > this.warnedAt) { this.warned = w.text; this.warnedAt = performance.now() + 6000; this.ui.toast(w.text, 'question', 9000); } }
+  private warned = ''; private warnedAt = 0;
 
   /** Several commands that are one step to the player. */
   private runs(cs: Record<string, unknown>[], keep = 0): number {
     const undo = () => this.L.query<{ undo: number }>({ q: 'undo' })?.undo ?? 0, u0 = undo(); let good = 0, why = ''; this.prune();
-    for (const c of cs) { const r = this.L.command({ ...c, cmd: c.cmd as string }); if (r.ok) good++; else why ||= r.error!; }
+    for (const c of cs) { const r = this.L.command({ ...c, cmd: c.cmd as string }); this.warn(r); if (r.ok) good++; else why ||= r.error!; }
     const n = undo() - u0; if (n > 1) this.groups.push({ at: undo(), n }); if (good < keep) { this.back(false); this.ui.toast(why, 'build', 4500); good = 0; } else if (why) this.ui.toast(`Something did not fit: ${why}`, 'build', 4500);
     this.asked = ''; this.head(); if (good) this.ui.sound.built(cs[0].cmd as string, true); return good;
   }
@@ -95,7 +99,7 @@ export class BuildMode {
     const g = this.box?.querySelector<HTMLElement>('.goods'); if (!g) return; const w = this.ui.world;
     const surf = (kind: string, cur: string, name: string) => `<div class="surfs" role="group" aria-label="${name}">${[...w.surfaces.values()].filter((s: SurfaceDef) => s.kind === kind).map((s: SurfaceDef) => { const e = surfaceEntry(s.id, w.surfaces, w.lib.library); return `<button data-${name}="${s.id}" aria-pressed="${s.id === cur}" title="${esc(s.name)}, ${s.price} a metre"><i style="background-image:url(assets/textures/${e.tex}_a.webp);background-color:${e.tint ?? '#fff'}"></i><span>${esc(s.name)}</span></button>`; }).join('')}</div>`;
     if (this.tool === 'buy' || this.tool === 'opening') {
-      const q = this.search.trim().toLowerCase(), list = [...w.defs.values()].filter(d => (this.tool === 'opening' ? d.place === 'opening' && !d.stairs : d.place !== 'opening' || d.stairs) && (this.tool === 'opening' || ((!this.room || d.room === this.room) && (!this.func || d.category === this.func) && (!q || `${d.name} ${d.id} ${d.tags.join(' ')} ${d.desc}`.toLowerCase().includes(q))))).sort((a, b) => a.price - b.price);
+      const q = this.search.trim().toLowerCase(), list = [...w.defs.values()].filter(d => (this.tool === 'opening' ? d.place === 'opening' && !d.stairs : d.place !== 'opening' || d.stairs) && (this.tool === 'opening' || ((!this.room || d.room === this.room) && (!this.func || d.category === this.func) && (!q || `${d.name} ${d.id} ${d.tags.join(' ')} ${d.desc}`.toLowerCase().includes(q))))).sort((a, b) => Number(!a.price) - Number(!b.price) || a.price - b.price);
       g.innerHTML = list.map(d => `<div class="item${this.def?.id === d.id ? ' on' : ''}" data-def="${d.id}" data-sw="${d.swatches?.[0] ?? ''}"><button data-buy="${d.id}" title="${esc(d.desc)}"><img alt=""><b>${esc(d.name)}</b><span>${money(d.price)}${this.stats(d) ? ` · ${this.stats(d)}` : ''}</span></button></div>`).join('') || '<p class="none">Nothing like that on the shelves.</p>';
       g.querySelectorAll('.item').forEach(i => this.eye.observe(i)); this.swatches();
     } else if (this.tool === 'plans') g.innerHTML = ROOM_PLANS.map(r => `<div class="item plan${this.plan?.id === r.id ? ' on' : ''}"><button data-plan="${r.id}" title="R turns it">${this.sketch(r)}<b>${esc(r.name)}</b><span>${r.w} × ${r.d} m · ${money(this.cost(r))}</span></button></div>`).join('');

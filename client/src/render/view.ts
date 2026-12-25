@@ -99,12 +99,21 @@ export class View {
     const d = screenUV.sub(0.5).length();
     pipe.outputColorTransform = false;
     pipe.outputNode = vec4(punch.mul(float(1).sub(smoothstep(0.45, 0.95, d).mul(this.uVignette))).mul(vec3(1.015, 1, 0.975)), 1);
-    this.pipe = pipe;
+    this.pipe = pipe; this.beauty = sp;
+  }
+
+  private beauty: { compileAsync(r: unknown): Promise<void> } | null = null;
+  /** Build the shaders of everything in town, seen or not, so that turning the camera never stalls. What is drawn does not change. */
+  async warm(): Promise<number> {
+    const undo: [THREE.Object3D, boolean, boolean][] = [], t = performance.now(); let p: Promise<unknown>;
+    this.scene.traverse(o => { undo.push([o, o.visible, o.frustumCulled]); if (!(o as THREE.Light).isLight) o.visible = true; o.frustumCulled = false; });
+    try { p = this.beauty ? this.beauty.compileAsync(this.renderer) : this.renderer.compileAsync(this.scene, this.camera); } finally { for (const [o, v, f] of undo) { o.visible = v; o.frustumCulled = f; } } // the list of things is made before the first wait
+    await Promise.race([p, new Promise(r => setTimeout(r, 15000))]); return performance.now() - t;
   }
 
   resize() {
-    const w = innerWidth, h = innerHeight;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * (this.q.pixelRatio > 1 && devicePixelRatio >= 2 ? 1 : this.q.pixelRatio));
+    const w = innerWidth, h = innerHeight, want = Math.min(devicePixelRatio || 1, 2) * (this.q.pixelRatio > 1 && devicePixelRatio >= 2 ? 1 : this.q.pixelRatio);
+    this.renderer.setPixelRatio(Math.min(want, Math.sqrt(this.q.pixels * 1e6 / (w * h)))); // a 4K screen must not cost four times as much
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }

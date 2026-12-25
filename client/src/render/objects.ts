@@ -47,6 +47,8 @@ interface Actor { root: THREE.Group; parts: { node: THREE.Group; extras: any; ba
 
 export class ObjectLayer {
   readonly group = new THREE.Group();
+  /** Things that are in somebody's hands just now (the guitar from its stand). */
+  taken = new Set<number>();
   readonly placed = new Map<number, Placed>();
   private batches = new Map<string, Batch>();
   private actors = new Map<number, Actor>();
@@ -167,7 +169,7 @@ export class ObjectLayer {
     const want = new Map<string, { p: Placed[]; model: Model; look: Look; lod: 0 | 1 }>(), shade = new Map<string, { p: Placed[]; model: Model; look: Look }>();
     for (const p of this.placed.values()) {
       const model = this.store.peek(p.dir, p.model); if (!model) continue;
-      this.read(p); p.vis = p.s.id !== this.held && this.visible(p); const near = Math.hypot(p.pos.x - target.x, p.pos.z - target.z) < shadeR;
+      this.read(p); p.vis = p.s.id !== this.held && !this.taken.has(p.s.id) && this.visible(p); const near = Math.hypot(p.pos.x - target.x, p.pos.z - target.z) < shadeR;
       const actor = this.actors.get(p.s.id);
       if (actor) { actor.root.visible = p.vis; continue; }
       if (near && p.def.place !== 'rug' && p.s.id !== this.held && (p.vis || !p.inside || p.s.lot === this.shadeLot)) { const sk = `${p.model}|${+p.look.closed}${+p.look.made}`, a = shade.get(sk); if (a) a.p.push(p); else shade.set(sk, { p: [p], model, look: p.look }); }

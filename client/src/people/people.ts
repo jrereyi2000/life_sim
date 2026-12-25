@@ -109,6 +109,9 @@ export class PeopleLayer {
 
   update(dt: number, now: number, list: LivePerson[]) {
     dt = Math.min(dt * this.pace, 0.1); this.last = list; const seen = new Set<number>(); let made = 0;
+    // the guitar that is played is not on its stand as well
+    let lent = 0; for (const { b } of list) if (b.anim?.obj && b.hold?.some(h => h === 'guitar') && this.objects.placed.get(b.anim.obj)?.def.tags.includes('guitar')) { lent++; if (!this.objects.taken.has(b.anim.obj)) { this.objects.taken.add(b.anim.obj); this.objects.touch(); } }
+    if (lent < this.objects.taken.size) { this.objects.taken.clear(); this.objects.touch(); }
     this.hug.clear(); this.reachings(list, now); // who has whom in the arms
     for (const L of [...list].sort((a, b) => +this.hug.has(a.b.id) - +this.hug.has(b.b.id))) {
       const s = L.b, info = this.info.get(s.id); if (!info) continue;

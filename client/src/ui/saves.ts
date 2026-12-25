@@ -3,7 +3,7 @@ import { esc } from './dom';
 import type { Sim } from '../sim/types';
 import { icon } from './icons';
 
-interface Slot { id: string; name: string; when: number; day: number; note: string; data: string; /** which town it belongs to */ game?: string }
+interface Slot { id: string; name: string; when: number; day: number; note: string; data: string; /** which town it belongs to */ game?: string; home?: string }
 const newGame = () => Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), isAuto = (id: string) => id.startsWith('auto-');
 const db = () => new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open('alderwick', 1); r.onupgradeneeded = () => r.result.createObjectStore('saves', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const tx = async <T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>) => { const d = await db(); return new Promise<T>((ok, no) => { const r = f(d.transaction('saves', mode).objectStore('saves')); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); };
@@ -14,7 +14,7 @@ export class Saves {
   /** Every town has a name of its own, so that the morning copies of one never lie on top of another's. */
   game = newGame();
   constructor(private ui: UI) {}
-  private pack(id: string, name: string): Slot { const L = this.ui.loop, h = this.ui.home; return { id, name, when: Date.now(), day: L.b.day, note: `${h?.name ?? ''}, day ${L.b.day + 1}`, data: L.sim.save(), game: this.game }; }
+  private pack(id: string, name: string): Slot { const L = this.ui.loop, h = this.ui.home; return { id, name, when: Date.now(), day: L.b.day, note: `${h?.name ?? ''}, day ${L.b.day + 1}`, home: h?.name, data: L.sim.save(), game: this.game }; }
   async store(id: string, name: string) { const s = this.pack(id, name); await tx('readwrite', x => x.put(s)); }
   /** A copy that the game makes by itself: `a`, `b` on odd and even mornings, `c` before the front page. The six towns played last keep theirs. */
   async auto(which: 'a' | 'b' | 'c', name: string) {
@@ -22,7 +22,7 @@ export class Saves {
     for (const s of autos) if (!games.includes(s.game ?? '')) await tx('readwrite', x => x.delete(s.id) as IDBRequest<any>);
   }
   quick() { void this.store('quick', 'Before the reload').catch(() => {}); }
-  async load(id: string) { const s = await tx<Slot>('readonly', x => x.get(id)); if (s) this.restore(s.data, s.game); }
+  async load(id: string) { if (!this.ui.mod) { this.ui.toast('One moment, the town is still waking up.', 'home', 2500); return; } const s = await tx<Slot>('readonly', x => x.get(id)); if (s) this.restore(s.data, s.game); }
   /** The newest of them all. */
   async last(): Promise<Slot | undefined> { return (await tx<Slot[]>('readonly', x => x.getAll()).catch(() => [] as Slot[])).sort((a, b) => b.when - a.when)[0]; }
   /** Another town in place of this one. */
@@ -37,7 +37,7 @@ export class Saves {
   }
   async openDialog() {
     const all = await tx<Slot[]>('readonly', x => x.getAll()).catch(() => [] as Slot[]), by = new Map(all.map(s => [s.id, s]));
-    const row = (id: string, fixed?: string) => { const s = by.get(id); if (!s && fixed) return ''; return `<li><div><b>${esc(s?.name ?? 'Empty page')}</b><span>${s ? `${esc(s.note)} · ${new Date(s.when).toLocaleString()}` : ''}</span></div>${fixed ? '' : `<button data-save="${id}">${icon('save', 16)} Save</button>`}${s ? `<button data-load="${id}">Open</button><button data-file="${id}" title="Keep as a file">${icon('drop', 16)}</button>` : ''}</li>`; };
+    const row = (id: string, fixed?: string) => { const s = by.get(id); if (!s && fixed) return ''; return `<li><div><b>${esc(s?.name ?? 'Empty page')}</b><span>${s ? `${esc(s.name === s.home || s.note.startsWith(`${s.name}, `) ? `Day ${s.day + 1}` : s.note)} · ${new Date(s.when).toLocaleString()}` : ''}</span></div>${fixed ? '' : `<button data-save="${id}">${icon('save', 16)} Save</button>`}${s ? `<button data-load="${id}">Open</button><button data-file="${id}" title="Keep as a file">${icon('drop', 16)}</button>` : ''}</li>`; };
     const autos = (l: Slot[], title: string) => (l.length ? `<h3>${title}</h3><ul class="saves autos">${l.sort((a, b) => b.when - a.when).map(s => row(s.id, 'x')).join('')}</ul>` : '');
     const b = this.ui.dialog('Saved games', `<ul class="saves">${['1', '2', '3', '4', '5'].map(i => row(i)).join('')}</ul>${autos(all.filter(s => isAuto(s.id) && s.game === this.game), 'Copies of this town')}${autos(all.filter(s => isAuto(s.id) && s.game !== this.game), 'Copies of other towns')}<p><button data-import>Open a file</button> <button data-export>Keep this town as a file</button></p>`);
     const file = (s: Slot) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s.data], { type: 'application/json' })); a.download = `alderwick-day-${s.day + 1}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };

@@ -51,7 +51,7 @@ export interface PersonQ {
   traits: { id: string; name: string; desc: string }[]; needs: Record<string, number>; mood: { id: string; name: string; strength: number; color: string };
   moodlets: { id: string; name: string; mood: string; strength: number; icon: string; why: string; left: number | null }[];
   skills: { id: string; name: string; level: number; progress: number; next?: string | null; unlocked?: string[] }[];
-  job: null | { career: string; name: string; kind: string; title: string; rank: number; ranks: number; pay: number; hours: [number, number]; days: number[]; performance: number; best_mood: string; task: { text: string; done: number; of: number }; next_title: string | null; needs: { skill: string; level: number; have: number }[]; at_work: boolean; homework?: number };
+  job: null | { career: string; name: string; kind: string; title: string; rank: number; ranks: number; pay: number; hours: [number, number]; days: number[]; performance: number; best_mood: string; task: { text: string; done: number; of: number }; next_title: string | null; needs: { skill: string; level: number; have: number }[]; at_work: boolean; homework?: number; warnings?: number; days_off?: number };
   sparks: number; wants: { id: string; text: string; sparks: number; pinned: boolean; got: number | boolean }[];
   ties: { id: number; name: string; label: string; friend: number; romance: number; bond: string; dead: boolean; feelings: { id: string; name: string; mine: boolean; why: string; left?: number }[] }[];
   diary: { t: number; day: number; clock: string; weight: number; text: string }[]; doing: string; now: OrderQ | null; queue: OrderQ[];

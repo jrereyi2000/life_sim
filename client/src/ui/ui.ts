@@ -7,7 +7,7 @@ import { el, esc, hhmm, money, put } from './dom';
 import { icon } from './icons';
 import { Studio } from '../render/studio';
 import { Saves } from './saves';
-import { tips } from './tips';
+import { tips, tipsFrame } from './tips';
 import { households } from './homes';
 import { panel } from './panel';
 import { Creator } from '../creator/creator';
@@ -78,7 +78,11 @@ export class UI {
 
   focusHome() {
     const home = this.home, lot = this.loop.static.lots.find(l => l.id === home?.lot) ?? this.loop.static.lots[0];
-    if (lot) this.world.cam.goto(lot.x + lot.w / 2, lot.z + lot.d / 2, { dist: 21, yaw: this.world.view.sky.south < 0 ? Math.PI - 0.55 : 0.55, pitch: 0.8, now: true });
+    if (lot) { // on the family, a little to the left, because the notebook lies on the right
+      const yaw = this.world.view.sky.south < 0 ? Math.PI - 0.55 : 0.55, in_ = this.loop.b.p.filter(p => home?.members.includes(p.id) && !p.out && p.x > lot.x && p.x < lot.x + lot.w && p.z > lot.z && p.z < lot.z + lot.d), n = in_.length, me = in_.find(p => p.id === home?.members[0]) ?? in_[0], near = in_.filter(p => p.l === me?.l);
+      const x = n ? near.reduce((a, p) => a + p.x, 0) / near.length : lot.x + lot.w / 2, z = n ? near.reduce((a, p) => a + p.z, 0) / near.length : lot.z + lot.d / 2, wide = near.reduce((a, p) => Math.max(a, Math.hypot(p.x - x, p.z - z)), 0), dist = n ? Math.min(19, 12.5 + wide * 1.1) : 21, off = innerWidth > 900 ? dist * 0.13 : 0;
+      this.world.cam.goto(x + Math.cos(yaw) * off, z - Math.sin(yaw) * off, { dist, yaw, pitch: 0.82, level: me?.l ?? 0, now: true });
+    }
     this.select(home?.members[0] ?? 0, false);
   }
   select(id: number, go = true) {
@@ -220,7 +224,7 @@ export class UI {
   private hoverAt(e: PointerEvent) {
     const now = performance.now(); if (now - this.hoverT < 60 || e.buttons) return; this.hoverT = now;
     const h = this.world.pick(e.clientX, e.clientY); let t = '';
-    if (h?.kind === 'ghost') { const q = this.personInfo(h.id); t = q ? `${q.first} ${q.last}, once` : ''; } else if (h?.kind === 'person') t = this.personInfo(h.id)?.first ?? ''; else if (h?.kind === 'object') { t = h.placed!.def.name; const l = h.placed!.live; if (l?.broken) t += ' (broken)'; else if ((l?.dirt ?? 0) > 45) t += ' (dirty)'; }
+    if (h?.kind === 'ghost') { const q = this.personInfo(h.id); t = q ? `${q.first} ${q.last}, once` : ''; } else if (h?.kind === 'person') t = this.personInfo(h.id)?.first ?? '', t += (this.loop.b.p.find(p => p.id === h.id) as { duty?: boolean } | undefined)?.duty ? ', at work here' : ''; else if (h?.kind === 'object') { t = h.placed!.def.name; const l = h.placed!.live; if (l?.broken) t += ' (broken)'; else if ((l?.dirt ?? 0) > 45) t += ' (dirty)'; }
     this.hover.textContent = t; this.hover.style.transform = `translate(${e.clientX + 14}px,${e.clientY + 18}px)`; this.hover.classList.toggle('on', !!t); this.world.canvas.style.cursor = h && h.kind !== 'floor' ? 'pointer' : '';
   }
   click(x: number, y: number, now = false) {
@@ -238,6 +242,7 @@ export class UI {
     if (only) { const l = q.actions.filter(a => a.id === only); if (!l.length) { this.toast(`${this.personInfo(this.selected)?.first ?? 'Nobody'} is not close enough to be sure.`, 'ghost', 3000); return; } q = { title: 'Something like a person', actions: l, socials: [] }; }
     const box = el('div.menu', { role: 'menu' }), thing = kind === 'object' ? this.loop.query<ThingQ>({ q: 'object', id }) : null, items = thing?.items ?? [];
     const soc = new Map<string, MenuLine[]>(); for (const s of q.socials) { const a = soc.get(s.tone ?? 'friendly'); if (a) a.push(s); else soc.set(s.tone ?? 'friendly', [s]); }
+    if (kind === 'person' && !soc.get('romantic')?.some(s => s.enabled) && this.kin(this.selected, id)) soc.delete('romantic');
     const mine = kind === 'person' && this.home?.members.includes(id) && id !== this.selected;
     const run = (l: MenuLine, choice = '') => {
       if (l.id === '_looks') { this.creator.open({ person: this.selected }); return; } if (l.id === '_leave') { const r = this.loop.command({ cmd: 'ask_leave', person: this.selected, guest: id }); if (!r.ok) this.toast(r.error!, 'door'); this.closeMenu(); return; } if (l.id === '_tree') { this.closeMenu(); familyTree(this, id); return; }
@@ -263,6 +268,8 @@ export class UI {
     const r = box.getBoundingClientRect(), m = 10; box.style.left = `${Math.min(Math.max(m, x + 12), innerWidth - r.width - m)}px`; box.style.top = `${Math.min(Math.max(m, y - 30), innerHeight - r.height - m)}px`;
     this.hover.classList.remove('on');
   }
+  /** Close relatives: parents, children, sisters and brothers, grandparents. */
+  private kin(a: number, b: number) { const up = (i: number) => this.personInfo(i)?.parents.filter(Boolean) ?? [], A = up(a), B = up(b); return A.includes(b) || B.includes(a) || A.some(x => B.includes(x)) || A.some(x => up(x).includes(b)) || B.some(x => up(x).includes(a)); }
   closeMenu(): boolean { const h = !!this.menu; this.menu?.remove(); this.menu = null; return h; }
 
   // ---- words over heads, notes at the side
@@ -360,7 +367,7 @@ export class UI {
   frame(dt: number) {
     this.count(dt); this.life += dt * 1000; this.sound.frame(dt);
     this.clock += dt;
-    if (this.clock > 0.4 && (!this.loop.busy || this.clock > 1)) { this.clock = 0; this.refresh(); }
+    if (this.clock > 0.4 && (!this.loop.busy || this.clock > 1)) { this.clock = 0; this.refresh(); tipsFrame(this, this.parts.tips); }
     void this.studio.pump(); this.signs();
     const v = new THREE.Vector3(), cam = this.world.view.camera, n = this.life, laid: { x: number; y: number; w: number; h: number }[] = [], show: { b: Bubble; x: number; y: number }[] = [];
     for (const b of this.bubbles) {

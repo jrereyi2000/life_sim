@@ -14,3 +14,5 @@ export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&
 export function put(e: HTMLElement, markup: string) { if ((e as any).__m !== markup) { (e as any).__m = markup; e.innerHTML = markup; } }
 export const money = (n: number) => `${n < 0 ? '-' : ''}${Math.abs(Math.round(n)).toLocaleString('en')}`;
 export const hhmm = (min: number) => { const m = Math.floor(((min % 1440) + 1440) % 1440); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+/** "Line cook" in the middle of a sentence: a line cook. */
+export const aJob = (t: string) => { const s = /^[A-Z][A-Z]/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1); return /^(head|chief) of|^(a|an|the) /i.test(s) ? s : `${/^[aeio]|^u(?!ni|s)/i.test(s) ? 'an' : 'a'} ${s}`; };

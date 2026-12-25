@@ -297,8 +297,9 @@ export class World {
     view.still = this.instant; view.render(dt, cam.target, cam.dist);
   }
 
+  private warmed = false;
   /** Waits until models and textures that are on order have arrived. */
-  async settled(ms = 20000) { const t = performance.now(); while (performance.now() - t < ms) { this.objects.refresh(this.view.camera, this.cam.target); this.field.work(50); const wait = [...this.objects.placed.values()].some(p => this.store.peek(p.dir, p.model) === undefined) || this.field.waiting > 0; if (!wait && !this.lib.loading) return; await new Promise(r => setTimeout(r, 60)); } }
+  async settled(ms = 20000) { const t = performance.now(); while (performance.now() - t < ms) { this.objects.refresh(this.view.camera, this.cam.target); this.field.work(50); const wait = [...this.objects.placed.values()].some(p => this.store.peek(p.dir, p.model) === undefined) || this.field.waiting > 0; if (!wait && !this.lib.loading) { if (!this.warmed && !this.instant) { this.warmed = true; await this.view.warm(); } return; } await new Promise(r => setTimeout(r, 60)); } }
 }
 
 /** Doors and windows are parts of walls, not objects of the sim: they get negative ids. */

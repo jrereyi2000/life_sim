@@ -18,7 +18,7 @@ export function households(ui: UI) {
     if (d.keep) { const h = w.homes.find(x => x.id === Number(d.keep))!, a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(L.query({ q: 'export_household', home: h.id }), null, 1)], { type: 'application/json' })); a.download = `household-${h.name.toLowerCase().replace(/[^a-z]+/g, '-')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
     if (d.file !== undefined) { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const f = JSON.parse(await i.files![0].text()); if (run({ cmd: 'import_household', file: f })) { ui.toast('They are waiting for a house.', 'people'); households(ui); } } catch { ui.toast('That file is not a household.', 'people'); } }; i.click(); }
     if (d.play) { if (run({ cmd: 'settings', active: Number(d.play) })) { ui.closeDialog(); ui.focusHome(); } }
-    if (d.out && run({ cmd: 'move_out', home: Number(d.out) })) households(ui);
+    if (d.out) { const r = L.command<{ warning?: string }>({ cmd: 'move_out', home: Number(d.out), homeless: true }); ui.toast(r.ok ? r.value?.warning ?? 'They have packed.' : r.error!, 'home', 9000); L.refreshStatic(); if (r.ok) households(ui); }
     if (d.move) pickHouse(ui, Number(d.move));
   };
 }

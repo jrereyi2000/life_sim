@@ -21,8 +21,9 @@ export class Title {
   frame(dt: number) { if (this.on && !this.ui.world.reducedMotion) this.ui.world.cam.turn(dt * 0.02); }
   private draw() {
     const ui = this.ui, b = (k: string, ic: string, t: string, x = '') => `<button data-k="${k}">${icon(ic, 22)}<b>${t}</b>${x ? `<span>${x}</span>` : ''}</button>`; this.box.innerHTML = `<div><h1>Alderwick</h1><p>A small town with thin walls.</p><nav>${b('new', 'home', 'New game', 'Choose who to be')}${b('load', 'save', 'Saved games')}${b('replay', 'eye', 'Watch a scene', 'Short days that always go the same way')}${b('settings', 'gear', 'Settings')}</nav></div>`;
-    void ui.saves.last().then(s => { if (s && this.on) { this.box.querySelector('nav')!.insertAdjacentHTML('afterbegin', b('go', 'play', 'Continue', esc(s.note))); this.box.querySelector<HTMLElement>('nav button')!.focus(); } });
-    this.box.onclick = async e => { const k = (e.target as HTMLElement).closest<HTMLElement>('[data-k]')?.dataset.k; if (k === 'go') { const s = await ui.saves.last(); if (s) { await ui.saves.load(s.id); } } if (k === 'new') this.choose(); if (k === 'load') void ui.saves.openDialog(); if (k === 'replay') pickReplay(ui); if (k === 'settings') ui.act('gear'); };
+    const nav = this.box.querySelector('nav')!; nav.style.visibility = 'hidden'; // Continue comes on top: nothing moves under the pointer
+    void Promise.race([ui.saves.last(), new Promise<undefined>(r => setTimeout(r, 1500))]).then(s => { nav.style.visibility = ''; this.box.querySelector('button')?.focus(); if (s && this.on) { this.box.querySelector('nav')!.insertAdjacentHTML('afterbegin', b('go', 'play', 'Continue', esc(s.note))); this.box.querySelector<HTMLElement>('nav button')!.focus(); } });
+    this.box.onclick = async e => { const k = (e.target as HTMLElement).closest<HTMLElement>('[data-k]')?.dataset.k; if (k === 'go') { const g = this.box.querySelector('[data-k=go] span'); if (g) g.textContent = 'Opening the door...'; await new Promise(r => setTimeout(r, 30)); const s = await ui.saves.last(); if (s) { await ui.saves.load(s.id); } } if (k === 'new') this.choose(); if (k === 'load') void ui.saves.openDialog(); if (k === 'replay') pickReplay(ui); if (k === 'settings') ui.act('gear'); };
   }
   /** A new game: one of the families of the town, or one's own. */
   private choose() {

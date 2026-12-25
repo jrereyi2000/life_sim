@@ -66,6 +66,8 @@ export class Creator {
     if (from?.length) { d.appearance = this.dress(this.cast.inheritAppearance(from[0].appearance, (from[1] ?? this.fresh('adult')).appearance, this.rng, d.pronoun === 'he' ? 'm' : d.pronoun === 'she' ? 'f' : undefined)); d.last = from[0].last; }
     this.plan.people.push(d); this.plan.cur = this.plan.people.length - 1; return d;
   }
+  /** A small one without ties is taken for the child of the first grown-up and their partner; the Family page can say otherwise. */
+  private belong(d: Draft) { if (!YOUNG.includes(d.stage) || this.plan.ties.some(t => t.a === d.id || t.b === d.id)) return; const a = this.plan.people.find(q => q !== d && GROWN.includes(q.stage)); if (!a) return; this.setTie(a.id, d.id, 'parent'); const b = this.partner(a); if (b) this.setTie(b.id, d.id, 'parent'); for (const q of this.plan.people) if (q !== d && this.tie(a.id, q.id)?.kind === 'parent' && this.tie(a.id, q.id)!.a === a.id) this.setTie(q.id, d.id, 'sibling'); }
   private limitOf(stage: string) { return this.limit.get(stage) ?? 3; }
   private trim(d: Draft) { d.traits = d.traits.slice(0, this.limitOf(d.stage)); if (YOUNG.includes(d.stage) && d.stage !== 'teen') { d.appearance.beard = 'none'; d.appearance.makeup = 0; } if (YOUNG.includes(d.stage)) this.plan.ties = this.plan.ties.filter(t => !(['married', 'dating'].includes(t.kind) || t.kind === 'parent' && t.a === d.id) || t.a !== d.id && t.b !== d.id); }
 
@@ -188,7 +190,7 @@ export class Creator {
     if (x.pick) { this.plan.cur = Number(x.pick); this.was = JSON.stringify(this.plan); this.draw(); st.act('wave'); }
     if (x.away) { const q = this.plan.people[Number(x.away)]; this.plan.people.splice(Number(x.away), 1); this.plan.ties = this.plan.ties.filter(t => t.a !== q.id && t.b !== q.id); this.plan.cur = Math.min(this.plan.cur, this.plan.people.length - 1); this.commit(); }
     if (x.group) { this.group = x.group; this.draw(); } if (x.occasion) { this.occasion = x.occasion; this.draw(); }
-    if (x.p) { const [k, v] = x.p.split('='); if (k === 'pronoun') { d.pronoun = v; } else if (k === 'stage') { d.stage = v; this.trim(d); } else d.appearance[k] = v; if (k === 'walk') st.walk = true; this.commit(); }
+    if (x.p) { const [k, v] = x.p.split('='); if (k === 'pronoun') { d.pronoun = v; } else if (k === 'stage') { d.stage = v; this.trim(d); this.belong(d); } else d.appearance[k] = v; if (k === 'walk') st.walk = true; this.commit(); }
     if (x.v) { const [k, v] = x.v.split('='); this.put(k, k === 'pattern' ? Number(v) : v === 'none' && ['glasses', 'hat'].includes(k) ? undefined : v); this.commit(); }
     if (x.c && b!.tagName === 'BUTTON') { const [k, v] = x.c.split('='); this.colour(k, v); this.commit(); }
     if (x.trait) { const i = d.traits.indexOf(x.trait); if (i >= 0) d.traits.splice(i, 1); else if (d.traits.length < this.limitOf(d.stage)) d.traits.push(x.trait); this.commit(); }
