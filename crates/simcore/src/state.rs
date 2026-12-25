@@ -32,13 +32,15 @@ pub struct Settings {
     pub ghosts: bool,
     /// The household the player looks after.
     pub active: u32,
+    /// The played household marries, moves, takes jobs and has children without asking.
+    pub free_life_choices: bool,
 }
 fn yes() -> bool {
     true
 }
 impl Default for Settings {
     fn default() -> Self {
-        Settings { autonomy: 2, lifespan: "normal".into(), death: true, neighbours: true, ageing: 1.0, fires: true, ghosts: true, active: 0 }
+        Settings { autonomy: 2, lifespan: "normal".into(), death: true, neighbours: true, ageing: 1.0, fires: true, ghosts: true, active: 0, free_life_choices: false }
     }
 }
 
@@ -74,6 +76,9 @@ pub struct Household {
     /// Groceries in the house, in money's worth; cooking uses them before it costs anything.
     #[serde(default)]
     pub pantry: i32,
+    /// At the guest house, paying by the night.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lodging: bool,
     /// Furniture they wanted but found no place for, and when to look again.
     #[serde(default)]
     pub no_room: Vec<(ObjKey, u32)>,
@@ -118,6 +123,9 @@ pub struct Rel {
     pub last: u32,
     pub bond: Bond,
     pub kissed: bool,
+    /// When they became what they are to each other; 0 = before the story began.
+    #[serde(default)]
+    pub bond_since: u32,
     #[serde(default)]
     pub feelings: Vec<Feeling>,
     /// Socials used lately: which, when, how often in a row.
@@ -161,6 +169,9 @@ pub struct Conv {
     pub tone: [f32; 7],
     pub landed: bool,
     pub ends: u32,
+    /// The line being said was asked for by the player.
+    #[serde(default)]
+    pub ordered: bool,
 }
 impl HasId for Conv {
     fn id(&self) -> u32 {
@@ -274,6 +285,11 @@ pub struct World {
     /// Funerals to come: tick, grave, who.
     #[serde(default)]
     pub rites: Vec<(u32, u32, u32)>,
+    /// Questions waiting for the player, and what was asked lately: kind, who, other, until.
+    #[serde(default)]
+    pub decisions: Vec<crate::decide::Decision>,
+    #[serde(default)]
+    pub asked: Vec<(String, u32, u32, u32)>,
     pub count: Counters,
 
     #[serde(skip)]

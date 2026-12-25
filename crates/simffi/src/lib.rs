@@ -172,7 +172,7 @@ pub unsafe extern "C" fn aw_events(h: *mut AwSim) -> i32 {
 /// `h` must be a live handle.
 #[no_mangle]
 pub unsafe extern "C" fn aw_save(h: *mut AwSim) -> i32 {
-    ask(h, |s| Ok(s.save()))
+    ask(h, |s| s.save_checked())
 }
 /// # Safety
 /// `h` must be a live handle.

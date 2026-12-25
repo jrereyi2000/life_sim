@@ -108,6 +108,8 @@ impl World {
                 rel.is_some_and(|r| matches!(r.bond, Bond::Dating | Bond::Engaged | Bond::Married)) == *is
             }
             CondKind::Married { is } => rel.is_some_and(|r| r.bond == Bond::Married) == *is,
+            CondKind::Engaged { is } => rel.is_some_and(|r| r.bond == Bond::Engaged) == *is,
+            CondKind::BondDays { min } => rel.is_some_and(|r| r.bond_since == 0 || (self.tick - r.bond_since) as f32 >= *min * TICKS_PER_DAY as f32),
             CondKind::Single { is } => (p.partner == 0) == *is,
             CondKind::CouldLove { is } => other.is_some_and(|o| self.could_love(pid, o.id)) == *is,
             CondKind::SameHome { is } => other.is_some_and(|o| o.home == p.home) == *is,
@@ -152,7 +154,10 @@ impl World {
                     format!("Only for the {}", names(any))
                 }
             }
-            CondKind::Hour { from, to } => format!("Only between {:02}:00 and {:02}:00", from, to),
+            CondKind::Hour { from, to } => {
+                let clock = |h: f32| format!("{:02}:{:02}", h as u32, (h.fract() * 60.0).round() as u32);
+                format!("Only between {} and {}", clock(*from), clock(*to))
+            }
             CondKind::Season { any } => format!("Only in {}", any.join(" or ")),
             CondKind::Money { min, .. } => format!("Costs {}", *min as i32),
             CondKind::Mood { any, .. } => format!(
@@ -203,6 +208,13 @@ impl World {
             CondKind::Partner { .. } => "They are together already".into(),
             CondKind::Married { is: true } => "They are not married".into(),
             CondKind::Married { .. } => "They are married already".into(),
+            CondKind::Engaged { is: true } => "They are not engaged".into(),
+            CondKind::Engaged { .. } => "They are engaged already".into(),
+            CondKind::BondDays { min } => {
+                let had = self.rel(pid, t.id()).map(|r| (self.tick - r.bond_since) as f32 / TICKS_PER_DAY as f32).unwrap_or(0.0);
+                let left = (min - had).max(0.0).ceil();
+                format!("Too soon: give it {} more", if left <= 1.0 { "a day".into() } else { format!("{left:.0} days") })
+            }
             CondKind::Single { is: true } => format!("{} is with somebody", p.first),
             CondKind::Single { .. } => format!("{} is single", p.first),
             CondKind::CouldLove { .. } => "That is not on the cards for these two".into(),

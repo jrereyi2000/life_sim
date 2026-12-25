@@ -79,6 +79,7 @@ Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, docs/SOAK.md, tools/tow
 ## Rules after the reviews (docs/reviews)
 Owner: crates/**, data/**, docs/API.md, CONTENT.md, SOAK.md, tools/town/**. Brief: 7 items. One test per finding in crates/simcli/src/fix_tests.rs.
 - [x] 1 small ones are carried (small.rs; API.md "Small ones")
-- [ ] 2 major findings M1-M5   - [ ] 3 medium D1-D10 and play items 5 6 9 10 14 15 16
+- [x] 2 major findings M1-M4 (sane.rs, lodge.rs, decide.rs, job.rs `strike`), D1 D3 D4 D5 D6 (M5 = item 4)
+- [ ] 3 medium D1-D10 and play items 5 6 9 10 14 15 16
 - [ ] 4 playing beats watching (tuning)   - [ ] 5 writing   - [ ] 6 fuzz, replays, soaks, CONTENT.md   - [ ] 7 leftovers of PARITY.md
 - Replays are out of date until item 6 (test `replays_play_the_same` fails on purpose).

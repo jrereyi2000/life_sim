@@ -101,6 +101,9 @@ pub enum CondKind {
     Family { is: bool },
     Partner { is: bool },
     Married { is: bool },
+    Engaged { is: bool },
+    /// Days since they became what they are to each other (a couple, engaged).
+    BondDays { min: f32 },
     Single { is: bool },
     /// Both grown up, not related, and open to someone like the other.
     CouldLove { is: bool },

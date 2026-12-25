@@ -279,6 +279,9 @@ impl World {
                 s += urgency(q.needs[n.i()]) * gain / 60.0 * k;
             }
         }
+        if it.id == "find_job" && self.guarded(p.id) && self.asked_lately("job", p.id, 0) {
+            return 0.0;
+        }
         let like = p.like[it.activity.i()];
         let mut x = s * (0.55 + 0.45 * like.min(2.5));
         if m.level >= 2 {
@@ -289,6 +292,10 @@ impl World {
         }
         if it.activity == d.activity("visit") && (p.party != 0 || self.expected(self.home_lot(p.id)) || self.party_at(self.home_lot(p.id)).is_some()) {
             // Somebody is on their way here.
+            return 0.0;
+        }
+        if Some(act) == d.k.go_out && self.people.iter().any(|q| q.guest.as_ref().is_some_and(|g| g.host == p.id && g.state < 2)) {
+            // One does not go out on somebody one has asked round.
             return 0.0;
         }
         if (it.activity == d.activity("visit") || Some(act) == d.k.go_out) && self.party_soon(p.id, 2_700, 1_500) {

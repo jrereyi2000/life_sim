@@ -425,10 +425,15 @@ impl World {
         }
         // Whoever moves out last brings the savings along.
         let last = self.homes.get(old).is_some_and(|h| h.members.is_empty());
+        if last && self.settings.active == old {
+            // The player stays with their people.
+            self.settings.active = home;
+            self.event(json!({"t": self.tick, "k": "active", "home": home}));
+        }
         if last {
             let funds = self.homes.get(old).unwrap().funds;
             if funds > 0 {
-                self.homes.get_mut(old).unwrap().funds = 0;
+                self.money(old, -funds, "taken along");
                 self.money(home, funds, "savings brought along");
             }
         }
@@ -449,16 +454,28 @@ impl World {
         if ha == hb {
             return;
         }
+        if self.guarded(a) || self.guarded(b) {
+            self.ask_where(d, a, b);
+            return;
+        }
         let size = |w: &World, h: u32| w.homes.get(h).map(|h| h.members.len()).unwrap_or(0);
         let (stay, go) = if size(self, ha) >= size(self, hb) { (a, b) } else { (b, a) };
+        let _ = self.join_home(d, go, stay);
+    }
+
+    /// `go` moves in with `stay`, bringing their own children.
+    pub fn join_home(&mut self, d: &Defs, go: u32, stay: u32) -> Result<(), String> {
         let (to, from) = (self.p(stay).home, self.p(go).home);
+        if to == from {
+            return Err("They live together already".into());
+        }
         let kids: Vec<u32> = self
             .homes
             .get(from)
             .map(|h| h.members.iter().copied().filter(|m| self.p(*m).parents.contains(&go) && !self.p(*m).stage.grown()).collect())
             .unwrap_or_default();
-        if size(self, to) + 1 + kids.len() > 8 {
-            return;
+        if self.homes.get(to).is_none_or(|h| h.members.len() + 1 + kids.len() > 8) {
+            return Err("The house is full: eight is the most".into());
         }
         self.move_person(d, go, to);
         for k in kids {
@@ -466,5 +483,6 @@ impl World {
         }
         let (n, m) = (self.p(go).first.clone(), self.p(stay).first.clone());
         self.notice("family", go, format!("{n} has moved in with {m}."));
+        Ok(())
     }
 }

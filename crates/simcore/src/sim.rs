@@ -45,9 +45,15 @@ impl Sim {
         // Things that no longer exist in the data are dropped, not fatal.
         take_missing();
         w.mend(&d);
+        if let Some(why) = w.nonsense() {
+            return Err(format!("the save file is damaged: {why}"));
+        }
         w.rebuild(&d);
         for id in w.people.iter().map(|p| p.id).collect::<Vec<_>>() {
             w.refresh_person(&d, id);
+        }
+        for id in w.people.iter().filter(|p| !p.dead && !p.out && w.lodging(p.id)).map(|p| p.id).collect::<Vec<_>>() {
+            w.lodge(&d, id);
         }
         w.listen = true;
         Ok(Sim { d, w, fresh: true })
@@ -63,7 +69,9 @@ impl Sim {
         let d = self.d.clone();
         with_names(&d.names, || {
             take_missing();
-            let c: Command = serde_json::from_str(json).map_err(|e| format!("bad command: {e}"))?;
+            let v: Value = serde_json::from_str(json).map_err(|e| format!("bad command: {e}"))?;
+            crate::sane::check(&v)?;
+            let c: Command = serde_json::from_value(v).map_err(|e| format!("bad command: {e}"))?;
             if let Some(m) = take_missing().first() {
                 return Err(m.clone());
             }
@@ -74,6 +82,7 @@ impl Sim {
     pub fn query(&mut self, json: &str) -> Result<Value, String> {
         let d = self.d.clone();
         let q: Value = serde_json::from_str(json).map_err(|e| format!("bad query: {e}"))?;
+        crate::sane::check(&q)?;
         with_names(&d.names, || {
             take_missing();
             self.w.answer(&d, &q)
@@ -88,6 +97,14 @@ impl Sim {
 
     pub fn events(&mut self) -> Vec<Value> {
         std::mem::take(&mut self.w.events)
+    }
+
+    /// A save worth keeping: refused when the world holds something that cannot be true, so a good file is never overwritten with a bad one.
+    pub fn save_checked(&self) -> Result<String, String> {
+        match self.w.nonsense() {
+            Some(why) => Err(format!("The game cannot be saved: {why}")),
+            None => Ok(self.save()),
+        }
     }
 
     pub fn save(&self) -> String {

@@ -199,7 +199,9 @@ impl World {
     }
 
     fn set_bond(&mut self, a: u32, b: u32, bond: Bond) {
-        self.rel_mut(a, b).bond = bond;
+        let t = self.tick;
+        let r = self.rel_mut(a, b);
+        (r.bond, r.bond_since) = (bond, t);
         let on = matches!(bond, Bond::Dating | Bond::Engaged | Bond::Married);
         self.pm(a).partner = if on { b } else { 0 };
         self.pm(b).partner = if on { a } else { 0 };

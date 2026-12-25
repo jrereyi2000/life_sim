@@ -13,7 +13,14 @@ pub struct Undo {
     home: u32,
     /// What the edit cost (negative: what it brought in).
     spent: i32,
+    /// When it was made: an hour later things count as used.
+    t: u32,
+    why: String,
+    /// Paintings that hung here.
+    works: Vec<crate::works::Work>,
 }
+/// Undo gives everything back for one game hour (any time while the game is paused).
+pub const UNDO_TICKS: u32 = 600;
 
 const WALL_COST: i32 = 70;
 const UNDO_MAX: usize = 60;
@@ -48,6 +55,9 @@ impl World {
             objects: self.objects.iter().filter(|o| o.lot == lot).cloned().collect(),
             home: h.map(|h| h.id).unwrap_or(0),
             spent: 0,
+            t: self.tick,
+            why: String::new(),
+            works: self.works.iter().filter(|w| w.object != 0 && self.objects.get(w.object).is_some_and(|o| o.lot == lot)).cloned().collect(),
         })
     }
 
@@ -65,6 +75,7 @@ impl World {
                     self.money(u.home, -cost, why);
                 }
                 u.spent = cost;
+                u.why = why.into();
                 self.undo.push(u);
                 if self.undo.len() > UNDO_MAX {
                     self.undo.remove(0);
@@ -96,16 +107,42 @@ impl World {
             self.objects.insert(o);
         }
         self.lots.insert(u.lot);
+        for w in u.works {
+            self.works.insert(w);
+        }
+    }
+
+    /// Something changed on this lot in another way: older edits can no longer be taken back cleanly.
+    pub fn forget_edits(&mut self, lot: u32) {
+        self.undo.retain(|u| u.lot.id != lot);
+        self.redo.retain(|u| u.lot.id != lot);
+    }
+
+    /// Steps that can still be taken back, and taken again.
+    pub fn undo_steps(&self) -> (usize, usize) {
+        let fresh = |l: &[Undo]| l.iter().rev().take_while(|u| self.tick - u.t <= UNDO_TICKS).count();
+        (fresh(&self.undo), fresh(&self.redo))
     }
 
     pub fn step_back(&mut self, d: &Defs, redo: bool) -> Result<(), String> {
-        let u = if redo { self.redo.pop() } else { self.undo.pop() };
-        let u = u.ok_or(if redo { "Nothing to redo" } else { "Nothing to undo" })?;
-        let lot = u.lot.id;
+        let (past, next) = self.undo_steps();
+        if redo && next == 0 || !redo && past == 0 {
+            let late = !if redo { self.redo.is_empty() } else { self.undo.is_empty() };
+            return Err(if late { "That was too long ago: things have been used since".into() } else if redo { "Nothing to redo".into() } else { "Nothing to undo".into() });
+        }
+        let list = if redo { &self.redo } else { &self.undo };
+        let u = list.last().unwrap();
+        let (lot, home, t) = (u.lot.id, u.home, u.t);
+        let (gain, why) = (if redo { -u.spent } else { u.spent }, format!("{}: {}", if redo { "again" } else { "undone" }, u.why));
+        if self.homes.get(home).is_some_and(|h| h.funds + gain < 0) {
+            return Err(format!("That would cost {}, and there is only {}", -gain, self.homes.get(home).unwrap().funds));
+        }
         let mut now = self.before(lot)?;
-        now.spent = u.spent;
-        if let Some(h) = self.homes.get_mut(u.home) {
-            h.funds += if redo { -u.spent } else { u.spent };
+        let u = if redo { self.redo.pop() } else { self.undo.pop() }.unwrap();
+        (now.spent, now.t, now.home) = (u.spent, t, home);
+        now.why = u.why.clone();
+        if gain != 0 {
+            self.money(home, gain, &why);
         }
         self.put_back(u);
         if redo {
@@ -397,6 +434,11 @@ impl World {
         }
         for g in &gone {
             self.objects.remove(*g);
+            // A picture is sold once: the work goes with it.
+            if let Some(w) = self.works.iter_mut().find(|w| w.object == *g) {
+                let pay = if *g == id { back } else { 0 };
+                (w.fate, w.object, w.earned) = (crate::works::Fate::Sold, 0, w.earned + pay);
+            }
         }
         Ok((-back, gone))
     }
@@ -492,8 +534,12 @@ impl World {
                 w.l == o.level && crate::nav::seg_dist(q, a, b) < 0.15
             });
             if !holds {
-                back += self.sell_price(d, o);
+                let price = self.sell_price(d, o);
+                back += price;
                 self.objects.remove(id);
+                if let Some(w) = self.works.iter_mut().find(|w| w.object == id) {
+                    (w.fate, w.object, w.earned) = (crate::works::Fate::Sold, 0, w.earned + price);
+                }
             }
         }
         back

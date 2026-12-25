@@ -64,6 +64,7 @@ impl World {
                 }
                 _ => {}
             }
+            self.stale_decisions();
             self.mishaps(d);
             self.ghost_hour(d);
             self.hour_items(d);
@@ -73,6 +74,7 @@ impl World {
             }
             if t % TICKS_PER_DAY == 6 * TICKS_PER_HOUR {
                 self.day_money(d);
+                self.day_lodging(d);
                 self.day_bonds(d);
                 self.day_works(d);
                 self.day_life(d);

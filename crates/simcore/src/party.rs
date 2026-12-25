@@ -636,7 +636,7 @@ impl World {
                 let (dream_dinner, dream_house, dream_date) = (dream("dinner_party"), dream("house_party"), dream("date"));
                 let r = self.rng.f();
                 let engaged = partner != 0 && self.rel(host, partner).is_some_and(|r| r.bond == Bond::Engaged);
-                let (kind, at) = if engaged && r < if weekend { 0.6 } else { 0.25 } {
+                let (kind, at) = if engaged && !self.guarded(partner) && r < if weekend { 0.6 } else { 0.25 } {
                     ("wedding", 13.0)
                 } else if cake && r < 0.6 {
                     ("birthday", 17.0)

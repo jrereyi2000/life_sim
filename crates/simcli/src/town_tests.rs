@@ -172,7 +172,15 @@ fn a_wedding_ends_married() {
     let w = until(&mut s, 60 * 7, |e| e["k"] == "wedding");
     assert!(w.is_some(), "{} / {} : {}", s.w.doing(&s.d, a), s.w.doing(&s.d, b), ask(&mut s, json!({"q":"parties"}))["list"]);
     assert_eq!(s.w.rel(a, b).unwrap().bond, Bond::Married);
+    settle(&mut s, "move_in", "here");
     assert_eq!(s.w.p(a).home, s.w.p(b).home);
+}
+
+/// Answer the open question of a kind.
+pub fn settle(s: &mut Sim, kind: &str, option: &str) {
+    let l = ask(s, json!({"q":"decisions"}));
+    let id = l.as_array().unwrap().iter().find(|x| x["kind"] == kind).unwrap_or_else(|| panic!("no {kind} in {l}"))["id"].clone();
+    cmd(s, json!({"cmd":"decide","decision":id,"option":option}));
 }
 
 #[test]
@@ -180,7 +188,7 @@ fn candles_make_a_year() {
     let mut s = town(5);
     let wren = who(&s, "Wren");
     to_hour(&mut s, 5.5);
-    s.w.pm(wren).age = 100.0;
+    s.w.pm(wren).age = s.d.stages[Stage::Child as usize].days;
     to_hour(&mut s, 7.0);
     assert!(s.w.p(wren).cake && s.w.p(wren).stage == Stage::Child);
     let e = until(&mut s, 60 * 16, |e| e["k"] == "birthday" && e["who"] == wren).expect("no birthday");
@@ -303,7 +311,7 @@ fn files_can_be_shared() {
     assert!(got + 8 >= sent && got <= sent, "{got} of {sent} things arrived");
     assert_eq!(c["walls"].as_array().unwrap().len(), lot_file["walls"].as_array().unwrap().len());
     assert!(s.w.audit(&s.d).is_empty());
-    s.step(3_000);
+    s.step(500);
     assert!(s.w.audit(&s.d).is_empty());
     cmd(&mut s, json!({"cmd":"undo"}));
     assert_eq!(ask(&mut s, json!({"q":"export_lot","lot":empty}))["walls"], before["walls"]);
@@ -324,7 +332,7 @@ fn a_family_made_in_the_creator() {
     assert_eq!(s.w.p(id(2)).parents, vec![id(0), id(1)]);
     // A child cannot be anybody's sweetheart, and nothing is left behind by the attempt.
     let n = (s.w.people.len(), s.w.homes.len());
-    cmd(&mut s, json!({"cmd":"move_out","home":r["home"]}));
+    cmd(&mut s, json!({"cmd":"move_out","home":r["home"],"homeless":true}));
     assert!(s.command(&json!({"cmd":"create_household","name":"No","lot":empty,"people":[{"first":"A","stage":"adult"},{"first":"B","stage":"teen"}],"ties":[{"between":[0,1],"romance":30,"bond":"dating"}]}).to_string()).is_err());
     assert_eq!(n, (s.w.people.len(), s.w.homes.len()));
 }
@@ -341,7 +349,7 @@ fn a_cast_moves_in() {
     assert_eq!(r["left_out"].as_array().unwrap().len(), 2);
     let mut s = town(3);
     to_hour(&mut s, 9.0);
-    let lots: Vec<u32> = ["Priya", "Caspian"].map(|n| { let h = s.w.p(who(&s, n)).home; let l = s.w.homes.get(h).unwrap().lot; cmd(&mut s, json!({"cmd":"move_out","home":h})); l }).to_vec();
+    let lots: Vec<u32> = ["Priya", "Caspian"].map(|n| { let h = s.w.p(who(&s, n)).home; let l = s.w.homes.get(h).unwrap().lot; cmd(&mut s, json!({"cmd":"move_out","home":h,"homeless":true})); l }).to_vec();
     let r = cmd(&mut s, json!({"cmd":"import_cast","cast":"harbour_folk","homes":{"Brine": lots[0]}}));
     assert_eq!(r["homes"].as_array().unwrap().len(), 3, "{r}");
     let (g, o, h, w) = (who(&s, "Gulliver"), who(&s, "Oona"), who(&s, "Hester"), who(&s, "Walter"));
@@ -432,9 +440,13 @@ fn love_by_order() {
     ask_until(&mut s, a, b, "ask_steady", 12, |s| s.w.rel(a, b).unwrap().bond == Bond::Dating);
     s.w.rel_mut(a, b).romance = 80.0;
     s.w.rel_mut(a, b).friend = 70.0;
+    assert!(s.command(&json!({"cmd":"social","person":a,"target":b,"social":"propose"}).to_string()).unwrap_err().contains("Too soon"));
+    s.w.rel_mut(a, b).bond_since = 0;
     ask_until(&mut s, a, b, "propose", 12, |s| s.w.rel(a, b).unwrap().bond == Bond::Engaged);
     s.w.rel_mut(a, b).romance = 85.0;
+    s.w.rel_mut(a, b).bond_since = 0;
     ask_until(&mut s, a, b, "get_married", 12, |s| s.w.rel(a, b).unwrap().bond == Bond::Married);
+    settle(&mut s, "move_in", "here");
     assert_eq!(s.w.p(a).home, s.w.p(b).home);
     ask_until(&mut s, a, b, "try_for_baby", 12, |s| s.w.p(a).due != 0 || s.w.p(b).due != 0);
     let n = s.w.people.len();

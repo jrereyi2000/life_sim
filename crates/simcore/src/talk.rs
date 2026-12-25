@@ -457,6 +457,7 @@ impl World {
         c.to = to;
         c.social = social;
         c.landed = landed;
+        c.ordered = ordered;
         c.turns += 1;
         if !s.pair.is_empty() && landed && self.begin_pair(d, id, me, to, &s.pair) {
             let c = self.convs.get_mut(id).unwrap();
@@ -609,6 +610,27 @@ impl World {
 
     /// Consequences of a social action, spoken or acted out.
     pub fn apply_social(&mut self, d: &Defs, conv: u32, me: u32, to: u32, s: SocialKey, landed: bool) {
+        let def = &d.socials[s.i()];
+        let ordered = self.convs.get(conv).is_some_and(|c| c.ordered);
+        if self.defer(d, &def.event, me, to, ordered) {
+            // The answer is the player's; until then, a deep breath.
+            let t = self.tick;
+            let l = d.texts.get("let_me_think").cloned().unwrap_or_default();
+            if let Some(l) = self.rng.pick(&l).cloned() {
+                let text = self.fill(d, to, me, &l);
+                self.event(json!({"t": t, "k": "say", "who": to, "to": me, "icon": "think", "text": text, "tone": def.tone, "reply": true, "social": def.id}));
+            }
+            let r = self.rel_mut(me, to);
+            r.recent.retain(|x| x.0 != s);
+            r.recent.push((s, t, 1));
+            r.last = t;
+            return;
+        }
+        self.take_effect(d, conv, me, to, s, landed);
+    }
+
+    /// What was said has happened.
+    pub fn take_effect(&mut self, d: &Defs, conv: u32, me: u32, to: u32, s: SocialKey, landed: bool) {
         let t = self.tick;
         let def = &d.socials[s.i()];
         let o = if landed { &def.good } else { &def.bad };
@@ -828,7 +850,18 @@ impl World {
             }
             w[i] = x;
         }
-        self.rng.weighted(&w).map(|i| SocialKey(i as u16))
+        let i = self.rng.weighted(&w)?;
+        if self.guarded(me) && crate::decide::LIFE.contains(&d.socials[i].event.as_str()) {
+            // Not without the player.
+            self.wish_to(&d.socials[i].event, me, to);
+            for (k, s) in d.socials.iter().enumerate() {
+                if crate::decide::LIFE.contains(&s.event.as_str()) {
+                    w[k] = 0.0;
+                }
+            }
+            return self.rng.weighted(&w).map(|i| SocialKey(i as u16));
+        }
+        Some(SocialKey(i as u16))
     }
 
     /// People who are near each other and only half busy strike up a talk without getting up.

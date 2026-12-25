@@ -85,7 +85,7 @@ Optional fields are left out, never null. Dead people are left out. There is no 
 | `pair` | id, a, b, anim | |
 | `recipe` `served` `burnt` | who, recipe, name, serves / name, quality, plates | |
 | `money` | home, amount, why | coin sound |
-| `hired` `work_start` `work_end` `promoted` `fired` | who + career, title, pay, bonus, performance | |
+| `hired` `work_start` `work_end` `promoted` `demoted` `fired` | who + career, title, pay, bonus, performance | |
 | `skill` | who, skill, level, unlock | |
 | `want` / `want_done` | who, id, text, sparks | |
 | `piece` `game` | who, kind, title, quality, pay / winner, loser | |
@@ -132,7 +132,7 @@ Wall: one metre on tile edge (x,z); `dir` 0 runs along x, 1 along z; `paint` = [
  "diary":[{"t":8960,"day":0,"clock":"14:56","text":"Music level 2! I can feel it.","weight":1}],
  "partner":115,"children":[116],"parents":[],"conversation":null,"pieces":[],"appearance":{}}
 ```
-`queue` entries look like `now`; `left` = minutes or null; `job` null = none; children have `"career":"school"`. `days` 0 = Monday.
+`queue` entries look like `now`; `left` = minutes or null; `job` null = none; children have `"career":"school"`. `days` 0 = Monday. `job.warnings` 0..3 = trouble: missing a shift first uses up `days_off`, then brings a warning, a fifth less pay, a demotion and the sack; five good shifts in a row take one step back. Calling off `go_to_work` (`cancel`) counts as missing it.
 
 **menu** for a click on an `object`, `item` or person (`target`): show `actions`, for people also `socials`.
 ```json
@@ -179,9 +179,15 @@ Households. `person` is the format of world files; everything but `stage` may be
 {"cmd":"random_person","stage":"adult"}
 {"cmd":"create_household","name":"Fox","lot":2,"funds":5000,"people":[{"first":"Ada","last":"Fox","pronoun":"she","stage":"adult","traits":["curious","tidy"],"skills":{"logic":2},"career":"","appearance":{}}]}
 {"cmd":"create_person","home":113,"person":{"stage":"child"}}
-{"cmd":"move_in","home":150,"lot":2}   {"cmd":"move_out","home":150}   {"cmd":"move_person","person":114,"home":150}
+{"cmd":"move_in","home":150,"lot":2}   {"cmd":"move_in","home":150,"lot":2,"swap":true}
+{"cmd":"move_out","home":150,"lot":3}   {"cmd":"move_out","home":150,"homeless":true}
+{"cmd":"move_person","person":114,"home":150}
 ```
 `random_person` answers a filled `person` to edit and send back; `create_household` answers `{"home":150,"people":[151]}` and may carry `ties` between the people of the list: `"ties":[{"between":[0,1],"friend":60,"romance":70,"bond":"married","parent":false}]` (numbers = place in `people`; bond `none` `dating` `engaged` `married` `ex`; `parent` true = the first is a parent of the second); `create_person` `{"person":152}`. Homes hold up to 8.
+
+**Moving.** `swap` = whoever lives on the lot moves to the house left behind (or to the guest house when there is none). `move_out` alone is refused: say where to (`lot`) or `"homeless":true`; the answer then holds `warning` (show it). A household without a house (`lot` 0) stays at the guest house: everybody is `out`, fed, cannot be ordered or work, costs 12 a head and night, and comes back with `move_in`. A household made with `lot` 0 waits there free of charge. Households need somebody of at least teen age, `funds` 0 to 1000000, names of at most 40 letters; a refused household leaves nothing behind.
+
+**Numbers.** Any command or query with a number out of proportion (or a text beyond 4000 letters) is refused. `aw_save` answers -1 when the world holds nonsense, so a good file is never overwritten; `aw_load` refuses such files and says what is wrong.
 
 Building and buying (money comes off the household on the lot; every one of these can be undone):
 ```json
@@ -201,9 +207,20 @@ Building and buying (money comes off the household on the lot; every one of thes
 {"cmd":"levels","lot":1,"levels":2}   {"cmd":"rename_lot","lot":1,"name":"Fern House"}
 {"cmd":"undo"}   {"cmd":"redo"}
 ```
+`undo` gives everything back for one game hour (as long as one likes while paused); after that the thing counts as used. The query `undo` counts only steps that still work. Undo and redo send `money` events and are refused when the purse cannot pay for them.
 `place` answers `{"object":260}`. Walls go between tile corners in a straight line; `rect` = [x, z, width, depth] in tiles. Material ids are in `data/surfaces.json`.
 
 Cheats and tests: `{"cmd":"debug","what":"need","person":114,"key":"food","value":20}`; what = need, skill, funds (home), moodlet, performance (job), birthday, dying, die, cake, fire (key = object id), due, friend, romance (key = other id), break (key = object id).
+
+## Decisions
+In the played household nobody marries, moves, takes or leaves a job, starts a family or ends a relationship on their own (`{"cmd":"settings","free_life_choices":true}` allows it). They ask, by event and query:
+```json
+{"t":9000,"k":"decision","id":412,"kind":"offer_propose","who":114,"other":140,"text":"Yuki is on one knee. Will Caspian marry them?",
+ "options":[{"id":"yes","text":"Yes"},{"id":"later","text":"Not yet"},{"id":"no","text":"No"}],"neutral":"later","since":9000,"until":23400}
+```
+- `{"q":"decisions"}` → the open ones, same fields. `{"cmd":"decide","decision":412,"option":"yes"}` answers. After a day the `neutral` answer counts. Event `decided` {id, option, expired?} when one is closed: take it off the screen.
+- `kind`: `offer_<x>` = somebody asks `who` (x = `go_steady` `propose` `marry` `try_baby`); `wish_<x>` = `who` would like to (also `move_in` `break_up`), "yes" makes it their next order, which needs both in one place; `move_in` = two want to live together, options `here` `there` `no`, also asked after a wedding or when an order "ask to move in" is answered with yes; `job` = options are career ids or `no`.
+- When the whole played household moves in with somebody, `settings.active` follows; event `active` {home}.
 
 ## Minds
 An outside mind (a language model or a script) may steer one person. `mind_attach` stops their own long-term choices (reflexes and urgent needs stay); ask `observe`, answer with one `mind` command; `mind_release` hands them back, optionally with a plan.

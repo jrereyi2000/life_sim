@@ -51,6 +51,7 @@ impl World {
                     .collect();
                 Ok(json!(l))
             }
+            "decisions" => Ok(json!(self.decisions.iter().map(|x| x.json()).collect::<Vec<_>>())),
             "family" => self.q_family(num("id")),
             "notices" => Ok(json!(self.notices)),
             "observe" => self.observe(d, num("person")),
@@ -73,7 +74,10 @@ impl World {
             "blueprints" => Ok(self.q_blueprints(d)),
             "export_household" => self.export_household(d, num("home")),
             "export_lot" => self.export_lot(d, num("lot")),
-            "undo" => Ok(json!({"undo": self.undo.len(), "redo": self.redo.len()})),
+            "undo" => Ok({
+                let (undo, redo) = self.undo_steps();
+                json!({"undo": undo, "redo": redo})
+            }),
             "counters" => Ok(json!(self.count)),
             other => Err(format!(
                 "There is no query \"{other}\". Known: static, world, home, person, object, menu, fit, jobs, family, notices, observe, town, venue, news, parties, contacts, casts, blueprints, export_household, export_lot, undo, counters"

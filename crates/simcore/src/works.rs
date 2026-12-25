@@ -175,6 +175,7 @@ impl World {
         self.set_state(o, "art", w.quality.round());
         let x = self.works.get_mut(id).unwrap();
         (x.fate, x.object) = (Fate::Hung, o);
+        self.forget_edits(lot);
         self.rev += 1;
         self.count.add("works_hung");
         self.event(json!({"t": self.tick, "k": "work_hung", "who": w.by, "work": id, "title": w.title, "object": o}));
@@ -185,6 +186,7 @@ impl World {
         if w.object != 0 {
             if let Some(o) = self.objects.remove(w.object) {
                 self.rebuild_lot(d, o.lot);
+                self.forget_edits(o.lot);
                 self.rev += 1;
             }
         }

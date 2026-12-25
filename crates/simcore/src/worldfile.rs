@@ -328,32 +328,57 @@ impl World {
             id,
             name: h.name.clone(),
             lot,
-            funds: h.funds,
+            funds: h.funds.clamp(0, 1_000_000),
             power: true,
             water: true,
             autonomy: 255,
             ..Default::default()
         });
-        let mut ids = vec![];
-        for x in &h.people {
-            ids.push(self.add_from_file(d, x, id)?);
+        let mut fill = || {
+            let mut ids = vec![];
+            for x in &h.people {
+                ids.push(self.add_from_file(d, x, id)?);
+            }
+            self.add_ties(&h.name, &ids, &h.ties)
+        };
+        if let Err(e) = fill() {
+            // Nothing half done: they never were here.
+            for x in self.homes.get(id).unwrap().members.clone() {
+                self.forget(x);
+            }
+            self.homes.remove(id);
+            self.rebuild(d);
+            return Err(e);
         }
-        self.add_ties(&h.name, &ids, &h.ties)?;
         Ok(id)
+    }
+
+    /// Take somebody back out who was only just added.
+    fn forget(&mut self, pid: u32) {
+        self.release_slot(pid);
+        self.people.remove(pid);
+        self.rels.retain(|r| r.a != pid && r.b != pid);
+        for h in self.homes.iter_mut() {
+            h.members.retain(|m| *m != pid);
+        }
+        self.notices.retain(|n| n.who != pid);
+        self.events.retain(|e| e["who"] != pid);
     }
 
     /// (see also `share.rs` for casts)
     pub fn add_from_file(&mut self, d: &Defs, x: &PersonFile, home: u32) -> Result<u32, String> {
-        if x.first.trim().is_empty() {
+        let first = crate::sane::name(&x.first)?;
+        let last = crate::sane::name(&x.last)?;
+        if first.is_empty() {
             return Err("a person needs a first name".into());
         }
-        let mut p = self.random_person(d, x.stage, &x.last);
-        p.first = x.first.clone();
+        let mut p = self.random_person(d, x.stage, &last);
+        p.first = first;
         if !x.pronoun.is_empty() {
             p.pronoun = x.pronoun.clone();
         }
         if x.age > 0.0 {
-            p.age = x.age;
+            p.age = x.age.min(d.stages[x.stage as usize].days.max(1.0) - 0.5);
         }
         if !x.traits.is_empty() {
             let max = d.stages[x.stage as usize].traits;
@@ -389,7 +414,11 @@ impl World {
         }
         let id = self.settle_in(d, p, home);
         if !x.career.is_none() {
-            self.hire(d, id, x.career)?;
+            if let Err(e) = self.hire(d, id, x.career) {
+                self.forget(id);
+                self.rebuild(d);
+                return Err(e);
+            }
             let top = d.careers[x.career.i()].ranks.len() - 1;
             let j = self.pm(id).job.as_mut().unwrap();
             j.rank = x.rank.min(top);

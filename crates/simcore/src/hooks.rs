@@ -64,7 +64,12 @@ impl World {
                 }
             }
             "find_job" => {
-                let choice = self.p(pid).action.as_ref().unwrap().order.choice.clone();
+                let o = &self.p(pid).action.as_ref().unwrap().order;
+                let choice = o.choice.clone();
+                if o.source != Source::Player && self.guarded(pid) {
+                    self.ask_job(d, pid);
+                    return Flow::Next;
+                }
                 let list = self.job_offers(d, pid);
                 let pick = list.iter().find(|x| d.careers[x.0.i()].id == choice).copied().or_else(|| {
                     // Chance decides a little; suitability decides more.

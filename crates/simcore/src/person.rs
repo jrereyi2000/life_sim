@@ -197,6 +197,11 @@ pub struct Job {
     /// Which of the career's shifts.
     #[serde(default)]
     pub shift: u8,
+    /// Trouble so far: 1 warned, 2 paid less, 3 demoted, then the door. Good shifts wear it off.
+    #[serde(default)]
+    pub strikes: u8,
+    #[serde(default)]
+    pub good: u8,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

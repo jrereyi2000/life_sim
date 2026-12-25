@@ -474,7 +474,7 @@ fn families_come_and_go() {
     assert!(suggestion["first"].is_string());
     let new = json!({"cmd":"create_household","name":"Fox","lot":lots[1],"people":[{"first":"Ada","last":"Fox","pronoun":"she","stage":"adult","traits":["curious","tidy"],"skills":{"logic":2}}]});
     assert!(s.command(&new.to_string()).is_err(), "the lot is taken");
-    cmd(&mut s, json!({"cmd":"move_out","home":homes[1]}));
+    cmd(&mut s, json!({"cmd":"move_out","home":homes[1],"homeless":true}));
     let r = cmd(&mut s, new);
     let (fox, ada) = (r["home"].as_u64().unwrap() as u32, r["people"][0].as_u64().unwrap() as u32);
     assert_eq!(s.w.p(ada).lot, lots[1]);

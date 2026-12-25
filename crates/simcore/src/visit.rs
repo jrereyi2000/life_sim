@@ -416,6 +416,10 @@ impl World {
             let choice = if stay { format!("{lot}+stay") } else { lot.to_string() };
             self.send(d, guest, act, choice, Source::Duty);
             // Who asks somebody round does not wander off.
+            if let Some(out) = d.k.go_out {
+                let t = self.tick;
+                self.pm(pid).avoid.push((out, 0, t + 3_000));
+            }
             if self.p(pid).mode() == Source::Auto && self.p(pid).pair == 0 && (self.p(pid).lot != mine || self.p(pid).acting() == d.act_named("go_out")) {
                 self.interrupt(d, pid);
                 let _ = self.send_to(d, pid, mine, Source::Duty);

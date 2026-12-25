@@ -42,6 +42,11 @@ impl World {
         if p.party != 0 && h < 21.0 {
             return;
         }
+        // At the guest house, or late for whatever reason: the year turns without candles.
+        if self.lodging(pid) || p.age > d.stages[p.stage as usize].days + 1.6 {
+            self.birthday(d, pid);
+            return;
+        }
         let small = p.stage.small();
         let home = p.lot != 0 && p.lot == self.home_lot(pid);
         if (17.0..20.8).contains(&h) && home && !small {
@@ -256,7 +261,7 @@ impl World {
         if heirs.is_empty() {
             heirs = self.people.iter().filter(|q| !q.dead && q.home != home && q.home != 0 && self.is_kin(pid, q.id)).map(|q| q.id).take(3).collect();
         }
-        self.homes.get_mut(home).unwrap().funds = 0;
+        self.money(home, -funds, "an inheritance passed on");
         let n = self.p(pid).name();
         if heirs.is_empty() {
             self.news("town", pid, home, format!("{n} left {funds} to the town, for the pond."));
@@ -330,8 +335,12 @@ impl World {
         let share = funds / all * people.len() as i32;
         let id = self.new_id();
         let name = if name.trim().is_empty() { self.p(first).last.clone() } else { name.trim().to_string() };
-        self.homes.get_mut(home).unwrap().funds -= share;
-        self.homes.insert(Household { id, name: name.clone(), lot, funds: share, power: true, water: true, autonomy: 255, ..Default::default() });
+        let name = crate::sane::name(&name)?;
+        self.homes.insert(Household { id, name: name.clone(), lot, funds: 0, power: true, water: true, autonomy: 255, ..Default::default() });
+        if share > 0 {
+            self.money(home, -share, &format!("a share for {}", self.p(first).first));
+            self.money(id, share, "a fair share of the savings");
+        }
         for p in people {
             self.move_person(d, *p, id);
         }

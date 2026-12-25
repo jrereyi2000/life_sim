@@ -3,7 +3,7 @@ use crate::defs::*;
 use crate::keys::*;
 use crate::person::*;
 use crate::state::*;
-use crate::worldfile::{PersonFile, TieFile};
+use crate::worldfile::{HomeFile, PersonFile, TieFile};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -56,6 +56,8 @@ pub enum Command {
     AcceptJob { person: u32, career: String },
     QuitJob { person: u32 },
     PayBills { home: u32 },
+    /// Answer a question of the query `decisions`.
+    Decide { decision: u32, option: String },
     PinWant { person: u32, want: String, pinned: bool },
     DropWant { person: u32, want: String },
     SetAmbition { person: u32, ambition: String },
@@ -70,7 +72,7 @@ pub enum Command {
     SetLooks { person: u32, #[serde(default)] appearance: Value, #[serde(default)] outfit: String, #[serde(default)] first: String, #[serde(default)] last: String },
     // Settings
     SetAutonomy { #[serde(default)] person: u32, #[serde(default)] home: u32, level: u8 },
-    Settings { #[serde(default)] autonomy: Option<u8>, #[serde(default)] lifespan: Option<String>, #[serde(default)] death: Option<bool>, #[serde(default)] neighbours: Option<bool>, #[serde(default)] active: Option<u32>, #[serde(default)] ageing: Option<f32>, #[serde(default)] fires: Option<bool>, #[serde(default)] ghosts: Option<bool> },
+    Settings { #[serde(default)] autonomy: Option<u8>, #[serde(default)] lifespan: Option<String>, #[serde(default)] death: Option<bool>, #[serde(default)] neighbours: Option<bool>, #[serde(default)] active: Option<u32>, #[serde(default)] ageing: Option<f32>, #[serde(default)] fires: Option<bool>, #[serde(default)] ghosts: Option<bool>, #[serde(default)] free_life_choices: Option<bool> },
     // Households
     CreatePerson { #[serde(default)] home: u32, person: Box<PersonIn> },
     CreateHousehold { name: String, #[serde(default)] lot: u32, #[serde(default)] funds: Option<i32>, #[serde(default)] people: Vec<PersonIn>, #[serde(default)] ties: Vec<TieIn> },
@@ -78,8 +80,10 @@ pub enum Command {
     ImportHousehold { file: Value, #[serde(default)] lot: u32 },
     ImportLot { file: Value, lot: u32 },
     RandomPerson { stage: Stage },
-    MoveIn { home: u32, lot: u32 },
-    MoveOut { home: u32 },
+    /// `swap`: whoever lives there moves to the house left behind (or to the guest house).
+    MoveIn { home: u32, lot: u32, #[serde(default)] swap: bool },
+    /// `lot` = where to; without one, only with `homeless`: true (see lodge.rs).
+    MoveOut { home: u32, #[serde(default)] lot: u32, #[serde(default)] homeless: bool },
     MovePerson { person: u32, home: u32 },
     // Building and buying
     Place { lot: u32, def: ObjKey, x: f32, z: f32, #[serde(default)] rot: u8, #[serde(default)] level: u8, #[serde(default)] swatch: String },
@@ -133,6 +137,17 @@ pub struct TieIn {
     pub parent: bool,
 }
 
+fn roof_ok(r: &Value) -> bool {
+    r.as_object().is_some_and(|m| {
+        m.iter().all(|(k, v)| match k.as_str() {
+            "pitch" => v.as_f64().is_some_and(|x| (0.0..=70.0).contains(&x)),
+            "overhang" => v.as_f64().is_some_and(|x| (0.0..=3.0).contains(&x)),
+            "color" => v.as_str().is_some_and(|c| c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit())),
+            _ => k.len() < 24 && (v.is_string() && v.as_str().unwrap().len() < 24 || v.is_number() || v.is_boolean()),
+        })
+    })
+}
+
 impl PersonIn {
     fn read(&self) -> Result<PersonFile, String> {
         take_missing();
@@ -145,6 +160,7 @@ impl PersonIn {
 }
 
 const QUEUE_MAX: usize = 8;
+const OUTFITS: [&str; 8] = ["everyday", "work", "sleep", "sport", "swim", "bath", "formal", "party"];
 
 impl World {
     pub fn alive(&self, pid: u32) -> Result<&Person, String> {
@@ -206,6 +222,9 @@ impl World {
     pub fn ask_social(&mut self, d: &Defs, pid: u32, to: u32, s: SocialKey, source: Source) -> Result<u32, String> {
         self.alive(pid)?;
         self.alive(to)?;
+        if pid == to {
+            return Err("Talking to oneself needs no help".into());
+        }
         let def = &d.socials[s.i()];
         let (p, q) = (self.p(pid), self.p(to));
         if !def.ages.contains(&p.stage) || !def.to.contains(&q.stage) {
@@ -246,16 +265,9 @@ impl World {
             if self.p(pid).conv != 0 {
                 self.leave_conv(d, pid);
             }
-            if duty && act.is_some() && act == d.act_named("go_to_work") {
-                let today = crate::clock::day(self.tick);
-                if let Some(j) = &mut self.pm(pid).job {
-                    j.last_day = today;
-                    if j.leave > 0 {
-                        j.leave -= 1;
-                    } else {
-                        j.performance -= 14.0;
-                    }
-                }
+            if duty && act.is_some() && (act == d.act_named("go_to_work") || act == d.act_named("go_to_school")) {
+                self.pm(pid).job.as_mut().map(|j| j.until = 0);
+                self.missed_shift(d, pid);
             }
             return Ok(());
         }
@@ -295,6 +307,10 @@ impl World {
                 Ok(json!({"order": self.ask_social(d, person, target, s, Source::Player)?}))
             }
             Command::Go { person, x, z, level } => {
+                let (x0, z0, x1, z1) = self.lots.iter().fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |b, l| (b.0.min(l.x), b.1.min(l.z), b.2.max(l.x + l.w as f32), b.3.max(l.z + l.d as f32)));
+                if x < x0 - 60.0 || z < z0 - 60.0 || x > x1 + 60.0 || z > z1 + 60.0 {
+                    return Err("That is far outside the town".into());
+                }
                 let act = d.act_named("go_here").ok_or("Nobody knows how to walk")?;
                 let o = Order { act, source: Source::Player, choice: format!("{x},{z},{level}"), ..Default::default() };
                 Ok(json!({"order": self.enqueue(d, person, o, false)?}))
@@ -393,6 +409,10 @@ impl World {
                 self.quit(d, person)?;
                 ok
             }
+            Command::Decide { decision, option } => {
+                self.decide(d, decision, &option)?;
+                ok
+            }
             Command::PayBills { home } => Ok(json!({"paid": self.pay_bills(d, home)?})),
             Command::PinWant { person, want, pinned } => {
                 self.alive(person)?;
@@ -425,6 +445,13 @@ impl World {
             Command::HangWork { work, at, rot, level } => Ok(json!({"object": self.hang_work(d, work, at.map(|a| (a[0], a[1], rot, level)))?})),
             Command::SetLooks { person, appearance, outfit, first, last } => {
                 self.alive(person)?;
+                let (first, last) = (crate::sane::name(&first)?, crate::sane::name(&last)?);
+                if !appearance.is_null() && !appearance.is_object() {
+                    return Err("That is not a description of somebody's looks".into());
+                }
+                if !outfit.is_empty() && !OUTFITS.contains(&outfit.as_str()) {
+                    return Err(format!("Clothes are for {}", OUTFITS.join(", ")));
+                }
                 let p = self.pm(person);
                 if !appearance.is_null() {
                     p.appearance = appearance;
@@ -452,28 +479,25 @@ impl World {
                 }
                 ok
             }
-            Command::Settings { autonomy, lifespan, death, neighbours, active, ageing, fires, ghosts } => {
+            Command::Settings { autonomy, lifespan, death, neighbours, active, ageing, fires, ghosts, free_life_choices } => {
+                if lifespan.as_ref().is_some_and(|l| !["short", "normal", "long", "off"].contains(&l.as_str())) {
+                    return Err("Lifespan is short, normal, long or off".into());
+                }
+                if active.is_some_and(|a| a != 0 && self.homes.get(a).is_none()) {
+                    return Err("There is no such household".into());
+                }
                 let s = &mut self.settings;
                 s.ageing = ageing.map(|a| a.clamp(0.0, 10.0)).unwrap_or(s.ageing);
                 s.fires = fires.unwrap_or(s.fires);
                 s.ghosts = ghosts.unwrap_or(s.ghosts);
+                s.free_life_choices = free_life_choices.unwrap_or(s.free_life_choices);
                 if let Some(a) = autonomy {
                     s.autonomy = a.min(2);
                 }
-                if let Some(l) = lifespan {
-                    if !["short", "normal", "long", "off"].contains(&l.as_str()) {
-                        return Err("Lifespan is short, normal, long or off".into());
-                    }
-                    s.lifespan = l;
-                }
+                s.lifespan = lifespan.unwrap_or(std::mem::take(&mut s.lifespan));
                 s.death = death.unwrap_or(s.death);
                 s.neighbours = neighbours.unwrap_or(s.neighbours);
-                if let Some(a) = active {
-                    if a != 0 && self.homes.get(a).is_none() {
-                        return Err("There is no such household".into());
-                    }
-                    self.settings.active = a;
-                }
+                self.settings.active = active.unwrap_or(self.settings.active);
                 ok
             }
             Command::CreatePerson { home, person } => {
@@ -484,43 +508,42 @@ impl World {
                 if self.homes.get(home).is_some_and(|h| h.members.len() >= 8) {
                     return Err("The house is full: eight is the most".into());
                 }
-                Ok(json!({"person": self.add_from_file(d, &f, home)?}))
+                let id = self.add_from_file(d, &f, home)?;
+                if self.lodging(id) {
+                    self.lodge(d, id);
+                }
+                self.rev += 1;
+                Ok(json!({"person": id}))
             }
             Command::CreateHousehold { name, lot, funds, people, ties } => {
                 if people.len() > 8 {
                     return Err("Eight people at most".into());
                 }
                 let files = people.iter().map(|p| p.read()).collect::<Result<Vec<_>, _>>()?;
+                if files.is_empty() {
+                    return Err("A household needs somebody in it".into());
+                }
+                if !files.iter().any(|f| f.stage >= Stage::Teen) {
+                    return Err("Somebody in the household has to be at least a teenager".into());
+                }
+                if funds.is_some_and(|f| !(0..=1_000_000).contains(&f)) {
+                    return Err("A household starts with between 0 and 1000000".into());
+                }
+                let mut name = crate::sane::name(&name)?;
+                if name.is_empty() {
+                    name = files.iter().map(|f| f.last.trim()).find(|l| !l.is_empty()).unwrap_or("New").to_string();
+                }
                 if lot != 0 {
                     self.vacant(lot)?;
                 }
-                let id = self.new_id();
-                let start = 20_000 + 2_000 * (files.len() as i32 - 1).max(0);
-                let f_name = name.clone();
-                self.homes.insert(Household {
-                    id,
-                    name,
-                    lot,
-                    funds: funds.unwrap_or(start),
-                    power: true,
-                    water: true,
-                    autonomy: 255,
-                    ..Default::default()
-                });
-                let mut ids = vec![];
-                for f in &files {
-                    ids.push(self.add_from_file(d, f, id)?);
-                }
-                let ties: Vec<TieFile> = ties.into_iter().map(|t| TieFile { between: t.between, friend: t.friend, romance: t.romance, bond: t.bond, parent: t.parent }).collect();
-                if let Err(e) = self.add_ties(&f_name, &ids, &ties) {
-                    // Nothing half done: they never were here.
+                let funds = funds.unwrap_or(20_000 + 2_000 * (files.len() as i32 - 1).max(0));
+                let ties = ties.into_iter().map(|t| TieFile { between: t.between, friend: t.friend, romance: t.romance, bond: t.bond, parent: t.parent }).collect();
+                let id = self.add_home(d, &HomeFile { name, funds, people: files, ties, ..Default::default() }, lot)?;
+                let ids = self.homes.get(id).unwrap().members.clone();
+                if lot == 0 {
                     for x in &ids {
-                        self.people.remove(*x);
-                        self.rels.retain(|r| r.a != *x && r.b != *x);
+                        self.lodge(d, *x);
                     }
-                    self.homes.remove(id);
-                    self.rebuild(d);
-                    return Err(e);
                 }
                 self.rev += 1;
                 Ok(json!({"home": id, "people": ids}))
@@ -537,53 +560,15 @@ impl World {
                 Ok(json!({"first": p.first, "last": p.last, "pronoun": p.pronoun, "stage": p.stage, "traits": p.traits,
                     "likes": p.likes, "turn_ons": p.turn_ons, "turn_offs": p.turn_offs, "appearance": p.appearance}))
             }
-            Command::MoveIn { home, lot } => {
-                self.vacant(lot)?;
-                let old = self.homes.get(home).ok_or("There is no such household")?.lot;
-                self.homes.get_mut(home).unwrap().lot = lot;
-                for pid in self.homes.get(home).unwrap().members.clone() {
-                    let p = self.p(pid);
-                    if p.dead || p.out {
-                        continue;
-                    }
-                    if p.lot == old || p.lot == 0 {
-                        self.interrupt(d, pid);
-                        self.leave_conv(d, pid);
-                        self.release_slot(pid);
-                        let spot = self.random_spot(lot, Some(true)).or_else(|| self.random_spot(lot, None));
-                        if let Some(x) = spot {
-                            let t = self.tick;
-                            let p = self.pm(pid);
-                            (p.lot, p.l, p.x, p.z) = (lot, x.l, x.end.x, x.end.z);
-                            p.posture = Posture::Stand;
-                            p.shift = None;
-                            p.walk = None;
-                            p.next = t + 5;
-                        }
-                        self.mark_id(pid);
-                        if self.p(pid).stage == Stage::Baby {
-                            self.bring_home(d, pid);
-                        }
-                    }
-                }
-                self.rev += 1;
-                ok
-            }
-            Command::MoveOut { home } => {
-                self.homes.get_mut(home).ok_or("There is no such household")?.lot = 0;
-                for pid in self.homes.get(home).unwrap().members.clone() {
-                    self.interrupt(d, pid);
-                    self.leave_conv(d, pid);
-                    self.release_slot(pid);
-                    let p = self.pm(pid);
-                    p.lot = 0;
-                    p.walk = None;
-                    p.shift = None;
-                    p.posture = Posture::Stand;
-                    self.mark_id(pid);
+            Command::MoveIn { home, lot, swap } => {
+                if swap {
+                    self.swap_homes(d, home, lot)?;
+                } else {
+                    self.move_into(d, home, lot)?;
                 }
                 ok
             }
+            Command::MoveOut { home, lot, homeless } => self.move_out(d, home, lot, homeless),
             Command::MovePerson { person, home } => {
                 self.alive(person)?;
                 if self.homes.get(home).ok_or("There is no such household")?.members.len() >= 8 {
@@ -656,6 +641,9 @@ impl World {
                 ok
             }
             Command::Roof { lot, roof } => {
+                if !roof_ok(&roof) {
+                    return Err("A roof has a style (gable, hip, flat ...), a pitch from 0 to 70, an overhang from 0 to 3 and a color like #8a4a3a".into());
+                }
                 self.edit(d, lot, "roof", |w| {
                     w.lots.get_mut(lot).ok_or("There is no such lot")?.roof = roof;
                     Ok((0, vec![]))
@@ -667,6 +655,10 @@ impl World {
                 ok
             }
             Command::RenameLot { lot, name } => {
+                let name = crate::sane::name(&name)?;
+                if name.is_empty() {
+                    return Err("A place needs a name".into());
+                }
                 self.lots.get_mut(lot).ok_or("There is no such lot")?.name = name;
                 self.rev += 1;
                 ok
@@ -797,9 +789,9 @@ impl World {
                 }
                 let r = self.rel_mut(pid, to);
                 if what == "friend" {
-                    r.friend = v;
+                    r.friend = v.clamp(-100.0, 100.0);
                 } else {
-                    r.romance = v;
+                    r.romance = v.clamp(-100.0, 100.0);
                 }
             }
             "break" => {

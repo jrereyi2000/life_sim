@@ -66,6 +66,8 @@ impl World {
             leave: 2,
             homework: 0.0,
             shift: shift as u8,
+            strikes: 0,
+            good: 0,
         });
         self.event(json!({"t": t, "k": "hired", "who": pid, "career": c.id, "title": c.ranks[0].title}));
         if c.kind != "school" {
@@ -145,20 +147,74 @@ impl World {
                 self.interrupt(d, pid);
             }
         } else if now >= start + 150 {
-            let j = self.pm(pid).job.as_mut().unwrap();
-            j.last_day = today;
-            if j.leave > 0 && !school {
-                j.leave -= 1;
-                let s = format!("{} missed work and used a day off.", self.p(pid).first);
-                self.notice("job", pid, s);
-                return;
-            }
-            self.pm(pid).job.as_mut().unwrap().performance -= 14.0;
-            let place = if school { "school" } else { "work" };
-            let s = format!("{} did not turn up at {place}.", self.p(pid).first);
-            self.notice("job", pid, s);
-            self.buff(d, pid, d.buff("skipped_work"), 0, "");
+            self.missed_shift(d, pid);
+        }
+    }
+
+    /// Not at work today, whatever the reason: a day off while there are any, then trouble.
+    pub fn missed_shift(&mut self, d: &Defs, pid: u32) {
+        let today = day(self.tick);
+        let first = self.p(pid).first.clone();
+        let Some(j) = self.pm(pid).job.as_mut() else { return };
+        j.last_day = today;
+        let school = d.careers[j.career.i()].kind == "school";
+        if j.leave > 0 && !school {
+            j.leave -= 1;
+            let left = j.leave;
+            self.notice("job", pid, format!("{first} stayed away from work and used a day off ({}).", if left == 0 { "that was the last one".into() } else { format!("{left} left") }));
+            return;
+        }
+        j.performance -= 14.0;
+        self.count.add("missed_shifts");
+        self.buff(d, pid, d.buff("skipped_work"), 0, "");
+        if school {
+            self.notice("job", pid, format!("{first} did not turn up at school."));
             self.judge(d, pid);
+        } else {
+            self.strike(d, pid, "did not turn up at work");
+        }
+    }
+
+    /// One more reason for the boss to frown: warning, less pay, demotion, the door.
+    fn strike(&mut self, d: &Defs, pid: u32, why: &str) {
+        let first = self.p(pid).first.clone();
+        let Some(j) = self.pm(pid).job.as_mut() else { return };
+        let c = &d.careers[j.career.i()];
+        j.strikes += 1;
+        j.good = 0;
+        let (n, rank) = (j.strikes, j.rank);
+        match n {
+            1 => {
+                j.warnings = 1;
+                self.notice("job", pid, format!("{first} {why} and got a warning. Next time it costs money."));
+                self.buff(d, pid, d.buff("told_off"), 0, "work");
+                self.write_diary(pid, 2, "Had a Conversation with the boss. The capital C was audible.".into());
+            }
+            2 => {
+                j.warnings = 2;
+                self.notice("job", pid, format!("{first} {why}: a fifth less pay until five good shifts in a row."));
+                self.buff(d, pid, d.buff("told_off"), 0, "work");
+                self.write_diary(pid, 3, "They have cut my pay. The boss drew a small pair of scissors in the air.".into());
+            }
+            3 if rank > 0 => {
+                j.rank -= 1;
+                j.warnings = 3;
+                j.performance = j.performance.max(25.0);
+                let title = c.ranks[rank - 1].title.clone();
+                self.count.add("demotions");
+                self.event(json!({"t": self.tick, "k": "demoted", "who": pid, "title": title}));
+                self.notice("job", pid, format!("{first} {why} and is {title} again. Once more and it is the door."));
+                self.write_diary(pid, 3, format!("I am {title} again. I have kept the business cards for bookmarks."));
+                self.buff(d, pid, d.buff("demoted"), 0, "");
+            }
+            _ => {
+                self.pm(pid).job = None;
+                self.count.fired += 1;
+                self.event(json!({"t": self.tick, "k": "fired", "who": pid, "career": c.id}));
+                self.notice("job", pid, format!("{first} {why} once too often and was let go by {}.", c.name));
+                self.write_diary(pid, 4, format!("They let me go. {} will have to manage without my jokes.", c.name));
+                self.buff(d, pid, d.buff("fired"), 0, "");
+            }
         }
     }
 
@@ -244,11 +300,19 @@ impl World {
 
     /// Reappear at the gate of one's home.
     pub fn come_back(&mut self, d: &Defs, pid: u32) {
+        let t = self.tick;
         if self.p(pid).stage == Stage::Baby {
             self.bring_home(d, pid);
             return;
         }
         let lot = self.home_lot(pid);
+        if self.lodging(pid) {
+            if let Some(j) = self.pm(pid).job.as_mut().filter(|j| j.until <= t) {
+                j.until = 0;
+            }
+            self.lodge(d, pid);
+            return;
+        }
         let p = self.pm(pid);
         p.out = false;
         p.outfit = "everyday".into();
@@ -265,7 +329,14 @@ impl World {
     /// Needs while away: there is a canteen, a bathroom, and people.
     pub fn out_minute(&mut self, _d: &Defs, pid: u32) {
         let t = self.tick;
+        let lodging = self.lodging(pid);
         let p = self.pm(pid);
+        if lodging {
+            for n in 0..6 {
+                p.needs[n] = p.needs[n].max(55.0);
+            }
+            return;
+        }
         p.needs[2] = p.needs[2].max(45.0);
         p.needs[5] = (p.needs[5] + 0.12).min(100.0);
         let h = hour(t);
@@ -329,12 +400,19 @@ impl World {
         for (s, l) in &r.needs {
             perf += if p.skill(*s) >= *l { 1.2 } else { 0.0 };
         }
-        let pay = (r.pay * hours + 0.5) as i32;
+        let pay = (r.pay * hours * if j.strikes >= 2 { 0.8 } else { 1.0 } + 0.5) as i32;
         let p = self.pm(pid);
         let job = p.job.as_mut().unwrap();
         job.performance = (job.performance + perf).min(100.0);
         job.until = 0;
         job.task = 0.0;
+        // Turning up and doing it properly is what makes a boss forget.
+        job.good = if perf >= 0.0 { job.good.saturating_add(1) } else { 0 };
+        if job.good >= 5 && job.strikes > 0 {
+            job.good = 0;
+            job.strikes -= 1;
+            job.warnings = job.strikes;
+        }
         if school {
             job.homework = 45.0;
         }
@@ -379,7 +457,7 @@ impl World {
                 let job = self.pm(pid).job.as_mut().unwrap();
                 job.rank += 1;
                 job.performance = 40.0;
-                job.warnings = 0;
+                (job.warnings, job.strikes, job.good) = (0, 0, 0);
                 job.leave = (job.leave + 1).min(20);
                 self.count.promotions += 1;
                 self.earn(d, pid, bonus, if school { "good marks" } else { "promotion bonus" });
@@ -395,11 +473,10 @@ impl World {
         if j.performance > 0.0 {
             return;
         }
-        let job = self.pm(pid).job.as_mut().unwrap();
-        job.warnings += 1;
-        let w = job.warnings;
-        job.performance = 22.0;
         if school {
+            let job = self.pm(pid).job.as_mut().unwrap();
+            job.performance = 22.0;
+            job.warnings += 1;
             if job.rank > 0 {
                 job.rank -= 1;
             }
@@ -407,26 +484,8 @@ impl World {
             self.buff(d, pid, d.buff("told_off"), 0, "school");
             return;
         }
-        if w < 2 {
-            self.notice("job", pid, format!("{first} got a warning at work."));
-            self.buff(d, pid, d.buff("told_off"), 0, "work");
-            self.write_diary(pid, 2, "Had a Conversation with the boss. The capital C was audible.".into());
-        } else if j.rank > 0 {
-            job.rank -= 1;
-            job.warnings = 0;
-            job.performance = 35.0;
-            let title = c.ranks[j.rank - 1].title.clone();
-            self.notice("job", pid, format!("{first} was demoted to {title}."));
-            self.write_diary(pid, 3, format!("I am {title} again. I have kept the business cards for bookmarks."));
-            self.buff(d, pid, d.buff("demoted"), 0, "");
-        } else {
-            self.pm(pid).job = None;
-            self.count.fired += 1;
-            self.event(json!({"t": self.tick, "k": "fired", "who": pid, "career": c.id}));
-            self.notice("job", pid, format!("{first} was let go by {}.", c.name));
-            self.write_diary(pid, 4, format!("They let me go. {} will have to manage without my jokes.", c.name));
-            self.buff(d, pid, d.buff("fired"), 0, "");
-        }
+        self.pm(pid).job.as_mut().unwrap().performance = 22.0;
+        self.strike(d, pid, "has not been much use lately");
     }
 
     /// Time spent on the daily task counts, and so does the kind of practice the next rank asks for.
@@ -482,15 +541,6 @@ impl World {
             Stage::Child | Stage::Teen => {}
             _ if in_school => self.pm(pid).job = None,
             _ => {}
-        }
-    }
-
-    pub fn leave_shift(&mut self, pid: u32) {
-        if let Some(j) = &mut self.pm(pid).job {
-            if j.until != 0 {
-                j.until = 0;
-                j.performance -= 8.0;
-            }
         }
     }
 }
