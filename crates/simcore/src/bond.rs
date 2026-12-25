@@ -108,19 +108,9 @@ impl World {
         let after = self.label(a, b);
         if before != after && self.kinship(a, b).is_none() {
             self.event(json!({"t": self.tick, "k": "label", "a": a, "b": b, "label": after}));
-            let (na, nb) = (self.p(a).first.clone(), self.p(b).first.clone());
-            let line = match after.as_str() {
-                "best friend" => Some("{n} is my best friend now. I am not crying, it is the onions."),
-                "good friend" => Some("I think {n} and I are proper friends."),
-                "rival" => Some("{n} and I are not on good terms."),
-                "sworn enemy" => Some("{n}. The nerve of {n}."),
-                "crush" => Some("I keep thinking about {n}. How inconvenient."),
-                _ => None,
-            };
-            if let Some(l) = line {
-                self.write_diary(a, 3, l.replace("{n}", &nb));
-                self.write_diary(b, 3, l.replace("{n}", &na));
-            }
+            let key = format!("label_{}", after.replace(' ', "_"));
+            self.note(d, a, 3, &key, b, "");
+            self.note(d, b, 3, &key, a, "");
         }
         if friend > 0.0 {
             self.want_friend(d, a, f);
@@ -226,8 +216,8 @@ impl World {
             "kiss" if landed && love => {
                 if !self.rel(a, b).is_some_and(|r| r.kissed) {
                     self.rel_mut(a, b).kissed = true;
-                    self.write_diary(a, 4, format!("I kissed {nb}. The world carried on, which seemed rude."));
-                    self.write_diary(b, 4, format!("{na} kissed me. I have replayed it eleven times."));
+                    self.note(d, a, 4, "kissed", b, "");
+                    self.note(d, b, 4, "was_kissed", a, "");
                 }
             }
             "go_steady" if landed && love => {
@@ -319,8 +309,8 @@ impl World {
         self.feel(d, b, a, d.feeling("heartbroken"), why);
         self.buff(d, a, d.buff("broke_it_off"), b, "");
         self.notice("love", a, format!("{na} and {nb} are no longer together."));
-        self.write_diary(a, 5, format!("It is over with {nb}. The flat is very quiet when you listen."));
-        self.write_diary(b, 5, format!("{na} ended it. I have eaten toast for two meals."));
+        self.note(d, a, 5, "parted", b, "");
+        self.note(d, b, 5, "was_left", a, "");
     }
 
     /// Friendships cool without contact; feelings run out. Once a day.

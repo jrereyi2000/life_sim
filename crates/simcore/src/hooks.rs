@@ -93,7 +93,7 @@ impl World {
                 }
                 self.touched.insert(obj);
                 self.buff(d, pid, d.buff("fixed_it"), 0, &name);
-                self.write_diary(pid, 2, format!("Fixed {name}. There was one screw left over. We do not talk about the screw."));
+                self.note(d, pid, 2, "fixed", 0, &name);
                 self.event(json!({"t": t, "k": "fixed", "who": pid, "object": obj}));
                 Flow::Next
             }
@@ -400,7 +400,7 @@ impl World {
                 self.alight(d, pid);
                 let pay = (hours * self.rng.range(9.0, 15.0)) as i32;
                 self.earn(d, pid, pay, "odd jobs");
-                self.write_diary(pid, 1, "Did odd jobs. The odd part was the goose.".into());
+                self.note(d, pid, 1, "odd_jobs", 0, "");
                 Flow::Next
             }
         }

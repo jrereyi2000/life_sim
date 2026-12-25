@@ -117,7 +117,7 @@ impl World {
         if burnt {
             q *= 0.3;
             self.count.burnt += 1;
-            let name = d.recipes.get(recipe.i()).map(|r| r.name.to_lowercase()).unwrap_or_default();
+            let name = d.recipes.get(recipe.i()).map(|r| crate::diary::as_dish(&r.name)).unwrap_or_default();
             self.event(json!({"t": self.tick, "k": "burnt", "who": pid}));
             self.buff(d, pid, d.buff("burnt_dinner"), 0, &name);
             self.note(d, pid, 2, "burnt", 0, &name);
@@ -186,7 +186,7 @@ impl World {
         let name = d.recipes.get(recipe.i()).map(|r| r.name.as_str()).unwrap_or("food");
         self.event(json!({"t": self.tick, "k": "served", "who": pid, "name": name, "quality": quality, "plates": n}));
         if quality >= 82.0 {
-            let name = name.to_lowercase();
+            let name = crate::diary::as_dish(name);
             self.note(d, pid, 2, "good_meal", 0, &name);
         }
         Flow::Next
@@ -354,7 +354,7 @@ impl World {
         if i.left > 0.001 {
             return false;
         }
-        let name = d.recipes.get(recipe.i()).map(|r| r.name.to_lowercase()).unwrap_or_else(|| def.name.to_lowercase());
+        let name = d.recipes.get(recipe.i()).map(|r| crate::diary::as_dish(&r.name)).unwrap_or_else(|| def.name.to_lowercase());
         if !def.moodlet.is_none() {
             self.buff(d, pid, def.moodlet, 0, &name);
         } else if filling > 0.0 {

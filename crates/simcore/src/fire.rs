@@ -155,7 +155,6 @@ impl World {
         } else {
             self.count.add("fires_put_out");
             self.buff(d, by, d.buff("hero"), 0, "");
-            self.write_diary(by, 3, "There was a fire and I put it out. I have been insufferable since.".into());
         }
     }
 }

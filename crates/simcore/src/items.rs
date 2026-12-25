@@ -239,7 +239,7 @@ impl World {
         }
         self.notice("broke", pid, format!("{name} has stopped working."));
         self.buff(d, pid, d.buff("something_broke"), 0, &name);
-        self.write_diary(pid, 1, format!("{name} broke while I was using it. I maintain it was like that already."));
+        self.note(d, pid, 1, "broke", 0, &name);
     }
 
     /// Chance (added) of tidying up after oneself.

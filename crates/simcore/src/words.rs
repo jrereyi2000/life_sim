@@ -68,6 +68,7 @@ impl World {
     }
 
     pub fn write_diary(&mut self, pid: u32, weight: u8, text: String) {
+        let text = capitals(text);
         let Some(p) = self.people.get_mut(pid) else { return };
         if p.stage <= crate::defs::Stage::Toddler || p.regular.is_some() {
             return;
@@ -104,7 +105,7 @@ impl World {
 }
 
 /// A word filled in at the start of a sentence gets its capital: "a goose walks into a bakery".
-fn capitals(s: String) -> String {
+pub fn capitals(s: String) -> String {
     let (mut out, mut start, mut dots) = (String::with_capacity(s.len()), true, 0);
     for c in s.chars() {
         if c.is_alphabetic() || c.is_numeric() {

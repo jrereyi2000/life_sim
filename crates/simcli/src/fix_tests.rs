@@ -624,3 +624,44 @@ fn love_takes_its_time() {
     assert!(days.iter().all(|d| *d >= 6), "{days:?}");
     assert!(days.iter().filter(|d| (6..=24).contains(*d)).count() >= 2, "{days:?}");
 }
+
+/// D8 and D9: diaries are written by a person, not by a log, and lines do not come back while they are still in
+/// the other one's ears.
+#[test]
+fn people_find_new_words() {
+    use std::collections::HashMap;
+    let mut s = town(41);
+    let mut heard: HashMap<(u64, u64), Vec<String>> = HashMap::new();
+    let (mut lines, mut again) = (0, 0);
+    let mut all: HashMap<String, u32> = HashMap::new();
+    for _ in 0..7 * 48 {
+        s.step(300);
+        for e in std::mem::take(&mut s.w.events) {
+            if e["k"] != "say" || e["to"].as_u64().unwrap_or(0) == 0 {
+                continue;
+            }
+            let (a, b, text) = (e["who"].as_u64().unwrap(), e["to"].as_u64().unwrap(), e["text"].as_str().unwrap().to_string());
+            assert!(!text.contains(['{', '}']) && !text.contains("somebody and"), "{text}");
+            let l = heard.entry((a.min(b), a.max(b))).or_default();
+            lines += 1;
+            again += l.iter().rev().take(12).any(|x| *x == text) as u32;
+            *all.entry(text.clone()).or_default() += 1;
+            l.push(text);
+        }
+    }
+    let most = all.iter().max_by_key(|x| x.1).unwrap();
+    println!("{lines} lines, {} different, {again} said again within twelve, most often {most:?}", all.len());
+    assert!((again as f32) < lines as f32 * 0.03, "{again} of {lines}");
+    assert!((*most.1 as f32) < lines as f32 * 0.015, "{most:?} of {lines}");
+    let mut entries: HashMap<String, u32> = HashMap::new();
+    for p in s.w.people.iter().filter(|p| p.regular.is_none()) {
+        for e in p.diary.iter().filter(|e| e.t > 0) {
+            assert!(!e.text.contains(['{', '}']) && !(0..11).any(|n| e.text.contains(&format!("level {n}"))) && !e.text.starts_with("About "), "{}", e.text);
+            assert!(e.text.starts_with(|c: char| !c.is_lowercase()), "{}", e.text);
+            *entries.entry(e.text.clone()).or_default() += 1;
+        }
+    }
+    let n: u32 = entries.values().sum();
+    println!("{n} diary entries, {} different", entries.len());
+    assert!(entries.len() as f32 > n as f32 * 0.85 && n > 60, "{} of {n}", entries.len());
+}

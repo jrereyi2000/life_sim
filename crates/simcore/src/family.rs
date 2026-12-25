@@ -239,12 +239,12 @@ impl World {
             self.buff(d, pid, d.buff("second_chance"), q, "");
             self.befriend(d, pid, q, 10.0, 0.0);
             self.notice("family", q, format!("{na} pleaded for {nb}, and was heard."));
-            self.write_diary(q, 5, format!("I saw a door, and {na} would not stop talking, so I came back."));
-            self.write_diary(pid, 5, format!("I argued with something very old about {nb}. I won on a technicality."));
+            self.note(d, q, 5, "saw_door", pid, "");
+            self.note(d, pid, 5, "pleaded", q, "");
         } else {
             x.dying = x.dying.min(t + 120);
             self.notice("danger", q, format!("{na} pleaded for {nb}. The answer was kind, but it was no."));
-            self.write_diary(pid, 5, format!("I asked for more time with {nb}. There was none to give."));
+            self.note(d, pid, 5, "pleaded_lost", q, "");
         }
         Flow::Next
     }

@@ -81,7 +81,7 @@ impl World {
         self.touched.insert(obj);
         let name = self.objects.get(obj).map(|o| d.obj(o.def).name.clone()).unwrap_or_default();
         self.count.add("upgrades");
-        self.write_diary(pid, 2, format!("{name}: {}. Nobody asked. Everybody will thank me.", u.name.to_lowercase()));
+        self.note(d, pid, 1, "upgrade", 0, &format!("{name}: {}", u.name.to_lowercase()));
         self.event(json!({"t": self.tick, "k": "upgrade", "who": pid, "object": obj, "id": u.id, "name": u.name}));
         Flow::Next
     }

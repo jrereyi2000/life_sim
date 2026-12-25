@@ -93,7 +93,7 @@ impl World {
             self.buff(d, pid, d.buff(if rare { "rare_find" } else { "new_find" }), 0, &what);
             self.write_diary(pid, if rare { 4 } else { 1 }, format!("{what}. {}", f.desc));
         } else if record {
-            self.write_diary(pid, 1, format!("{what}. My biggest yet. By tonight it will be {:.1}.", size * 2.0));
+            self.note(d, pid, 1, "record", 0, &what);
         }
         self.count.add(&format!("found_{}", f.kind));
         self.event(json!({"t": t, "k": "find", "who": pid, "id": f.id, "kind": f.kind, "name": f.name, "size": (size * 10.0).round() / 10.0, "n": n, "new": new, "rare": rare, "record": record, "worth": worth}));

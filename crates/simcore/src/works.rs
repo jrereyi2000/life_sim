@@ -82,7 +82,7 @@ impl World {
             }
         }
         self.count.add(&format!("made_{kind}"));
-        self.write_diary(pid, 2, format!("Finished a {kind}: \"{title}\". It is {}, if I may say so.", verdict(quality)));
+        self.note(d, pid, 2, if quality > 75.0 { "work_great" } else if quality > 40.0 { "work_fair" } else { "work_poor" }, 0, &format!("\"{title}\""));
         self.buff(d, pid, d.buff(if quality > 75.0 { "made_masterpiece" } else { "finished_piece" }), 0, &format!("\"{title}\""));
         self.want_made(d, pid, kind, quality);
         self.event(json!({"t": self.tick, "k": "piece", "who": pid, "work": id, "kind": kind, "title": title, "quality": quality.round(), "worth": worth}));

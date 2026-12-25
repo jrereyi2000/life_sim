@@ -135,7 +135,7 @@ impl World {
             let f = &d.fears[k.i()];
             self.buff(d, pid, d.buff("fear_beaten"), 0, &f.name.to_lowercase());
             self.count.add("fears_beaten");
-            self.write_diary(pid, 4, format!("{}? Not any more. I even hummed.", f.name));
+            self.note(d, pid, 4, "fear_over", 0, &f.name.to_lowercase());
             let first = self.p(pid).first.clone();
             self.notice("fear", pid, format!("{first} is over it: {}. 80 sparks.", f.name.to_lowercase()));
             self.event(json!({"t": self.tick, "k": "fear", "who": pid, "id": f.id, "name": f.name, "state": "over"}));

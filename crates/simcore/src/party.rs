@@ -567,33 +567,25 @@ impl World {
         self.count.add(&format!("tier_{}_{}", k.id, tier + 1));
         self.event(json!({"t": t, "k": "party", "id": id, "kind": k.id, "state": "ends", "tier": tier + 1, "score": p.score, "name": r.name}));
         self.want_party(d, p.host, &k.id, tier as u8 + 1);
-        let hn = self.p(p.host).first.clone();
         for g in &p.came {
             if self.p(*g).dead {
                 continue;
             }
             self.befriend(d, p.host, *g, r.friend, r.romance);
             self.buff(d, *g, r.moodlet, p.host, &k.name.to_lowercase());
-            let gn = self.p(*g).first.clone();
-            let line = match (k.needs.as_str(), tier) {
-                ("date", 0) => format!("Went out with {hn}. We discussed gravel. At length."),
-                ("date", 1) => format!("Went out with {hn}. It was nice. I would like more nice."),
-                ("date", _) => format!("Went out with {hn}. I walked home without touching the ground."),
-                (_, 0) => format!("Was at {hn}'s {}. There was a clock. I got to know it.", k.name.to_lowercase()),
-                (_, 1) => format!("Was at {hn}'s {}. Good company, and I found my coat again.", k.name.to_lowercase()),
-                (_, _) => format!("Was at {hn}'s {}. We will still be talking about it in spring.", k.name.to_lowercase()),
-            };
-            self.write_diary(*g, 3, line);
+            let word = ["poor", "fair", "great"][tier.min(2)];
             if k.needs == "date" {
-                let l = if tier == 0 { format!("My date with {gn} was brief and mostly about the weather.") } else { format!("My date with {gn}: {}.", r.name.to_lowercase()) };
-                self.write_diary(p.host, 3, l);
+                self.note(d, *g, 3, &format!("date_{word}"), p.host, "");
+                self.note(d, p.host, 3, &format!("date_{word}"), *g, "");
+            } else {
+                self.note(d, *g, 3, &format!("party_{word}"), p.host, &k.name.to_lowercase());
             }
         }
         for m in self.homes.get(p.home).map(|h| h.members.clone()).unwrap_or_default() {
             if m == p.host || (k.needs != "date" && self.p(m).party == id) {
                 self.buff(d, m, r.moodlet, p.came.first().copied().unwrap_or(0), &k.name.to_lowercase());
                 if k.needs != "date" {
-                    self.write_diary(m, 3, format!("We had a {}. Verdict: {}.", k.name.to_lowercase(), r.name.to_lowercase()));
+                    self.note(d, m, 3, &format!("hosted_{}", ["poor", "fair", "great"][tier.min(2)]), 0, &k.name.to_lowercase());
                 }
             }
         }

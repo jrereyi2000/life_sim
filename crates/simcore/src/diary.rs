@@ -11,6 +11,9 @@ pub struct Note {
     pub t: u32,
     pub w: u8,
     pub text: String,
+    /// Whom it is about, 0 = nobody.
+    #[serde(default)]
+    pub who: u32,
 }
 
 /// How many lines a person (diary) and a pair (talk) remember having used.
@@ -63,19 +66,27 @@ impl World {
         if l.contains("{you}") && self.people.get(who).is_none() {
             return false;
         }
-        let text = self.fill(d, pid, who, &l.replace("{what}", what));
-        self.jot(pid, w, text);
+        let text = crate::words::capitals(self.fill(d, pid, who, &l.replace("{what}", what)));
+        if w >= 4 {
+            self.enter(pid, w, text);
+        } else {
+            self.jot_about(pid, w, who, text);
+        }
         true
     }
 
     /// Keep a sentence for the evening.
     pub fn jot(&mut self, pid: u32, w: u8, text: String) {
+        self.jot_about(pid, w, 0, text);
+    }
+
+    fn jot_about(&mut self, pid: u32, w: u8, who: u32, text: String) {
         let t = self.tick;
         let Some(p) = self.people.get_mut(pid) else { return };
         if p.notes.iter().any(|n| n.text == text) {
             return;
         }
-        p.notes.push(Note { t, w, text });
+        p.notes.push(Note { t, w, text, who });
         if p.notes.len() > 16 {
             let i = (0..p.notes.len()).min_by_key(|i| (p.notes[*i].w, p.notes[*i].t)).unwrap();
             p.notes.remove(i);
@@ -100,6 +111,13 @@ impl World {
         let mut notes = std::mem::take(&mut self.pm(pid).notes);
         // The two or three things that mattered most, in the order they happened.
         notes.sort_by_key(|n| (std::cmp::Reverse(n.w), mark(&n.text)));
+        // One sentence about each person is enough, unless the day was really about them.
+        let mut seen: Vec<u32> = vec![];
+        notes.retain(|n| {
+            let twice = n.who != 0 && seen.contains(&n.who) && n.w < 3;
+            seen.push(n.who);
+            !twice
+        });
         let room = if notes.first().is_some_and(|n| n.w >= 3) { 3 } else { 2 + (r % 3 == 0) as usize };
         notes.truncate(room);
         notes.sort_by_key(|n| n.t);
@@ -178,6 +196,12 @@ impl World {
         let mine = !own.is_empty() && (dice >> 16) % 5 < 2 && own.iter().any(|l| !used.contains(&mark(l)));
         fresh(if mine || all.is_empty() { &own } else { &all }, used, PAIR, dice).unwrap_or("...").to_string()
     }
+}
+
+/// The name of a dish in the middle of a sentence: small, but Sunday stays Sunday.
+pub fn as_dish(name: &str) -> String {
+    let low = name.to_lowercase();
+    DAY_NAMES.iter().fold(low, |s, day| s.replace(&day.to_lowercase(), day))
 }
 
 /// "a dish washer", "the one who folds the chairs", "the mayor": a career title in the middle of a sentence.

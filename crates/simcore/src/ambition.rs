@@ -212,7 +212,7 @@ impl World {
             self.event(json!({"t": self.tick, "k": "ambition", "who": pid, "id": a.id, "name": a.name, "step": s.name, "tier": tier, "tiers": a.tiers.len(), "sparks": s.sparks, "done": done}));
             if !done {
                 self.buff(d, pid, d.buff("dream_step"), 0, &s.name);
-                self.write_diary(pid, 3, format!("\"{}\". That part is done. I had to sit down for a moment.", s.name));
+                self.note(d, pid, 3, "step", 0, &s.name);
                 self.notice("ambition", pid, format!("{first} is a step nearer to \"{}\": {}.", a.name, s.name));
                 continue;
             }

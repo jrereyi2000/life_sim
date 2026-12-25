@@ -400,7 +400,7 @@ impl World {
                     self.make_item(d, d.item_key("puddle"), loc, lot, pid);
                 }
                 self.buff(d, pid, d.buff("accident"), 0, "");
-                self.write_diary(pid, 2, "I did not make it to the bathroom. We will not speak of this again.".into());
+                self.note(d, pid, 2, "accident", 0, "");
                 let text = format!("{} waited too long for the bathroom.", self.p(pid).first);
                 self.notice("accident", pid, text);
                 for q in self.audience(pid, "room") {
@@ -418,7 +418,7 @@ impl World {
                     self.interrupt(d, pid);
                     let id = self.new_id();
                     self.pm(pid).queue.insert(0, Order { id, act: k, source: Source::Duty, ..Default::default() });
-                    self.write_diary(pid, 2, "I fell asleep where I stood. The floor was surprisingly fair about it.".into());
+                    self.note(d, pid, 2, "fell_asleep", 0, "");
                 }
             }
         }

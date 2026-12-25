@@ -69,7 +69,7 @@ impl World {
         let name = if name.starts_with(['a', 'e']) { format!("an {name}") } else { format!("a {name}") };
         let first = self.p(pid).first.clone();
         self.notice("birthday", pid, format!("Happy birthday, {first}! Now {name}."));
-        self.write_diary(pid, 4, format!("Birthday. I am {name} now. I checked in the mirror and it seems to be true."));
+        self.note(d, pid, 4, "birthday", 0, &name);
         self.buff(d, pid, d.buff("birthday"), 0, "");
         self.event(json!({"t": self.tick, "k": "birthday", "who": pid, "stage": next.id()}));
         self.mark_id(pid);
@@ -126,7 +126,7 @@ impl World {
         self.notice("baby", who, text);
         for x in [who, other] {
             self.buff(d, x, d.buff("expecting"), if x == who { other } else { who }, "");
-            self.write_diary(x, 5, "We are going to be parents. I have bought a very small hat.".into());
+            self.note(d, x, 5, "expecting", 0, "");
         }
     }
 
@@ -150,7 +150,7 @@ impl World {
         for x in [pid, other] {
             if x != 0 && self.people.get(x).is_some_and(|p| !p.dead) {
                 self.buff(d, x, d.buff("new_baby"), id, "");
-                self.write_diary(x, 5, format!("{baby} is here. Seven pounds of opinions."));
+                self.note(d, x, 5, "born", 0, &baby);
             }
         }
         self.event(json!({"t": self.tick, "k": "born", "who": id, "parents": [pid, other]}));
@@ -325,7 +325,7 @@ impl World {
             let kin = self.is_kin(q, pid) || q == partner;
             if kin || love > 45.0 {
                 self.feel(d, q, pid, d.feeling("grieving"), "");
-                self.write_diary(q, 5, format!("{first} is gone. I keep setting one plate too many."));
+                self.note(d, q, 5, "gone", 0, &first);
             } else if love > 10.0 {
                 self.buff(d, q, d.buff("sad_news"), pid, "");
             }

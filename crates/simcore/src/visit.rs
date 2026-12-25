@@ -144,7 +144,7 @@ impl World {
                     self.count.add("nobody_opened");
                     self.pm(pid).guest = None;
                     let name = self.homes.get(g.home).map(|h| h.name.clone()).unwrap_or_default();
-                    self.write_diary(pid, 1, format!("Rang the {name} bell for ages. Admired their door instead. Good door."));
+                    self.note(d, pid, 1, "nobody_home", 0, &name);
                     return Flow::Fail("nobody opened".into());
                 }
                 if self.p(pid).anim.as_ref().is_some_and(|a| t >= a.t0 + a.dur) {
@@ -273,7 +273,7 @@ impl World {
                 self.befriend(d, q, pid, -3.0, 0.0);
                 self.buff(d, q, d.buff("turned_away"), pid, "");
                 let n = self.p(pid).first.clone();
-                self.write_diary(q, 2, format!("{n} opened the door, looked at me, and closed it again. Efficient."));
+                self.note(d, q, 2, "turned_away", 0, &n);
             } else if self.rel(q, pid).is_none() {
                 self.rel_mut(q, pid);
                 self.event(json!({"t": t, "k": "met", "who": q, "with": pid}));
@@ -545,8 +545,8 @@ impl World {
         self.buff(d, pid, d.buff("call_home"), to, "");
         if self.rng.chance(0.4) {
             let (a, b) = (self.p(pid).first.clone(), self.p(to).first.clone());
-            self.write_diary(pid, 1, format!("Rang {b}. We said goodbye four times and then talked for another half hour."));
-            self.write_diary(to, 1, format!("{a} rang. I walked about the whole time. I think I was in the pantry at one point."));
+            self.note(d, pid, 1, "rang", 0, &b);
+            self.note(d, to, 1, "was_rung", 0, &a);
         }
         Flow::Next
     }
