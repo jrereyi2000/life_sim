@@ -88,7 +88,7 @@ export class Person3D {
     if (!deep && s.posture !== 'lie') this.legs(dt, s, c, tm, sit, footDrop, cy, sy, toLocal);
     this.twist(); T[J.eye_l * 3] = b.lt[J.eye_l * 3]; rig.fk(L, T, P, Q); this.write(); this.holding(s, name);
     // ---- level of detail and face
-    const cam = this.factory.camera; if (cam) this.dist = cam.position.distanceTo(s.pos) * ((cam as any).fov ? Math.tan((cam as any).fov * Math.PI / 360) / .4 : 1); const low = this.factory.tier === 'low', lod = this.forceLod ?? (this.dist < (low ? 3 : 5) ? 0 : this.dist < (low ? 10 : 18) ? 1 : 2); this.showLod(lod);
+    const cam = this.factory.camera; if (cam) this.dist = cam.position.distanceTo(s.pos) * ((cam as any).fov ? Math.tan((cam as any).fov * Math.PI / 360) / .4 : 1); const low = this.factory.tier === 'low', lod = this.forceLod ?? (this.dist < (low ? 1.2 : 5) ? 0 : this.dist < (low ? 10 : 18) ? 1 : 2); this.showLod(lod);
     const talk = s.talking ?? (!!s.upperClip && s.upperClip.startsWith('talk')) ; { const P = this.P, J = rig.ix, bend = (s: string) => { const t = J['thigh_' + s] * 3, k = J['calf_' + s] * 3; return 1 - (P[t + 1] - P[k + 1]) / (Math.hypot(P[t] - P[k], P[t + 1] - P[k + 1], P[t + 2] - P[k + 2]) || 1); }; this.face.sit = ss(.25, .8, (bend('l') + bend('r')) / 2); } this.face.update(dt, s.mood, s.moodStrength, name, s.upperClip, talk || name.startsWith('talk'), asleep, this.expression, lod === 0, tm);
   }
   private lean(j: string, a: number) { axis(q0, 1, 0, 0, a); const i = this.rig.ix[j]; this.turnLocal(i, q0); }
