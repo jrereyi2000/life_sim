@@ -96,8 +96,8 @@ await draw(12); await shot('moved'); const who = await aw(() => window.__aw.ui.s
 
 parts.menu = async () => {
 const { p, ok, aw, draw, shot, end } = await game('menu', { query: 'q=low&manual=1&seed=3&menu=1' }), go = async s => { await p.locator(s).first().click(); await draw(1); };
-ok('the front page opens', await p.locator('.title nav button').count() >= 4 && await p.locator('.house').isHidden()); await go('[data-k=replay]'); ok('scenes are listed', await p.locator('[data-scene]').count() >= 5); await p.keyboard.press('Escape');
-await go('[data-k=load]'); ok('saved games open', await p.locator('.saves').count() === 1); await p.keyboard.press('Escape');
+await p.locator('.title nav [data-k=replay]').waitFor({ timeout: 30000 }); ok('the front page opens', await p.locator('.title nav button').count() >= 4 && await p.locator('.house').isHidden()); await go('[data-k=replay]'); ok('scenes are listed', await p.locator('[data-scene]').count() >= 5); await p.keyboard.press('Escape');
+await go('[data-k=load]'); await p.locator('.saves').waitFor(); ok('saved games open', await p.locator('.saves').count() === 1); await p.keyboard.press('Escape');
 await go('[data-k=new]'); const n = await p.locator('[data-play]').count(); ok('every household can be chosen', n >= 8, n); await shot('newgame'); await p.locator('[data-play]').nth(3).click(); await draw(3);
 const st = await aw(() => { const A = window.__aw; return { on: A.ui.title.on, active: A.loop.query({ q: 'world' }).settings.active, home: A.ui.home.id, sel: A.ui.home.members.includes(A.ui.selected) }; }); ok('the game begins with them', !st.on && st.active === st.home && st.sel, st);
 await aw(() => window.__aw.ui.act('gear')); await go('[data-menu]'); await p.waitForFunction(() => window.__aw.ui.title.on, null, { timeout: 8000 }); await p.locator('[data-k=go]').waitFor(); await go('[data-k=go]'); await p.waitForFunction(() => !window.__aw.ui.title.on, null, { timeout: 15000 }); ok('Continue goes back to them', await aw(h => window.__aw.ui.home.id === h, st.home));

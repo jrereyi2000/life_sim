@@ -29,11 +29,10 @@ function casts(ui: UI) {
 }
 /** Choose one of the houses; whoever lives there swaps or waits. */
 export function pickHouse(ui: UI, home: number) {
-  const L = ui.loop, w = L.world, h = w.homes.find(x => x.id === home)!, by = new Map(w.homes.filter(x => x.lot).map(x => [x.lot, x]));
-  const b = ui.dialog(`A house for the ${h.name} household`, `<div class="jobs">${L.static.lots.filter(l => (!l.kind || l.kind === 'home') && l.id !== h.lot).sort((a, c) => Number(by.has(a.id)) - Number(by.has(c.id))).map(l => { const o = by.get(l.id); return `<button data-lot="${l.id}"><b>${esc(l.name)}</b><span>${l.w} by ${l.d} m, ${l.levels} ${l.levels === 1 ? 'floor' : 'floors'}${o ? `. The ${esc(o.name)} household lives here${h.lot ? ' and would swap with them' : ' and would have to wait'}.` : ', empty'}</span></button>`; }).join('') || '<p class="none">There is no other house in town yet.</p>'}</div>`);
+  const L = ui.loop, w = L.world, h = w.homes.find(x => x.id === home)!, by = new Map(w.homes.filter(x => x.lot).map(x => [x.lot, x])), lots = new Map(L.static.lots.map(l => [l.id, l]));
+  const b = ui.dialog(`A house for the ${h.name} household`, `<div class="jobs">${L.static.lots.filter(l => (!l.kind || l.kind === 'home') && l.id !== h.lot).sort((a, c) => Number(by.has(a.id)) - Number(by.has(c.id))).map(l => { const o = by.get(l.id); return `<button data-lot="${l.id}"><b>${esc(l.name)}</b><span>${l.w} by ${l.d} m, ${l.levels} ${l.levels === 1 ? 'floor' : 'floors'}${o ? `. The ${esc(o.name)} household lives here${h.lot ? ' and would swap with them' : ' and would have to stay at the guest house'}.` : ', empty'}</span></button>`; }).join('') || '<p class="none">There is no other house in town yet.</p>'}</div>`);
   b.onclick = e => {
-    const d = (e.target as HTMLElement).closest<HTMLElement>('[data-lot]')?.dataset; if (!d) return; const lot = Number(d.lot), o = by.get(lot), was = h.lot; const cmds: { cmd: string; [k: string]: unknown }[] = [];
-    if (o) cmds.push({ cmd: 'move_out', home: o.id }); if (was) cmds.push({ cmd: 'move_out', home }); cmds.push({ cmd: 'move_in', home, lot }); if (o && was) cmds.push({ cmd: 'move_in', home: o.id, lot: was });
-    for (const c of cmds) { const r = L.command(c); if (!r.ok) { ui.toast(r.error!, 'home', 5000); break; } } L.refreshStatic(); ui.closeDialog(); if (home === ui.home?.id) ui.focusHome(); ui.refresh();
+    const d = (e.target as HTMLElement).closest<HTMLElement>('[data-lot]')?.dataset; if (!d) return; const lot = Number(d.lot), o = by.get(lot), r = L.command<{ warning?: string }>({ cmd: 'move_in', home, lot, ...(o ? { swap: true } : {}) }); // the sim moves the others, too
+    if (!r.ok) { ui.toast(r.error!, 'home', 6000); return; } ui.toast(r.value?.warning ?? `The ${h.name} household has moved to ${lots.get(lot)?.name ?? 'another house'}.${o ? ` The ${o.name} household ${h.lot ? 'has taken their old house' : 'stays at the guest house for now'}.` : ''}`, 'home', 7000); L.refreshStatic(); ui.closeDialog(); if (home === ui.home?.id) ui.focusHome(); ui.refresh();
   };
 }
