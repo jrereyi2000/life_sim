@@ -50,7 +50,7 @@ export class UI {
 
   constructor(readonly root: HTMLElement, readonly world: World, readonly loop: SimLoop, readonly mod: SimModule | null, readonly bundle: Record<string, any>, readonly settings: Settings) {
     this.studio = new Studio(world); this.saves = new Saves(this); this.build = new BuildMode(this); this.creator = new Creator(this);
-    root.style.setProperty('--scale', String(settings.uiScale)); world.cam.edge = settings.edgeTurn;
+    this.fit(); addEventListener('resize', () => this.fit()); world.cam.edge = settings.edgeTurn;
     root.append(this.parts.bubbles = el('section.bubbles'), this.parts.day = el('section.day'), this.parts.house = el('section.house'), this.parts.doing = el('section.doing'), this.parts.panel = el('section.panel'), this.parts.view = el('section.viewbar'), this.parts.toasts = el('section.toasts', { role: 'log', 'aria-live': 'polite' }), this.hover = el('div.hover'), this.parts.tips = el('section.tips'));
     this.phone = new Phone(this); this.live = new Live(this); this.title = new Title(this); setKeys(settings.keys); root.classList.toggle('safe', settings.safeColours); root.classList.toggle('calm', settings.reducedMotion); this.dayBar(); this.viewBar(); this.input();
     this.parts.panel.onclick = e => this.panelClick(e); this.parts.house.onclick = e => this.houseClick(e); this.parts.doing.onclick = e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-cancel]'); if (b) { this.loop.command({ cmd: 'cancel', person: this.selected, order: Number(b.dataset.cancel) }); this.refresh(); } };
@@ -106,6 +106,8 @@ export class UI {
     this.act('');
     this.parts.view.onclick = e => { const v = (e.target as HTMLElement).closest<HTMLElement>('[data-v]')?.dataset.v; if (v) this.act(v); };
   }
+  /** Panels grow with the window; the setting comes on top. */
+  private fit() { this.root.style.setProperty('--scale', (this.settings.uiScale * Math.min(1.7, Math.max(0.94, Math.min(innerHeight / 860, innerWidth / 1500)))).toFixed(3)); }
   act(v: string) {
     const w = this.world;
     if (v === 'up') { const max = Math.max(1, this.loop.static.lots.find(l => l.id === w.activeLot)?.levels ?? 1); if (w.cam.level < max - 1) w.cam.level++; else w.showRoof = true; }
@@ -302,7 +304,7 @@ export class UI {
     b.onchange = e => {
       const i = e.target as HTMLInputElement, n = i.name as keyof Settings, v = i.type === 'checkbox' ? i.checked : i.type === 'range' ? Number(i.value) : i.value;
       if (['autonomy', 'lifespan', 'death', 'neighbours', 'ageing', 'fires'].includes(n)) { const r = this.loop.command({ cmd: 'settings', [n]: ['autonomy', 'ageing'].includes(n) ? Number(v) : v }); if (!r.ok) this.toast(r.error!, 'gear'); this.loop.refreshStatic(); return; }
-      (s as any)[n] = v; saveSettings(s); this.root.style.setProperty('--scale', String(s.uiScale)); this.root.classList.toggle('safe', s.safeColours); this.root.classList.toggle('calm', s.reducedMotion); this.world.reducedMotion = s.reducedMotion; this.world.cam.edge = s.edgeTurn;
+      (s as any)[n] = v; saveSettings(s); this.fit(); this.root.classList.toggle('safe', s.safeColours); this.root.classList.toggle('calm', s.reducedMotion); this.world.reducedMotion = s.reducedMotion; this.world.cam.edge = s.edgeTurn;
       if (n === 'quality') { this.saves.quick(); this.toast('The picture changes when the page is loaded again.', 'eye'); const g = el('button', { onclick: () => { sessionStorage.setItem('alderwick.resume', 'quick'); location.reload(); } }, 'Load it now'); b.querySelector('label')!.after(g); }
     };
     b.querySelector<HTMLElement>('[data-menu]')!.onclick = () => { this.closeDialog(); if (this.replay) location.search = '?menu=1'; else void this.saves.store('auto-c', 'Before the front page').catch(() => {}).then(() => this.title.open()); };

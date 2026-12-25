@@ -8,7 +8,7 @@ import { icon } from './icons';
 export class Live {
   private cards = el('section.asks'); private party = el('section.partybox'); private asked = new Map<string, { e: HTMLElement; until: number; gone: () => boolean }>(); private at = 0;
   constructor(private ui: UI) { ui.root.append(this.party, this.cards); }
-  private face(id: number) { const u = this.ui.portrait(id); return `<i class="face"${u ? ` style="background-image:url(${u})"` : ''}></i>`; }
+  private face(id: number) { const u = this.ui.portrait(id); return `<i class="face" data-face="${id}"${u ? ` style="background-image:url(${u})"` : ''}></i>`; }
   private ask(key: string, who: number, text: string, buttons: [string, () => { cmd: string; [k: string]: unknown } | null][], ticks: number, gone: () => boolean = () => false) {
     this.asked.get(key)?.e.remove(); const shut = () => { this.asked.get(key)?.e.remove(); this.asked.delete(key); };
     const e = el('div.ask', { role: 'alertdialog' }, el('span', { html: who ? this.face(who) : icon('fire', 34) }), el('div', null, el('p', null, text), el('div.row', null, ...buttons.map(([t, c], i) => el(`button${i ? '.plain' : ''}`, { onclick: () => { const x = c(); if (x) { const r = this.ui.loop.command(x); if (!r.ok) this.ui.toast(r.error!, 'door', 3500); } shut(); this.ui.refresh(); } }, t)))));
@@ -31,7 +31,7 @@ export class Live {
   private mine() { return this.cur; }
   frame() {
     const now = performance.now(), ui = this.ui, t = ui.loop.b.tick; for (const [k, a] of [...this.asked]) if (t > a.until || a.gone()) { a.e.remove(); this.asked.delete(k); }
-    if (now - this.at < 500) return; this.at = now;
+    if (now - this.at < 500) return; this.at = now; this.cards.querySelectorAll<HTMLElement>('[data-face]').forEach(f => { if (!f.style.backgroundImage) { const u = ui.portrait(Number(f.dataset.face)); if (u) f.style.backgroundImage = `url(${u})`; } });
     const live = (ui.loop.b as { parties?: { id: number; lot: number }[] }).parties; if (!live?.length || ui.build.on) { this.cur = undefined; put(this.party, ''); return; }
     let list: Party[] = []; try { list = ui.loop.query<{ list: Party[] }>({ q: 'parties' }).list; } catch { /* older sim */ }
     const me = ui.selected, p = this.cur = list.find(x => ['on', 'begins', 'running'].includes(x.state) || (x.start <= t && x.end > t)) && list.find(x => x.start <= t && x.end > t && (ui.home.members.includes(x.host) || x.guests.includes(me))) || list.find(x => x.start > t && ui.home.members.includes(x.host)); if (!p) { put(this.party, ''); return; }
