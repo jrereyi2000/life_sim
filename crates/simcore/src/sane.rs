@@ -95,7 +95,7 @@ impl World {
         }
         for o in self.objects.iter() {
             if !place(o.x, o.z) || !o.y.is_finite() || self.lots.get(o.lot).is_none() || o.state.values().any(|v| !v.is_finite()) || !o.wear.is_finite() || !o.dirt.is_finite() || !o.fire.is_finite() {
-                return Some("a piece of furniture is nowhere".into());
+                return Some(format!("a piece of furniture is nowhere: {} on {} at {} {} {}, {:?}, wear {} dirt {} fire {}", o.id, o.lot, o.x, o.y, o.z, o.state, o.wear, o.dirt, o.fire));
             }
             if o.used.iter().any(|u| *u != 0 && self.people.get(*u).is_none()) {
                 return Some("a piece of furniture is used by nobody we know".into());

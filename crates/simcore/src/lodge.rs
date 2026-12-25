@@ -13,6 +13,19 @@ impl World {
         self.home_of(pid).is_some_and(|h| h.lot == 0)
     }
 
+    /// Whoever belongs to a household without a house, by whatever way they came to it, is at the guest house at once.
+    pub fn shelter(&mut self, d: &Defs) {
+        for i in 0..self.homes.len() {
+            let Some(h) = self.homes.0.get(i).filter(|h| h.lot == 0 && !h.members.is_empty()) else { continue };
+            let (id, l) = (h.id, h.members.clone());
+            for pid in l {
+                if self.people.get(pid).is_some_and(|p| !p.dead && !p.out && p.home == id) {
+                    self.lodge(d, pid);
+                }
+            }
+        }
+    }
+
     /// Out of sight, fed and housed, until the household has a house.
     pub fn lodge(&mut self, d: &Defs, pid: u32) {
         if self.p(pid).dead {

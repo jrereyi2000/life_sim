@@ -40,6 +40,26 @@ fn read<T: DeserializeOwned>(v: &Value, what: &str) -> Result<T, String> {
     }
 }
 
+/// A file from outside may leave things out or name places at the end of the world.
+fn sound(f: &LotFile) -> Result<(), String> {
+    let odd = |what: &str| Err(format!("This lot file is damaged: {what}"));
+    let near = |x: &i32| (-500..=500).contains(x);
+    let flat = |x: &f32| x.is_finite() && x.abs() < 500.0;
+    if f.objects.iter().any(|o| o.def.is_none()) || f.openings.iter().any(|o| o.def.is_none()) {
+        return odd("a thing without a name");
+    }
+    if !f.walls.iter().flat_map(|w| w.from.iter().chain(&w.to)).chain(f.openings.iter().flat_map(|o| &o.at)).chain(f.floors.iter().flat_map(|x| &x.rect)).all(near) || !f.objects.iter().flat_map(|o| &o.at).all(flat) || f.size.iter().any(|n| *n > 400) {
+        return odd("parts of the house are far away");
+    }
+    if f.objects.iter().any(|o| o.state.values().any(|v| !v.is_finite() || v.abs() > 1.0e6)) {
+        return odd("a thing in an impossible state");
+    }
+    if f.walls.len() > 4_000 || f.objects.len() > 2_000 || f.floors.len() > 40_000 {
+        return odd("there is far too much in it");
+    }
+    Ok(())
+}
+
 impl World {
     pub fn q_casts(&self, d: &Defs) -> Value {
         json!(d
@@ -251,6 +271,7 @@ impl World {
         if !f.blueprint.is_empty() {
             f = d.blueprint_lot(&f)?;
         }
+        sound(&f)?;
         let l = self.lot(lot).ok_or("There is no such lot")?;
         if l.kind != "home" {
             return Err(format!("{} is not a home", l.name));

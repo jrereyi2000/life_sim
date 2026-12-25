@@ -2,8 +2,8 @@
   "camera": [
     {
       "dist": 9,
-      "follow": 1119,
-      "lot": 300,
+      "follow": 1122,
+      "lot": 303,
       "pitch": 0.7,
       "tick": 39000,
       "yaw": 0.7
@@ -11,15 +11,15 @@
     {
       "dist": 20,
       "follow": 0,
-      "lot": 300,
+      "lot": 303,
       "pitch": 0.6,
       "tick": 39850,
       "yaw": 0.0
     },
     {
       "dist": 8,
-      "follow": 1120,
-      "lot": 300,
+      "follow": 1123,
+      "lot": 303,
       "pitch": 0.55,
       "tick": 40350,
       "yaw": 0.9
@@ -28,7 +28,7 @@
   "commands": [
     {
       "cmd": {
-        "active": 1118,
+        "active": 1121,
         "cmd": "settings"
       },
       "tick": 3600
@@ -36,8 +36,8 @@
     {
       "cmd": {
         "cmd": "debug",
-        "key": "1141",
-        "person": 1119,
+        "key": "1144",
+        "person": 1122,
         "value": 45,
         "what": "friend"
       },
@@ -46,8 +46,8 @@
     {
       "cmd": {
         "cmd": "debug",
-        "key": "1122",
-        "person": 1119,
+        "key": "1125",
+        "person": 1122,
         "value": 45,
         "what": "friend"
       },
@@ -56,8 +56,8 @@
     {
       "cmd": {
         "cmd": "debug",
-        "key": "1124",
-        "person": 1119,
+        "key": "1127",
+        "person": 1122,
         "value": 45,
         "what": "friend"
       },
@@ -67,7 +67,7 @@
       "cmd": {
         "cmd": "debug",
         "key": "cooking",
-        "person": 1119,
+        "person": 1122,
         "value": 5,
         "what": "skill"
       },
@@ -77,14 +77,14 @@
       "cmd": {
         "cmd": "host_party",
         "guests": [
-          1141,
-          1122,
-          1124
+          1144,
+          1125,
+          1127
         ],
         "hours_from_now": 4.5,
         "kind": "dinner_party",
-        "lot": 300,
-        "person": 1119
+        "lot": 303,
+        "person": 1122
       },
       "tick": 37200
     }
@@ -143,15 +143,24 @@
     }
   ],
   "from": "2 17:00",
-  "hash": "32231082dd4de418",
+  "hash": "4bf179fd19724d97",
   "id": "dinner_party",
   "length": 3100,
   "milestones": [
     {
       "event": {
+        "act": "cook_meal",
+        "k": "start",
+        "who": 1122
+      },
+      "text": "Odile starts cooking",
+      "tick": 39361
+    },
+    {
+      "event": {
         "k": "party",
         "kind": "dinner_party",
-        "lot": 300,
+        "lot": 303,
         "state": "begins"
       },
       "text": "The dinner begins",
@@ -161,37 +170,19 @@
       "event": {
         "act": "eat_food",
         "k": "start",
-        "who": 1141
-      },
-      "text": "Beatrix sits down to eat",
-      "tick": 39931
-    },
-    {
-      "event": {
-        "act": "eat_food",
-        "k": "start",
-        "who": 1122
+        "who": 1125
       },
       "text": "Caspian sits down to eat",
-      "tick": 39931
+      "tick": 40051
     },
     {
       "event": {
         "act": "eat_food",
         "k": "start",
-        "who": 1124
+        "who": 1127
       },
       "text": "Augusta sits down to eat",
-      "tick": 39931
-    },
-    {
-      "event": {
-        "act": "cook_meal",
-        "k": "start",
-        "who": 1119
-      },
-      "text": "Odile starts cooking",
-      "tick": 39939
+      "tick": 40051
     },
     {
       "event": {
@@ -201,7 +192,16 @@
         "state": "goal"
       },
       "text": "Plates for everybody",
-      "tick": 40740
+      "tick": 40219
+    },
+    {
+      "event": {
+        "act": "eat_food",
+        "k": "start",
+        "who": 1144
+      },
+      "text": "Beatrix sits down to eat",
+      "tick": 40358
     }
   ],
   "name": "Dinner at the Tullys",

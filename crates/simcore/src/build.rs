@@ -65,11 +65,14 @@ impl World {
     pub fn edit(&mut self, d: &Defs, lot: u32, why: &str, f: impl FnOnce(&mut World) -> Built) -> Result<Vec<u32>, String> {
         let mut u = self.before(lot)?;
         let faults = self.faults(d, lot);
+        let next = self.next_id;
         match f(self) {
             Ok((cost, ids)) => {
                 let have = self.homes.get(u.home).map(|h| h.funds).unwrap_or(0);
                 if u.home != 0 && cost > have {
                     self.put_back(u);
+                    self.next_id = next;
+                    self.rebuild_lot(d, lot);
                     return Err(format!("That costs {cost}, and there is only {have}"));
                 }
                 if u.home != 0 && cost != 0 {
@@ -87,7 +90,10 @@ impl World {
                 Ok(ids)
             }
             Err(e) => {
+                // As if nothing had been: things, numbers, and the map of the rooms.
                 self.put_back(u);
+                self.next_id = next;
+                self.rebuild_lot(d, lot);
                 Err(e)
             }
         }
@@ -104,7 +110,13 @@ impl World {
                     (o.used, o.state, o.dirt, o.wear, o.broken) =
                         (n.used.clone(), n.state.clone(), n.dirt, n.wear, n.broken);
                 }
-                None => o.used.iter_mut().for_each(|u| *u = 0),
+                // Whoever has not moved since still sits there.
+                None => {
+                    for (i, u) in o.used.iter_mut().enumerate() {
+                        let there = self.people.get(*u).is_some_and(|p| p.slot == Some((o.id, i as u8)) || p.action.as_ref().is_some_and(|a| a.roles.iter().any(|b| b.obj == o.id && b.slot == i as u8)));
+                        *u = if there { *u } else { 0 };
+                    }
+                }
             }
             self.objects.insert(o);
         }
@@ -193,6 +205,11 @@ impl World {
                 p.slot = None;
                 p.posture = Posture::Stand;
                 p.shift = None;
+            }
+            // The floor under them is gone: they find themselves downstairs.
+            if self.lot(lot).is_some_and(|l| self.p(pid).l >= l.levels) {
+                let p = self.pm(pid);
+                (p.l, p.y, p.walk, p.slot, p.posture) = (0, 0.0, None, None, Posture::Stand);
             }
             let p = self.p(pid);
             if p.posture == Posture::Stand && p.slot.is_none() {

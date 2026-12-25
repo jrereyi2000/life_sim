@@ -3,15 +3,15 @@
     {
       "dist": 19,
       "follow": 0,
-      "lot": 471,
+      "lot": 474,
       "pitch": 0.75,
       "tick": 17900,
       "yaw": 0.6
     },
     {
       "dist": 9,
-      "follow": 1129,
-      "lot": 471,
+      "follow": 1132,
+      "lot": 474,
       "pitch": 0.7,
       "tick": 18400,
       "yaw": 0.6
@@ -19,7 +19,7 @@
     {
       "dist": 24,
       "follow": 0,
-      "lot": 471,
+      "lot": 474,
       "pitch": 0.6,
       "tick": 18900,
       "yaw": 0.2
@@ -28,7 +28,7 @@
   "commands": [
     {
       "cmd": {
-        "active": 1127,
+        "active": 1130,
         "cmd": "settings"
       },
       "tick": 3600
@@ -70,7 +70,7 @@
     }
   ],
   "from": "1 05:50",
-  "hash": "8308ee817f92cca6",
+  "hash": "fbd8eeccf8d03d13",
   "id": "normal_morning",
   "length": 1900,
   "milestones": [
@@ -78,37 +78,37 @@
       "event": {
         "act": "go_to_work",
         "k": "start",
-        "who": 1128
-      },
-      "text": "Joss is off to work",
-      "tick": 18463
-    },
-    {
-      "event": {
-        "act": "go_to_school",
-        "k": "start",
-        "who": 1130
-      },
-      "text": "Otto leaves for school",
-      "tick": 18802
-    },
-    {
-      "event": {
-        "act": "go_to_school",
-        "k": "start",
         "who": 1131
       },
+      "text": "Joss is off to work",
+      "tick": 18133
+    },
+    {
+      "event": {
+        "act": "go_to_school",
+        "k": "start",
+        "who": 1134
+      },
       "text": "Poppy leaves for school",
-      "tick": 19004
+      "tick": 18344
+    },
+    {
+      "event": {
+        "act": "go_to_school",
+        "k": "start",
+        "who": 1133
+      },
+      "text": "Otto leaves for school",
+      "tick": 18347
     },
     {
       "event": {
         "act": "go_to_work",
         "k": "start",
-        "who": 1129
+        "who": 1132
       },
       "text": "Marigold goes to teach",
-      "tick": 19010
+      "tick": 18350
     }
   ],
   "name": "A normal morning",

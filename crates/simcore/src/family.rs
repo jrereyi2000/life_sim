@@ -316,6 +316,11 @@ impl World {
     pub fn split_household(&mut self, d: &Defs, people: &[u32], lot: u32, name: &str) -> Result<u32, String> {
         let first = *people.first().ok_or("Nobody was named")?;
         self.alive(first)?;
+        // Named twice is one person.
+        let mut people = people.to_vec();
+        people.sort_unstable();
+        people.dedup();
+        let people = &people[..];
         let home = self.p(first).home;
         for p in people {
             if self.alive(*p)?.home != home {
@@ -333,9 +338,9 @@ impl World {
         self.vacant(lot)?;
         let (funds, all) = (old.funds, old.members.len() as i32);
         let share = funds / all * people.len() as i32;
-        let id = self.new_id();
         let name = if name.trim().is_empty() { self.p(first).last.clone() } else { name.trim().to_string() };
         let name = crate::sane::name(&name)?;
+        let id = self.new_id();
         self.homes.insert(Household { id, name: name.clone(), lot, funds: 0, power: true, water: true, autonomy: 255, ..Default::default() });
         if share > 0 {
             self.money(home, -share, &format!("a share for {}", self.p(first).first));

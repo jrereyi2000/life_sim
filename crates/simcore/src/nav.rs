@@ -249,6 +249,9 @@ impl Nav {
 
     /// Does the straight line cross a wall (doors count as open)?
     pub fn crosses_wall(&self, l: u8, a: V2, b: V2) -> bool {
+        if l as usize >= self.levels {
+            return true;
+        }
         let n = (a.dist(b) / 0.06).floor() as usize + 1;
         let (mut px, mut pz) = (a.x.floor(), a.z.floor());
         for i in 1..=n {

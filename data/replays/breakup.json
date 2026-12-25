@@ -2,16 +2,16 @@
   "camera": [
     {
       "dist": 8,
-      "follow": 1138,
-      "lot": 662,
+      "follow": 1141,
+      "lot": 665,
       "pitch": 0.6,
       "tick": 10800,
       "yaw": 0.8
     },
     {
       "dist": 6,
-      "follow": 1139,
-      "lot": 662,
+      "follow": 1142,
+      "lot": 665,
       "pitch": 0.45,
       "tick": 11750,
       "yaw": 1.4
@@ -20,7 +20,7 @@
   "commands": [
     {
       "cmd": {
-        "active": 1137,
+        "active": 1140,
         "cmd": "settings"
       },
       "tick": 3600
@@ -28,7 +28,7 @@
     {
       "cmd": {
         "cmd": "set_autonomy",
-        "home": 1137,
+        "home": 1140,
         "level": 0
       },
       "tick": 9890
@@ -38,15 +38,15 @@
         "cmd": "queue",
         "interaction": "go_home",
         "now": true,
-        "person": 1139
+        "person": 1142
       },
       "tick": 9900
     },
     {
       "cmd": {
         "cmd": "debug",
-        "key": "1139",
-        "person": 1138,
+        "key": "1142",
+        "person": 1141,
         "value": -24,
         "what": "friend"
       },
@@ -55,8 +55,8 @@
     {
       "cmd": {
         "cmd": "debug",
-        "key": "1139",
-        "person": 1138,
+        "key": "1142",
+        "person": 1141,
         "value": 12,
         "what": "romance"
       },
@@ -65,54 +65,54 @@
     {
       "cmd": {
         "cmd": "social",
-        "person": 1138,
+        "person": 1141,
         "social": "argue",
-        "target": 1139
+        "target": 1142
       },
       "tick": 11100
     },
     {
       "cmd": {
         "cmd": "social",
-        "person": 1139,
+        "person": 1142,
         "social": "complain",
-        "target": 1138
+        "target": 1141
       },
       "tick": 11300
     },
     {
       "cmd": {
         "cmd": "social",
-        "person": 1139,
+        "person": 1142,
         "social": "insult",
-        "target": 1138
+        "target": 1141
       },
       "tick": 11500
     },
     {
       "cmd": {
         "cmd": "social",
-        "person": 1138,
+        "person": 1141,
         "social": "break_up",
-        "target": 1139
+        "target": 1142
       },
       "tick": 11800
     },
     {
       "cmd": {
         "cmd": "set_autonomy",
-        "home": 1137,
+        "home": 1140,
         "level": 2
       },
       "tick": 12450
     },
     {
       "cmd": {
-        "choice": "1001",
+        "choice": "1004",
         "cmd": "queue",
         "interaction": "go_out",
         "now": true,
-        "person": 1139
+        "person": 1142
       },
       "tick": 12500
     }
@@ -144,7 +144,7 @@
     }
   ],
   "from": "0 18:00",
-  "hash": "39391e43de0090cb",
+  "hash": "0cc895c2ec0c5beb",
   "id": "breakup",
   "length": 2100,
   "milestones": [
@@ -152,19 +152,19 @@
       "event": {
         "k": "say",
         "social": "argue",
-        "who": 1138
+        "who": 1141
       },
       "text": "Priya starts it",
-      "tick": 11226
+      "tick": 11203
     },
     {
       "event": {
         "k": "say",
         "social": "insult",
-        "who": 1139
+        "who": 1142
       },
       "text": "Lorcan answers in kind",
-      "tick": 11541
+      "tick": 11502
     },
     {
       "event": {
@@ -172,7 +172,7 @@
         "k": "bond"
       },
       "text": "It is over",
-      "tick": 11867
+      "tick": 11835
     }
   ],
   "name": "It is over",

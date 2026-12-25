@@ -1,7 +1,6 @@
 //! The long arc: birthdays, couples having children, adoption, death, grief, who inherits, who lives where.
 use crate::defs::*;
 use crate::keys::*;
-use crate::math::*;
 use crate::person::*;
 use crate::place::Object;
 use crate::state::*;
@@ -23,7 +22,11 @@ impl World {
         let rate = self.age_rate();
         for pid in self.people.iter().filter(|p| !p.dead && p.regular.is_none()).map(|p| p.id).collect::<Vec<_>>() {
             let p = self.pm(pid);
-            p.age += rate;
+            // Whoever waits for the candles does not race past them, however fast the years go.
+            p.age += if p.cake { rate.min(1.0) } else { rate };
+            if p.stage != Stage::Elder && !p.cake {
+                p.age = p.age.min(d.stages[p.stage as usize].days + 1.0);
+            }
             let (stage, age, span) = (p.stage, p.age, p.lifespan);
             if stage == Stage::Elder {
                 if age >= span && rate > 0.0 && self.settings.death {
@@ -287,7 +290,7 @@ impl World {
         self.release_slot(pid);
         self.lay_baby(d, pid);
         *self.count.deaths.entry(cause.to_string()).or_insert(0) += 1;
-        let (lot, at) = (self.home_lot(pid), self.p(pid).pos());
+        let lot = self.home_lot(pid);
         let p = self.pm(pid);
         p.dead = true;
         p.died = t;
@@ -331,7 +334,7 @@ impl World {
             }
         }
         self.inherit(pid);
-        self.bury(d, pid, lot, at);
+        self.bury(d, pid, lot);
         // The household carries on; children without a grown-up go to the closest one there is.
         let home = self.p(pid).home;
         if let Some(h) = self.homes.get_mut(home) {
@@ -348,10 +351,11 @@ impl World {
         }
     }
 
-    fn bury(&mut self, d: &Defs, pid: u32, lot: u32, at: V2) {
+    fn bury(&mut self, d: &Defs, pid: u32, lot: u32) {
         let Some(k) = ObjKey::find(&d.names, "gravestone") else { return };
-        // The town's own ground, if it has one; else the garden.
+        // The town's own ground, if it has one; else the garden, their own when it happened in the street.
         let plot = self.plot(d);
+        let lot = if lot != 0 { lot } else { self.home_of(pid).map(|h| h.lot).filter(|l| *l != 0).or(self.lots.iter().next().map(|l| l.id)).unwrap_or(0) };
         let lot = plot.map(|p| p.0).unwrap_or(lot);
         let mut spot = plot.map(|p| p.1);
         for _ in 0..if spot.is_some() { 0 } else { 30 } {
@@ -366,7 +370,7 @@ impl World {
                 }
             }
         }
-        let Some(at) = spot.or((lot == 0).then_some(at)) else { return };
+        let Some(at) = spot else { return };
         let id = self.new_id();
         let label = self.p(pid).name();
         self.objects.insert(Object {

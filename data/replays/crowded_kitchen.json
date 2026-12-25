@@ -2,8 +2,8 @@
   "camera": [
     {
       "dist": 8,
-      "follow": 1128,
-      "lot": 471,
+      "follow": 1131,
+      "lot": 474,
       "pitch": 0.75,
       "tick": 91200,
       "yaw": 0.6
@@ -12,7 +12,7 @@
   "commands": [
     {
       "cmd": {
-        "active": 1127,
+        "active": 1130,
         "cmd": "settings"
       },
       "tick": 3600
@@ -20,25 +20,16 @@
     {
       "cmd": {
         "cmd": "set_autonomy",
-        "home": 1127,
+        "home": 1130,
         "level": 0
       },
       "tick": 90600
     },
     {
       "cmd": {
-        "cmd": "queue",
-        "interaction": "go_home",
-        "now": true,
-        "person": 1129
-      },
-      "tick": 90610
-    },
-    {
-      "cmd": {
         "cmd": "debug",
         "key": "food",
-        "person": 1130,
+        "person": 1133,
         "value": 35,
         "what": "need"
       },
@@ -48,7 +39,7 @@
       "cmd": {
         "cmd": "debug",
         "key": "food",
-        "person": 1131,
+        "person": 1134,
         "value": 35,
         "what": "need"
       },
@@ -59,8 +50,8 @@
         "cmd": "queue",
         "interaction": "cook_meal",
         "now": true,
-        "object": 477,
-        "person": 1128
+        "object": 480,
+        "person": 1131
       },
       "tick": 91220
     },
@@ -69,8 +60,8 @@
         "cmd": "queue",
         "interaction": "make_coffee",
         "now": true,
-        "object": 529,
-        "person": 1129
+        "object": 532,
+        "person": 1132
       },
       "tick": 91230
     },
@@ -79,8 +70,8 @@
         "cmd": "queue",
         "interaction": "grab_snack",
         "now": true,
-        "object": 473,
-        "person": 1130
+        "object": 476,
+        "person": 1133
       },
       "tick": 91340
     },
@@ -89,15 +80,15 @@
         "cmd": "queue",
         "interaction": "make_snack",
         "now": true,
-        "object": 473,
-        "person": 1131
+        "object": 476,
+        "person": 1134
       },
       "tick": 91560
     },
     {
       "cmd": {
         "cmd": "set_autonomy",
-        "home": 1127,
+        "home": 1130,
         "level": 2
       },
       "tick": 91650
@@ -139,7 +130,7 @@
     }
   ],
   "from": "6 08:00",
-  "hash": "0e77e3966ba4869d",
+  "hash": "1a7cc7990ba8c72d",
   "id": "crowded_kitchen",
   "length": 1200,
   "milestones": [
@@ -147,7 +138,7 @@
       "event": {
         "act": "cook_meal",
         "k": "start",
-        "who": 1128
+        "who": 1131
       },
       "text": "Joss cooks",
       "tick": 91221
@@ -156,7 +147,7 @@
       "event": {
         "act": "make_coffee",
         "k": "start",
-        "who": 1129
+        "who": 1132
       },
       "text": "Marigold wants coffee, now",
       "tick": 91231
@@ -165,7 +156,7 @@
       "event": {
         "act": "grab_snack",
         "k": "start",
-        "who": 1130
+        "who": 1133
       },
       "text": "Otto is after a bite",
       "tick": 91341
@@ -174,10 +165,10 @@
       "event": {
         "act": "make_snack",
         "k": "start",
-        "who": 1131
+        "who": 1134
       },
       "text": "Poppy too",
-      "tick": 91561
+      "tick": 91661
     }
   ],
   "name": "Too many in the kitchen",

@@ -53,9 +53,6 @@ impl Sim {
         for id in w.people.iter().map(|p| p.id).collect::<Vec<_>>() {
             w.refresh_person(&d, id);
         }
-        for id in w.people.iter().filter(|p| !p.dead && !p.out && w.lodging(p.id)).map(|p| p.id).collect::<Vec<_>>() {
-            w.lodge(&d, id);
-        }
         w.listen = true;
         Ok(Sim { d, w, fresh: true })
     }
@@ -72,12 +69,13 @@ impl Sim {
             take_missing();
             let v: Value = serde_json::from_str(json).map_err(|e| format!("bad command: {e}"))?;
             crate::sane::check(&v)?;
-            let c: Command = serde_json::from_value(v).map_err(|e| format!("bad command: {e}"))?;
+            let c: Command = serde_json::from_value(v).map_err(|e| short(format!("bad command: {e}")))?;
             if let Some(m) = take_missing().first() {
                 return Err(m.clone());
             }
             self.w.warnings.clear();
             let mut out = self.w.run(&d, c)?;
+            self.w.shelter(&d);
             let l = std::mem::take(&mut self.w.warnings);
             if let (false, Some(o)) = (l.is_empty(), out.as_object_mut()) {
                 o.insert("warnings".into(), l.into());
@@ -174,4 +172,10 @@ impl World {
             r.recent.retain(|x| !x.0.is_none());
         }
     }
+}
+
+/// An answer is one sentence, not a list of everything there is, nor the caller's own letter read back.
+fn short(e: String) -> String {
+    let e = e.split(", expected one of").next().unwrap_or("").to_string();
+    if e.chars().count() <= 200 { e } else { e.chars().take(200).collect::<String>() + "..." }
 }

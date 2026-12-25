@@ -88,6 +88,7 @@ impl World {
                 self.day_family(d);
             }
         }
+        self.shelter(d);
     }
 
     /// Rarer personal business, spread out so no tick is heavy.

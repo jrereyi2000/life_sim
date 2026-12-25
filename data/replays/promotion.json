@@ -2,8 +2,8 @@
   "camera": [
     {
       "dist": 9,
-      "follow": 1122,
-      "lot": 345,
+      "follow": 1125,
+      "lot": 348,
       "pitch": 0.6,
       "tick": 18300,
       "yaw": 0.6
@@ -12,7 +12,7 @@
   "commands": [
     {
       "cmd": {
-        "active": 1121,
+        "active": 1124,
         "cmd": "settings"
       },
       "tick": 3600
@@ -21,7 +21,7 @@
       "cmd": {
         "cmd": "debug",
         "key": "cooking",
-        "person": 1122,
+        "person": 1125,
         "value": 6,
         "what": "skill"
       },
@@ -31,7 +31,7 @@
       "cmd": {
         "cmd": "debug",
         "key": "charm",
-        "person": 1122,
+        "person": 1125,
         "value": 6,
         "what": "skill"
       },
@@ -41,7 +41,7 @@
       "cmd": {
         "cmd": "debug",
         "key": "logic",
-        "person": 1122,
+        "person": 1125,
         "value": 6,
         "what": "skill"
       },
@@ -51,7 +51,7 @@
       "cmd": {
         "cmd": "debug",
         "key": "writing",
-        "person": 1122,
+        "person": 1125,
         "value": 6,
         "what": "skill"
       },
@@ -61,7 +61,7 @@
       "cmd": {
         "cmd": "debug",
         "key": "fitness",
-        "person": 1122,
+        "person": 1125,
         "value": 6,
         "what": "skill"
       },
@@ -71,7 +71,7 @@
       "cmd": {
         "cmd": "debug",
         "key": "repair",
-        "person": 1122,
+        "person": 1125,
         "value": 6,
         "what": "skill"
       },
@@ -81,7 +81,7 @@
       "cmd": {
         "cmd": "debug",
         "key": "music",
-        "person": 1122,
+        "person": 1125,
         "value": 6,
         "what": "skill"
       },
@@ -91,7 +91,7 @@
       "cmd": {
         "cmd": "debug",
         "key": "painting",
-        "person": 1122,
+        "person": 1125,
         "value": 6,
         "what": "skill"
       },
@@ -101,7 +101,7 @@
       "cmd": {
         "cmd": "debug",
         "key": "coding",
-        "person": 1122,
+        "person": 1125,
         "value": 6,
         "what": "skill"
       },
@@ -110,7 +110,7 @@
     {
       "cmd": {
         "cmd": "debug",
-        "person": 1122,
+        "person": 1125,
         "value": 99,
         "what": "performance"
       },
@@ -135,25 +135,25 @@
     }
   ],
   "from": "1 06:30",
-  "hash": "d629f7055c53767f",
+  "hash": "e39d1c674e14776f",
   "id": "promotion",
   "length": 9900,
   "milestones": [
     {
       "event": {
         "k": "work_start",
-        "who": 1122
+        "who": 1125
       },
       "text": "The shift begins",
-      "tick": 20342
+      "tick": 20329
     },
     {
       "event": {
         "k": "promoted",
-        "who": 1122
+        "who": 1125
       },
       "text": "Promoted",
-      "tick": 24002
+      "tick": 24009
     }
   ],
   "name": "Up a rung",

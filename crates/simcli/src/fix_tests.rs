@@ -665,3 +665,23 @@ fn people_find_new_words() {
     println!("{n} diary entries, {} different", entries.len());
     assert!(entries.len() as f32 > n as f32 * 0.85 && n > 60, "{} of {n}", entries.len());
 }
+
+/// Found by the fuzzer: people who came to a household without a house walked about until the next load; who died in the
+/// street of a town without a park had a grave nowhere; a refused name had already used up a number.
+#[test]
+fn nobody_is_nowhere() {
+    let mut s = town(3);
+    let a = who(&s, "Caspian");
+    let r = s.command(&json!({"cmd":"create_household","name":"Fox","people":[{"first":"Ada","last":"Fox","stage":"adult"}]}).to_string()).unwrap();
+    let fox = r["home"].as_u64().unwrap() as u32;
+    cmd(&mut s, json!({"cmd":"move_out","home":fox,"homeless":true}));
+    let before = s.hash();
+    let b = who(&s, "Dele");
+    assert!(s.command(&json!({"cmd":"split_household","people":[b],"name":"a\u{0}b"}).to_string()).is_err());
+    assert_eq!(before, s.hash(), "a refusal leaves no trace");
+    cmd(&mut s, json!({"cmd":"move_person","person":a,"home":fox}));
+    assert!(s.w.p(a).out && s.w.lodging(a), "taken in at once");
+    let d = s.d.clone();
+    let two = simcore::Sim::resume(d, &s.save()).unwrap();
+    assert_eq!(two.hash(), s.hash());
+}
