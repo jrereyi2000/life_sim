@@ -1,0 +1,2859 @@
+{
+"fps": 30,
+"skeleton": "docs/SKELETON.md",
+"hipHeight": 0.9167,
+"clips": {
+"idle": {
+"group": "idle",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+}
+},
+"idle_happy": {
+"group": "idle",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+}
+},
+"idle_sad": {
+"group": "idle",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+}
+},
+"idle_angry": {
+"group": "idle",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+}
+},
+"idle_tired": {
+"group": "idle",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+}
+},
+"idle_shy": {
+"group": "idle",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+}
+},
+"walk": {
+"group": "move",
+"duration": 1.07,
+"loop": true,
+"speed": 1.405,
+"stride": 1.504,
+"feet": {
+"l": [
+[
+0.0,
+0.502
+]
+],
+"r": [
+[
+0.568,
+1.07
+]
+]
+}
+},
+"walk_happy": {
+"group": "move",
+"duration": 1.0,
+"loop": true,
+"speed": 1.476,
+"stride": 1.476,
+"feet": {
+"l": [
+[
+0.0,
+0.467
+]
+],
+"r": [
+[
+0.533,
+0.967
+]
+]
+}
+},
+"walk_sad": {
+"group": "move",
+"duration": 1.3,
+"loop": true,
+"speed": 0.706,
+"stride": 0.918,
+"feet": {
+"l": [
+[
+0.0,
+0.633
+]
+],
+"r": [
+[
+0.667,
+1.3
+]
+]
+}
+},
+"walk_angry": {
+"group": "move",
+"duration": 0.95,
+"loop": true,
+"speed": 1.567,
+"stride": 1.489,
+"feet": {
+"l": [
+[
+0.0,
+0.441
+]
+],
+"r": [
+[
+0.509,
+0.95
+]
+]
+}
+},
+"walk_formal": {
+"group": "move",
+"duration": 1.1,
+"loop": true,
+"speed": 1.275,
+"stride": 1.403,
+"feet": {
+"l": [
+[
+0.0,
+0.533
+]
+],
+"r": [
+[
+0.567,
+1.1
+]
+]
+}
+},
+"walk_carry": {
+"group": "move",
+"duration": 1.1,
+"loop": true,
+"speed": 1.031,
+"stride": 1.134,
+"feet": {
+"l": [
+[
+0.0,
+0.533
+]
+],
+"r": [
+[
+0.567,
+1.1
+]
+]
+}
+},
+"jog": {
+"group": "move",
+"duration": 0.7,
+"loop": true,
+"speed": 3.557,
+"stride": 2.49,
+"feet": {
+"l": [
+[
+0.0,
+0.133
+]
+],
+"r": [
+[
+0.367,
+0.467
+]
+]
+}
+},
+"sit_down": {
+"group": "posture",
+"duration": 1.6,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+0.9
+],
+[
+1.267,
+1.6
+]
+],
+"r": [
+[
+0.6,
+1.6
+]
+]
+},
+"hips": [
+0,
+0.45,
+0
+],
+"stand": [
+0.017,
+0.261
+],
+"holdEnd": true
+},
+"stand_up": {
+"group": "posture",
+"duration": 1.3,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+0.233
+],
+[
+0.6,
+1.3
+]
+],
+"r": [
+[
+0.0,
+0.8
+]
+]
+},
+"hips": [
+0,
+0.45,
+0
+],
+"stand": [
+0.017,
+0.261
+]
+},
+"sit_idle": {
+"group": "sit",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+},
+"hips": [
+0,
+0.45,
+0
+]
+},
+"sit_relax": {
+"group": "sit",
+"duration": 5,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+5.0
+]
+],
+"r": [
+[
+0.0,
+5.0
+]
+]
+},
+"hips": [
+0,
+0.45,
+0
+]
+},
+"sit_eat": {
+"group": "sit",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+},
+"hips": [
+0,
+0.45,
+0
+],
+"surface": 0.75
+},
+"sit_read": {
+"group": "sit",
+"duration": 5,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+5.0
+]
+],
+"r": [
+[
+0.0,
+5.0
+]
+]
+},
+"hips": [
+0,
+0.45,
+0
+],
+"surface": 0.75
+},
+"sit_type": {
+"group": "sit",
+"duration": 3,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+3.0
+]
+],
+"r": [
+[
+0.0,
+3.0
+]
+]
+},
+"hips": [
+0,
+0.45,
+0
+],
+"surface": 0.75
+},
+"sit_drink": {
+"group": "sit",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+},
+"hips": [
+0,
+0.45,
+0
+],
+"surface": 0.75
+},
+"sit_toilet": {
+"group": "sit",
+"duration": 5,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+5.0
+]
+],
+"r": [
+[
+0.0,
+5.0
+]
+]
+},
+"hips": [
+0,
+0.45,
+0
+]
+},
+"sit_piano": {
+"group": "sit",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+},
+"hips": [
+0,
+0.45,
+0
+],
+"surface": 0.75
+},
+"sit_game": {
+"group": "sit",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+},
+"hips": [
+0,
+0.45,
+0
+],
+"surface": 0.75
+},
+"sit_write": {
+"group": "sit",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+},
+"hips": [
+0,
+0.45,
+0
+],
+"surface": 0.75
+},
+"sit_soak": {
+"group": "sit",
+"duration": 6,
+"loop": true,
+"feet": {},
+"hips": [
+0,
+0.45,
+0
+]
+},
+"sit_swing": {
+"group": "sit",
+"duration": 2.4,
+"loop": true,
+"feet": {},
+"hips": [
+0,
+0.45,
+0
+]
+},
+"lie_down": {
+"group": "posture",
+"duration": 2.4,
+"loop": false,
+"feet": {},
+"hips": [
+0,
+0,
+0
+],
+"edge": [
+-0.34,
+-0.45,
+0
+],
+"side": "l",
+"holdEnd": true
+},
+"get_up": {
+"group": "posture",
+"duration": 2.2,
+"loop": false,
+"feet": {},
+"hips": [
+0,
+0,
+0
+],
+"edge": [
+-0.34,
+-0.45,
+0
+],
+"side": "l"
+},
+"sleep": {
+"group": "lie",
+"duration": 6,
+"loop": true,
+"feet": {},
+"hips": [
+0,
+0,
+0
+]
+},
+"lie_lift": {
+"group": "lie",
+"duration": 2.6,
+"loop": true,
+"feet": {},
+"hips": [
+0,
+0,
+0
+]
+},
+"reach_open": {
+"group": "stand",
+"duration": 1.6,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+1.6
+]
+],
+"r": [
+[
+0.0,
+1.6
+]
+]
+}
+},
+"pick_up": {
+"group": "stand",
+"duration": 1.2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+1.2
+]
+],
+"r": [
+[
+0.0,
+1.2
+]
+]
+},
+"contacts": {
+"r": [
+0.55
+]
+},
+"surface": 0.75
+},
+"put_down": {
+"group": "stand",
+"duration": 1.2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+1.2
+]
+],
+"r": [
+[
+0.0,
+1.2
+]
+]
+},
+"contacts": {
+"r": [
+0.6
+]
+},
+"surface": 0.75
+},
+"pick_floor": {
+"group": "stand",
+"duration": 1.6,
+"loop": false,
+"feet": {
+"l": [],
+"r": [
+[
+0.167,
+0.3
+],
+[
+1.333,
+1.433
+]
+]
+},
+"contacts": {
+"r": [
+0.82
+]
+}
+},
+"chop": {
+"group": "stand",
+"duration": 1.6,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+1.6
+]
+],
+"r": [
+[
+0.0,
+1.6
+]
+]
+},
+"surface": 0.9
+},
+"stir": {
+"group": "stand",
+"duration": 2,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+2.0
+]
+],
+"r": [
+[
+0.0,
+2.0
+]
+]
+},
+"surface": 0.9
+},
+"wash_dishes": {
+"group": "stand",
+"duration": 2.4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+2.4
+]
+],
+"r": [
+[
+0.0,
+2.4
+]
+]
+},
+"surface": 0.9
+},
+"wash_hands": {
+"group": "stand",
+"duration": 2,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+2.0
+]
+],
+"r": [
+[
+0.0,
+2.0
+]
+]
+},
+"surface": 0.9
+},
+"brush_teeth": {
+"group": "stand",
+"duration": 1.2,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+1.2
+]
+],
+"r": [
+[
+0.0,
+1.2
+]
+]
+}
+},
+"shower": {
+"group": "stand",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+}
+},
+"eat_stand": {
+"group": "stand",
+"duration": 3,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+3.0
+]
+],
+"r": [
+[
+0.0,
+3.0
+]
+]
+}
+},
+"drink_stand": {
+"group": "stand",
+"duration": 3.4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+3.4
+]
+],
+"r": [
+[
+0.0,
+3.4
+]
+]
+}
+},
+"read_stand": {
+"group": "stand",
+"duration": 5,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+5.0
+]
+],
+"r": [
+[
+0.0,
+5.0
+]
+]
+}
+},
+"phone_talk": {
+"group": "stand",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+}
+},
+"phone_text": {
+"group": "stand",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+}
+},
+"paint": {
+"group": "stand",
+"duration": 3.4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+3.4
+]
+],
+"r": [
+[
+0.0,
+3.4
+]
+]
+}
+},
+"guitar": {
+"group": "stand",
+"duration": 2,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+2.0
+]
+],
+"r": [
+[
+0.0,
+2.0
+]
+]
+}
+},
+"repair": {
+"group": "stand",
+"duration": 2.6,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+2.6
+]
+],
+"r": [
+[
+0.0,
+2.6
+]
+]
+}
+},
+"hammer": {
+"group": "stand",
+"duration": 1,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+1.0
+]
+],
+"r": [
+[
+0.0,
+1.0
+]
+]
+},
+"contacts": {
+"r": [
+0.6
+]
+},
+"surface": 0.9
+},
+"mop": {
+"group": "stand",
+"duration": 2,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+2.0
+]
+],
+"r": [
+[
+0.0,
+2.0
+]
+]
+}
+},
+"wipe": {
+"group": "stand",
+"duration": 1.4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+1.4
+]
+],
+"r": [
+[
+0.0,
+1.4
+]
+]
+},
+"surface": 0.9
+},
+"throw_away": {
+"group": "stand",
+"duration": 1.2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+1.2
+]
+],
+"r": [
+[
+0.0,
+1.2
+]
+]
+}
+},
+"water_plants": {
+"group": "stand",
+"duration": 3,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+3.0
+]
+],
+"r": [
+[
+0.0,
+3.0
+]
+]
+}
+},
+"garden": {
+"group": "stand",
+"duration": 2.6,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+2.6
+]
+],
+"r": [
+[
+0.0,
+2.6
+]
+]
+}
+},
+"fish": {
+"group": "stand",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+}
+},
+"grill": {
+"group": "stand",
+"duration": 2,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+2.0
+]
+],
+"r": [
+[
+0.0,
+2.0
+]
+]
+},
+"surface": 0.9
+},
+"treadmill": {
+"group": "stand",
+"duration": 0.7,
+"loop": true,
+"speed": 3.557,
+"stride": 2.49,
+"feet": {
+"l": [
+[
+0.0,
+0.133
+]
+],
+"r": [
+[
+0.367,
+0.467
+]
+]
+}
+},
+"yoga": {
+"group": "stand",
+"duration": 8,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+8.0
+]
+],
+"r": [
+[
+0.0,
+1.7
+],
+[
+4.6,
+8.0
+]
+]
+}
+},
+"dance_a": {
+"group": "stand",
+"duration": 2,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+2.0
+]
+],
+"r": [
+[
+0.0,
+2.0
+]
+]
+}
+},
+"dance_b": {
+"group": "stand",
+"duration": 2,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+2.0
+]
+],
+"r": [
+[
+0.0,
+2.0
+]
+]
+}
+},
+"play_floor": {
+"group": "stand",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+}
+},
+"serve": {
+"group": "stand",
+"duration": 2.2,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+2.2
+]
+],
+"r": [
+[
+0.0,
+2.2
+]
+]
+},
+"surface": 0.9
+},
+"make_coffee": {
+"group": "stand",
+"duration": 3,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+3.0
+]
+],
+"r": [
+[
+0.0,
+3.0
+]
+]
+},
+"surface": 0.9
+},
+"browse": {
+"group": "stand",
+"duration": 3,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+3.0
+]
+],
+"r": [
+[
+0.0,
+3.0
+]
+]
+}
+},
+"write_board": {
+"group": "stand",
+"duration": 3,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+3.0
+]
+],
+"r": [
+[
+0.0,
+3.0
+]
+]
+}
+},
+"teach": {
+"group": "stand",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+}
+},
+"examine": {
+"group": "stand",
+"duration": 3,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+3.0
+]
+],
+"r": [
+[
+0.0,
+3.0
+]
+]
+},
+"surface": 0.75
+},
+"type_stand": {
+"group": "stand",
+"duration": 2,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+2.0
+]
+],
+"r": [
+[
+0.0,
+2.0
+]
+]
+},
+"surface": 0.9
+},
+"sing": {
+"group": "stand",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+}
+},
+"mourn": {
+"group": "stand",
+"duration": 5,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+5.0
+]
+],
+"r": [
+[
+0.0,
+5.0
+]
+]
+}
+},
+"admire": {
+"group": "stand",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+}
+},
+"comfort_baby": {
+"group": "stand",
+"duration": 3,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+3.0
+]
+],
+"r": [
+[
+0.0,
+3.0
+]
+]
+}
+},
+"blow_candles": {
+"group": "stand",
+"duration": 2.4,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+2.4
+]
+],
+"r": [
+[
+0.0,
+2.4
+]
+]
+},
+"surface": 0.75
+},
+"put_out_fire": {
+"group": "stand",
+"duration": 1.6,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+1.6
+]
+],
+"r": [
+[
+0.0,
+1.6
+]
+]
+}
+},
+"panic": {
+"group": "stand",
+"duration": 1.4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.4,
+0.667
+],
+[
+1.1,
+1.4
+]
+],
+"r": [
+[
+0.0,
+0.3
+],
+[
+0.733,
+1.0
+]
+]
+}
+},
+"ring_bell": {
+"group": "stand",
+"duration": 1.2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+1.2
+]
+],
+"r": [
+[
+0.0,
+1.2
+]
+]
+},
+"contacts": {
+"r": [
+0.55
+]
+}
+},
+"wave": {
+"group": "emote",
+"duration": 1.6,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+1.6
+]
+],
+"r": [
+[
+0.0,
+1.6
+]
+]
+}
+},
+"cheer": {
+"group": "emote",
+"duration": 1.8,
+"loop": false,
+"feet": {
+"l": [
+[
+0.1,
+0.4
+],
+[
+0.733,
+0.933
+],
+[
+1.433,
+1.8
+]
+],
+"r": [
+[
+0.067,
+0.2
+],
+[
+0.367,
+0.4
+],
+[
+0.767,
+1.0
+],
+[
+1.1,
+1.8
+]
+]
+}
+},
+"laugh": {
+"group": "emote",
+"duration": 2.2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+2.2
+]
+],
+"r": [
+[
+0.0,
+2.2
+]
+]
+}
+},
+"cry": {
+"group": "emote",
+"duration": 3,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+3.0
+]
+],
+"r": [
+[
+0.0,
+3.0
+]
+]
+}
+},
+"sigh": {
+"group": "emote",
+"duration": 2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+2.0
+]
+],
+"r": [
+[
+0.0,
+2.0
+]
+]
+}
+},
+"yawn": {
+"group": "emote",
+"duration": 2.2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+2.2
+]
+],
+"r": [
+[
+0.0,
+2.2
+]
+]
+}
+},
+"shrug": {
+"group": "emote",
+"duration": 1.4,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+1.4
+]
+],
+"r": [
+[
+0.0,
+1.4
+]
+]
+}
+},
+"nod": {
+"group": "emote",
+"duration": 1.2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+1.2
+]
+],
+"r": [
+[
+0.0,
+1.2
+]
+]
+}
+},
+"shake_head": {
+"group": "emote",
+"duration": 1.2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+1.2
+]
+],
+"r": [
+[
+0.0,
+1.2
+]
+]
+}
+},
+"facepalm": {
+"group": "emote",
+"duration": 1.8,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+1.8
+]
+],
+"r": [
+[
+0.0,
+1.8
+]
+]
+}
+},
+"stretch": {
+"group": "emote",
+"duration": 2.4,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+0.633
+],
+[
+1.967,
+2.4
+]
+],
+"r": [
+[
+0.0,
+2.4
+]
+]
+}
+},
+"think": {
+"group": "emote",
+"duration": 2.4,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+2.4
+]
+],
+"r": [
+[
+0.0,
+2.4
+]
+]
+}
+},
+"startle": {
+"group": "emote",
+"duration": 1,
+"loop": false,
+"feet": {
+"l": [
+[
+0.067,
+1.0
+]
+],
+"r": [
+[
+0.067,
+1.0
+]
+]
+}
+},
+"faint": {
+"group": "emote",
+"duration": 2.4,
+"loop": false,
+"feet": {
+"l": [
+[
+1.667,
+2.4
+]
+],
+"r": [
+[
+1.8,
+2.4
+]
+]
+},
+"holdEnd": true
+},
+"die": {
+"group": "emote",
+"duration": 2.6,
+"loop": false,
+"feet": {
+"l": [
+[
+2.567,
+2.6
+]
+],
+"r": [
+[
+1.033,
+1.367
+]
+]
+},
+"holdEnd": true
+},
+"talk_warm": {
+"group": "talk",
+"duration": 2.8,
+"loop": false,
+"upper": true,
+"feet": {
+"l": [
+[
+0.0,
+2.8
+]
+],
+"r": [
+[
+0.0,
+2.8
+]
+]
+}
+},
+"talk_excited": {
+"group": "talk",
+"duration": 2.8,
+"loop": false,
+"upper": true,
+"feet": {
+"l": [
+[
+0.0,
+2.8
+]
+],
+"r": [
+[
+0.0,
+2.8
+]
+]
+}
+},
+"talk_story": {
+"group": "talk",
+"duration": 2.8,
+"loop": false,
+"upper": true,
+"feet": {
+"l": [
+[
+0.0,
+2.8
+]
+],
+"r": [
+[
+0.0,
+2.8
+]
+]
+}
+},
+"talk_joke": {
+"group": "talk",
+"duration": 2.8,
+"loop": false,
+"upper": true,
+"feet": {
+"l": [
+[
+0.0,
+2.8
+]
+],
+"r": [
+[
+0.0,
+2.8
+]
+]
+}
+},
+"talk_gossip": {
+"group": "talk",
+"duration": 2.8,
+"loop": false,
+"upper": true,
+"feet": {
+"l": [
+[
+0.0,
+2.8
+]
+],
+"r": [
+[
+0.0,
+2.8
+]
+]
+}
+},
+"talk_serious": {
+"group": "talk",
+"duration": 2.8,
+"loop": false,
+"upper": true,
+"feet": {
+"l": [
+[
+0.0,
+2.8
+]
+],
+"r": [
+[
+0.0,
+2.8
+]
+]
+}
+},
+"talk_flirt": {
+"group": "talk",
+"duration": 2.8,
+"loop": false,
+"upper": true,
+"feet": {
+"l": [
+[
+0.0,
+2.8
+]
+],
+"r": [
+[
+0.0,
+2.8
+]
+]
+}
+},
+"talk_shy": {
+"group": "talk",
+"duration": 2.8,
+"loop": false,
+"upper": true,
+"feet": {
+"l": [
+[
+0.0,
+2.8
+]
+],
+"r": [
+[
+0.0,
+2.8
+]
+]
+}
+},
+"talk_angry": {
+"group": "talk",
+"duration": 2.8,
+"loop": false,
+"upper": true,
+"feet": {
+"l": [
+[
+0.0,
+2.8
+]
+],
+"r": [
+[
+0.0,
+2.8
+]
+]
+}
+},
+"talk_sad": {
+"group": "talk",
+"duration": 2.8,
+"loop": false,
+"upper": true,
+"feet": {
+"l": [
+[
+0.0,
+2.8
+]
+],
+"r": [
+[
+0.0,
+2.8
+]
+]
+}
+},
+"listen": {
+"group": "talk",
+"duration": 2.8,
+"loop": true,
+"upper": true,
+"feet": {
+"l": [
+[
+0.0,
+2.8
+]
+],
+"r": [
+[
+0.0,
+2.8
+]
+]
+}
+},
+"listen_bored": {
+"group": "talk",
+"duration": 2.8,
+"loop": true,
+"upper": true,
+"feet": {
+"l": [
+[
+0.0,
+2.8
+]
+],
+"r": [
+[
+0.0,
+2.8
+]
+]
+}
+},
+"listen_hurt": {
+"group": "talk",
+"duration": 2.8,
+"loop": true,
+"upper": true,
+"feet": {
+"l": [
+[
+0.0,
+2.8
+]
+],
+"r": [
+[
+0.0,
+2.8
+]
+]
+}
+},
+"hug_a": {
+"group": "pair",
+"duration": 3.2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+3.2
+]
+],
+"r": [
+[
+0.0,
+3.2
+]
+]
+},
+"contacts": {
+"r": [
+0.9,
+2.4
+],
+"l": [
+0.9,
+2.4
+]
+},
+"distance": 0.42,
+"role": "a",
+"partner": "hug_b"
+},
+"hug_b": {
+"group": "pair",
+"duration": 3.2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+3.2
+]
+],
+"r": [
+[
+0.0,
+3.2
+]
+]
+},
+"contacts": {
+"r": [
+0.9,
+2.4
+],
+"l": [
+0.9,
+2.4
+]
+},
+"distance": 0.42,
+"role": "b",
+"partner": "hug_a"
+},
+"kiss_cheek_a": {
+"group": "pair",
+"duration": 2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+2.0
+]
+],
+"r": [
+[
+0.0,
+2.0
+]
+]
+},
+"contacts": {
+"mouth": [
+0.8,
+1.3
+]
+},
+"distance": 0.46,
+"role": "a",
+"partner": "kiss_cheek_b"
+},
+"kiss_cheek_b": {
+"group": "pair",
+"duration": 2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+2.0
+]
+],
+"r": [
+[
+0.0,
+2.0
+]
+]
+},
+"contacts": {
+"mouth": [
+0.8,
+1.3
+]
+},
+"distance": 0.46,
+"role": "b",
+"partner": "kiss_cheek_a"
+},
+"kiss_a": {
+"group": "pair",
+"duration": 2.8,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+2.8
+]
+],
+"r": [
+[
+0.0,
+2.8
+]
+]
+},
+"contacts": {
+"mouth": [
+0.9,
+2.0
+]
+},
+"distance": 0.36,
+"role": "a",
+"partner": "kiss_b"
+},
+"kiss_b": {
+"group": "pair",
+"duration": 2.8,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+2.8
+]
+],
+"r": [
+[
+0.0,
+2.8
+]
+]
+},
+"contacts": {
+"mouth": [
+0.9,
+2.0
+]
+},
+"distance": 0.36,
+"role": "b",
+"partner": "kiss_a"
+},
+"handshake_a": {
+"group": "pair",
+"duration": 2.2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+2.2
+]
+],
+"r": [
+[
+0.0,
+2.2
+]
+]
+},
+"contacts": {
+"r": [
+0.65,
+1.6
+]
+},
+"distance": 0.86,
+"role": "a",
+"partner": "handshake_b"
+},
+"handshake_b": {
+"group": "pair",
+"duration": 2.2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+2.2
+]
+],
+"r": [
+[
+0.0,
+2.2
+]
+]
+},
+"contacts": {
+"r": [
+0.65,
+1.6
+]
+},
+"distance": 0.86,
+"role": "b",
+"partner": "handshake_a"
+},
+"high_five_a": {
+"group": "pair",
+"duration": 1.4,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+1.4
+]
+],
+"r": [
+[
+0.0,
+1.4
+]
+]
+},
+"contacts": {
+"r": [
+0.6,
+0.68
+]
+},
+"distance": 0.8,
+"role": "a",
+"partner": "high_five_b"
+},
+"high_five_b": {
+"group": "pair",
+"duration": 1.4,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+1.4
+]
+],
+"r": [
+[
+0.0,
+1.4
+]
+]
+},
+"contacts": {
+"r": [
+0.6,
+0.68
+]
+},
+"distance": 0.8,
+"role": "b",
+"partner": "high_five_a"
+},
+"give_a": {
+"group": "pair",
+"duration": 2.2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+2.2
+]
+],
+"r": [
+[
+0.0,
+2.2
+]
+]
+},
+"contacts": {
+"r": [
+1.1
+]
+},
+"distance": 0.86,
+"role": "a",
+"partner": "give_b"
+},
+"give_b": {
+"group": "pair",
+"duration": 2.2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+2.2
+]
+],
+"r": [
+[
+0.0,
+2.2
+]
+]
+},
+"contacts": {
+"r": [
+1.1
+]
+},
+"distance": 0.86,
+"role": "b",
+"partner": "give_a"
+},
+"hold_hands_a": {
+"group": "pair",
+"duration": 3,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+3.0
+]
+],
+"r": [
+[
+0.0,
+3.0
+]
+]
+},
+"contacts": {
+"l": [
+0.6,
+2.3
+],
+"r": [
+0.6,
+2.3
+]
+},
+"distance": 0.6,
+"role": "a",
+"partner": "hold_hands_b"
+},
+"hold_hands_b": {
+"group": "pair",
+"duration": 3,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+3.0
+]
+],
+"r": [
+[
+0.0,
+3.0
+]
+]
+},
+"contacts": {
+"l": [
+0.6,
+2.3
+],
+"r": [
+0.6,
+2.3
+]
+},
+"distance": 0.6,
+"role": "b",
+"partner": "hold_hands_a"
+},
+"slow_dance_a": {
+"group": "pair",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+},
+"contacts": {
+"l": [
+0.0,
+4.0
+],
+"r": [
+0.0,
+4.0
+]
+},
+"distance": 0.45,
+"role": "a",
+"partner": "slow_dance_b"
+},
+"slow_dance_b": {
+"group": "pair",
+"duration": 4,
+"loop": true,
+"feet": {
+"l": [
+[
+0.0,
+4.0
+]
+],
+"r": [
+[
+0.0,
+4.0
+]
+]
+},
+"contacts": {
+"l": [
+0.0,
+4.0
+],
+"r": [
+0.0,
+4.0
+]
+},
+"distance": 0.45,
+"role": "b",
+"partner": "slow_dance_a"
+},
+"propose_a": {
+"group": "pair",
+"duration": 4.2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.633,
+4.2
+]
+],
+"r": [
+[
+0.167,
+0.233
+]
+]
+},
+"distance": 0.95,
+"role": "a",
+"partner": "propose_b",
+"holdEnd": true
+},
+"propose_b": {
+"group": "pair",
+"duration": 4.2,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+4.2
+]
+],
+"r": [
+[
+0.0,
+4.2
+]
+]
+},
+"distance": 0.95,
+"role": "b",
+"partner": "propose_a"
+},
+"comfort_a": {
+"group": "pair",
+"duration": 3,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+3.0
+]
+],
+"r": [
+[
+0.0,
+3.0
+]
+]
+},
+"contacts": {
+"r": [
+0.7,
+2.3
+]
+},
+"distance": 0.6,
+"role": "a",
+"partner": "comfort_b"
+},
+"comfort_b": {
+"group": "pair",
+"duration": 3,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+3.0
+]
+],
+"r": [
+[
+0.0,
+3.0
+]
+]
+},
+"distance": 0.6,
+"role": "b",
+"partner": "comfort_a"
+},
+"argue_a": {
+"group": "pair",
+"duration": 3,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+3.0
+]
+],
+"r": [
+[
+0.0,
+3.0
+]
+]
+},
+"distance": 1.0,
+"role": "a",
+"partner": "argue_b"
+},
+"argue_b": {
+"group": "pair",
+"duration": 3,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+3.0
+]
+],
+"r": [
+[
+0.0,
+3.0
+]
+]
+},
+"distance": 1.0,
+"role": "b",
+"partner": "argue_a"
+},
+"tickle_a": {
+"group": "pair",
+"duration": 2.6,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+2.6
+]
+],
+"r": [
+[
+0.0,
+2.6
+]
+]
+},
+"distance": 0.62,
+"role": "a",
+"partner": "tickle_b"
+},
+"tickle_b": {
+"group": "pair",
+"duration": 2.6,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+2.6
+]
+],
+"r": [
+[
+0.0,
+2.6
+]
+]
+},
+"distance": 0.62,
+"role": "b",
+"partner": "tickle_a"
+},
+"pat_back_a": {
+"group": "pair",
+"duration": 1.8,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+1.8
+]
+],
+"r": [
+[
+0.0,
+1.8
+]
+]
+},
+"contacts": {
+"r": [
+0.6,
+1.3
+]
+},
+"distance": 0.6,
+"role": "a",
+"partner": "pat_back_b"
+},
+"pat_back_b": {
+"group": "pair",
+"duration": 1.8,
+"loop": false,
+"feet": {
+"l": [
+[
+0.0,
+1.8
+]
+],
+"r": [
+[
+0.0,
+1.8
+]
+]
+},
+"distance": 0.6,
+"role": "b",
+"partner": "pat_back_a"
+}
+}
+}

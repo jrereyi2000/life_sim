@@ -151,14 +151,14 @@ class Clip:
         S = Pb[:, i0]; H = frame(fv, pv, x) if fv is not None else None; W = at - (qrot(H, off) if H is not None else 0)
         for it in range(1 if H is not None else 5):
             if H is None: fd = norm(W - E) if it else norm(at - S); H1 = frame(fd, pv, x); W = at - qrot(H1, off)
-            T = W0 * (1 - w[:, None]) + W * w[:, None]; D = T - S; ln = np.linalg.norm(D, axis=1); m = np.clip(ln, .06, (L1 + L2) * .9985); u = D / np.maximum(ln, 1e-6)[:, None]
-            # elbow plane: blend the base elbow direction with the pole
-            e0 = E0 - S; e0 = norm(e0 - (e0 * u).sum(1, keepdims=True) * u); e1 = norm(pole - (pole * u).sum(1, keepdims=True) * u); en = norm(e0 * (1 - w[:, None]) + e1 * w[:, None]); en = norm(en - (en * u).sum(1, keepdims=True) * u)
+            D = W - S; ln = np.linalg.norm(D, axis=1); m = np.clip(ln, .06, (L1 + L2) * .9985); u = D / np.maximum(ln, 1e-6)[:, None]
+            en = norm(pole - (pole * u).sum(1, keepdims=True) * u)
             ca = np.clip((L1**2 + m**2 - L2**2) / (2 * L1 * m), -1, 1); sa = np.sqrt(1 - ca * ca); E = S + (u * ca[:, None] + en * sa[:, None]) * L1; T = S + u * m[:, None]
         if H is None: H = H1
-        HD = slerp(H0, H, w); ud, fd = norm(E - S), norm(T - E); hx = np.cross(ud, fd) ; hn = np.linalg.norm(hx, axis=1, keepdims=True); alt = np.cross(ud, -en); hx = np.where(hn > .03, hx / np.maximum(hn, 1e-9), norm(alt))
+        HD = H; ud, fd = norm(E - S), norm(T - E); hx = np.cross(ud, fd) ; hn = np.linalg.norm(hx, axis=1, keepdims=True); alt = np.cross(ud, -en); hx = np.where(hn > .03, hx / np.maximum(hn, 1e-9), norm(alt))
         X0 = np.array([x, 0, 0]); h0 = np.array([0, -x, 0]); gu = qmul(basis(ud, hx, X0, h0), TQ[i0]); gf = qmul(basis(fd, hx, X0, h0), TQ[i1]); gh = qmul(HD, TQ[i2]); pc = Qb[:, c]
-        s.L[:, i0] = qmul(qinv(pc), gu); s.L[:, i1] = qmul(qinv(gu), gf); s.L[:, i2] = qmul(qinv(gf), gh)
+        # weights blend joint rotations, which gives natural arcs on the way in and out
+        for i, q in ((i0, qmul(qinv(pc), gu)), (i1, qmul(qinv(gu), gf)), (i2, qmul(qinv(gf), gh))): s.L[:, i] = slerp(s.L[:, i], q, w)
         if grip: fingers(s.L, side, grip, w if gw is None else s.k(gw), noise=noise)
         s.reach = getattr(s, 'reach', {}); s.reach[side] = float((ln * (w > .9)).max()); return s
     def grip(s, side, name, w=1., noise=None): fingers(s.L, side, name, s.k(w), noise=noise); return s

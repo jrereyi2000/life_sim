@@ -16,6 +16,6 @@ Level 1 (crates/simcore, simffi, simcli) and, in parallel, assets for level 2 (t
 
 ## Characters
 Owner: tools/blender/characters, assets/characters, assets/anims, client/src/characters, docs/SKELETON.md. Preview tools: preview_anim.py (clips), softrender (no GPU needed).
-- State: body.glb + skin textures exported; anim.py (IK/keying library) + clips.py/clips2.py define all clips; not yet exported.
+- State: body.glb + skin textures; assets/anims/anims.glb + anims.json (all 131 ids) exported. clips.py/clips2.py define clips, export_anims.py writes and prints warnings.
 - Regenerate: `tools/blender/characters/run_all.sh` (all, ~14 min) or `run_all.sh export_body` etc. Cache in /tmp/alderwick_chars. `export_body.py notex` skips the 8 minute texture bake.
-- Next: export_anims.py -> assets/anims, then client/src/characters.
+- Next: client/src/characters (CharacterFactory, Person3D), then hair and clothes generators.

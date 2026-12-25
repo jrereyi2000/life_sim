@@ -44,8 +44,12 @@ c = W('walk_angry').pelvis(y=-.012, pitch=4).legs().spine(pitch=4).head(pitch=2)
 W('walk_formal', 'Walk_Formal_Loop').spine(pitch=-2).head(pitch=-4)
 c = W('walk_carry').calm(.75).spine(pitch=-3).head(pitch=-2)
 for s, x in (('l', 1), ('r', -1)): c.hand(s, lambda t, x=x: np.stack([x * .135 + 0 * t, 1.02 + .008 * np.sin(4 * np.pi * t / c.dur), .335 + 0 * t], 1), f=(-x * .35, .05, 1), p=(-x * .55, .8, 0), pole=(x * .5, -1, -.4), grip='hold_flat')
-W('jog', 'Jog_Fwd_Loop').head(pitch=-6)
-c = W('treadmill', 'Jog_Fwd_Loop').head(pitch=-4)
+def jog(name):
+    """the pack's run (5.9 m/s) shortened to a 3 m/s jog: feet, knees and arms closer to the body"""
+    c = W(name, 'Jog_Fwd_Loop'); c.calm(.72); c.pelvis(y=.035, pitch=-3); z0 = -.03
+    for s in 'lr': f = c.ft[s]; q = f[0].copy(); q[:, 2] = z0 + (q[:, 2] - z0) * .56; q[:, 1] = .104 + np.maximum(q[:, 1] - .104, 0) * .8; f[0] = q
+    c.legs().spine(pitch=-3).head(pitch=-3); return c
+jog('jog'); jog('treadmill')
 # ---------------- posture
 def shift(c, z): c.p = c.p + [0, 0, z]; c._feet0(); return c
 c = C('sit_down', 'Sitting_Enter', **SEAT); shift(c, .331)
