@@ -734,3 +734,39 @@ fn nobody_is_nowhere() {
     let two = simcore::Sim::resume(d, &s.save()).unwrap();
     assert_eq!(two.hash(), s.hash());
 }
+
+/// An order ends what somebody chose to do alone, also on the way to a friend or at their door.
+#[test]
+fn an_order_ends_a_visit_of_their_own_idea() {
+    let mut worst = 0.0f32;
+    for seed in [3, 5, 8, 11] {
+        let mut s = town(seed);
+        let maren = who(&s, "Maren");
+        play(&mut s, maren);
+        let (visit, order) = (s.d.act_named("visit").unwrap(), s.d.act_named("order").unwrap());
+        let tag = s.d.tag("service_counter");
+        let cafe = s.w.lots.iter().find(|l| l.name.contains("Copper Kettle")).unwrap().id;
+        let counter = s.w.objects.iter().find(|o| o.lot == cafe && s.d.obj(o.def).has(tag)).unwrap().id;
+        for later in [2, 12, 25, 45] {
+            to_hour(&mut s, 11.0);
+            for k in ["food", "rest", "bathroom", "fun"] {
+                cmd(&mut s, json!({"cmd":"debug","what":"need","person":maren,"key":k,"value":70}));
+            }
+            let d = s.d.clone();
+            s.w.order_now(&d, maren, visit, Target::None, Source::Auto);
+            s.step(10 * later);
+            let before = s.w.p(maren).acting();
+            let r = s.command(&json!({"cmd":"queue","person":maren,"interaction":"order","object":counter,"choice":"coffee"}).to_string());
+            if let Err(e) = r { println!("seed {seed} +{later}: refused {e}"); continue; }
+            let t = s.w.tick;
+            while s.w.tick < t + 1_500 && s.w.p(maren).acting() != Some(order) { s.step(5); }
+            let wait = (s.w.tick - t) as f32 / 10.0;
+            println!("seed {seed} +{later} {}: {:?} waited {wait} minutes", hhmm(t), before.map(|b| &s.d.act(b).id));
+            let p = s.w.p(maren);
+            // Somebody else may be at the counter; then she waits there, not at the friend's.
+            assert!(s.w.p(maren).acting() != Some(visit), "still visiting");
+            worst = worst.max(if p.lot == cafe { 0.0 } else { wait });
+        }
+    }
+    assert!(worst < 15.0, "{worst} minutes");
+}

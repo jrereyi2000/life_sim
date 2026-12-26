@@ -27,6 +27,33 @@
     },
     {
       "cmd": {
+        "cmd": "queue",
+        "interaction": "go_home",
+        "now": true,
+        "person": 1131
+      },
+      "tick": 90610
+    },
+    {
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "go_home",
+        "now": true,
+        "person": 1132
+      },
+      "tick": 90610
+    },
+    {
+      "cmd": {
+        "cmd": "queue",
+        "interaction": "go_home",
+        "now": true,
+        "person": 1134
+      },
+      "tick": 90610
+    },
+    {
+      "cmd": {
         "cmd": "debug",
         "key": "food",
         "person": 1133,
@@ -130,7 +157,7 @@
     }
   ],
   "from": "6 08:00",
-  "hash": "0c674b3473f02cdb",
+  "hash": "24581464e929d490",
   "id": "crowded_kitchen",
   "length": 1200,
   "milestones": [
@@ -159,7 +186,7 @@
         "who": 1133
       },
       "text": "Otto is after a bite",
-      "tick": 91361
+      "tick": 91341
     },
     {
       "event": {

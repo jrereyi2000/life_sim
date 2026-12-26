@@ -573,7 +573,7 @@ impl World {
             };
             let why = self.may_invite(pid, q.id, "invite").err();
             l.push((r.friend + r.romance.max(0.0), json!({"id": q.id, "name": q.name(), "label": self.label(pid, q.id), "friend": r.friend.round(), "romance": r.romance.round(),
-                "where": place, "doing": self.doing(d, q.id), "can": {"call": can("phone"), "invite": can("invite"), "party": can("party"), "date": can("date"), "stay": can("stay"), "travel": q.home == self.p(pid).home || can("invite")}, "why": why})));
+                "where": place, "doing": self.doing(d, q.id), "can": {"call": can("phone"), "invite": can("invite"), "party": can("party"), "date": can("date") || self.p(pid).partner == q.id && q.present() && !q.asleep, "stay": can("stay"), "travel": q.home == self.p(pid).home || can("invite")}, "why": why})));
         }
         l.sort_by(|a, b| b.0.total_cmp(&a.0));
         Ok(Value::Array(l.into_iter().map(|x| x.1).collect()))

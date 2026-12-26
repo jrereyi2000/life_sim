@@ -229,21 +229,36 @@ export class LotView {
   }
 
   private floors(l: number, out: QuadSet, proxy: Quads, objects: ObjS[]) {
-    const { w, d } = this.lot, f = this.lot.floors[l] ?? [], y = l * STOREY, open = new Set<number>();
+    const { w, d } = this.lot, f = this.lot.floors[l] ?? [], y = l * STOREY, open = new Set<number>(), wells: number[][] = [];
     for (const o of objects) { // stairs open the floor above them
       const s = this.defs.get(o.def); if (!s?.stairs || o.level !== l - 1) continue;
       const turned = o.rot % 4 === 2, hw = (turned ? s.size[2] : s.size[0]) / 2, hd = (turned ? s.size[0] : s.size[2]) / 2, cx = o.x - this.lot.x, cz = o.z - this.lot.z;
-      for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) if (Math.abs(x + 0.5 - cx) < hw && Math.abs(z + 0.5 - cz) < hd) open.add(z * w + x);
+      const well = [cx - hw, cz - hd, cx + hw, cz + hd]; wells.push(well);
+      for (let z = Math.max(0, Math.floor(well[1] + 0.01)); z < Math.min(d, well[3] - 0.01); z++) for (let x = Math.max(0, Math.floor(well[0] + 0.01)); x < Math.min(w, well[2] - 0.01); x++) open.add(z * w + x);
     }
-    const mat = (i: number): string | null => (open.has(i) ? null : f[i] ? this.lot.palette[f[i]] || 'bare' : (this.rooms.id[l]?.[i] ?? 0) > 0 ? 'bare' : null);
+    const under = (i: number): string | null => (f[i] ? this.lot.palette[f[i]] || 'bare' : (this.rooms.id[l]?.[i] ?? 0) > 0 ? 'bare' : null);
+    const mat = (i: number): string | null => (open.has(i) ? null : under(i));
     const done = new Uint8Array(w * d);
+    const lay = (m: string, x: number, z: number, x1: number, z1: number) => {
+      out.get(m).quad([x, y, z1], [x1, y, z1], [x1, y, z], [x, y, z], [[x, z1], [x1, z1], [x1, z], [x, z]]);
+      if (l > 0) { out.get('slab').quad([x, y - 0.2, z], [x1, y - 0.2, z], [x1, y - 0.2, z1], [x, y - 0.2, z1], [[x, z], [x1, z], [x1, z1], [x, z1]]); proxy.box(x, y - 0.2, z, x1, y - 0.01, z1); }
+    };
+    for (const i of open) { // tiles a stairwell covers in part keep the rest of their boards
+      const m = under(i); if (!m) continue;
+      let rest = [[i % w, Math.floor(i / w), (i % w) + 1, Math.floor(i / w) + 1]];
+      for (const [ax, az, bx, bz] of wells) rest = rest.flatMap(([x, z, x1, z1]) => {
+        const l0 = Math.max(x, ax), r0 = Math.min(x1, bx), t0 = Math.max(z, az), b0 = Math.min(z1, bz);
+        if (r0 <= l0 || b0 <= t0) return [[x, z, x1, z1]];
+        return [[x, z, x1, t0], [x, b0, x1, z1], [x, t0, l0, b0], [r0, t0, x1, b0]].filter(q => q[2] - q[0] > 0.01 && q[3] - q[1] > 0.01);
+      });
+      for (const q of rest) lay(m, q[0], q[1], q[2], q[3]);
+    }
     for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) {
       const i = z * w + x, m = mat(i); if (!m || done[i]) continue;
       let x1 = x + 1; while (x1 < w && !done[z * w + x1] && mat(z * w + x1) === m) x1++;
       let z1 = z + 1; grow: while (z1 < d) { for (let k = x; k < x1; k++) if (done[z1 * w + k] || mat(z1 * w + k) !== m) break grow; z1++; }
       for (let a = z; a < z1; a++) for (let b = x; b < x1; b++) done[a * w + b] = 1;
-      out.get(m).quad([x, y, z1], [x1, y, z1], [x1, y, z], [x, y, z], [[x, z1], [x1, z1], [x1, z], [x, z]]);
-      if (l > 0) { out.get('slab').quad([x, y - 0.2, z], [x1, y - 0.2, z], [x1, y - 0.2, z1], [x, y - 0.2, z1], [[x, z], [x1, z], [x1, z1], [x, z1]]); proxy.box(x, y - 0.2, z, x1, y - 0.01, z1); }
+      lay(m, x, z, x1, z1);
     }
   }
 

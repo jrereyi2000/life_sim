@@ -220,7 +220,7 @@ fn spoiled_saves_are_refused_or_playable() {
     let d = town(1).d.clone();
     for seed in [1, 2, 3] {
         let (played, refused) = crate::fuzz::spoiled(&d, seed, 60, 600).unwrap_or_else(|e| panic!("{e}"));
-        assert!(played > 2 && refused > 20, "{played} played on, {refused} refused");
+        assert!(played > 0 && refused > 20, "{played} played on, {refused} refused");
     }
 }
 

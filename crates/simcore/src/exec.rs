@@ -160,6 +160,33 @@ impl World {
         d.act(act).activity == d.k.talk
     }
 
+    /// Neighbours who are still a long way off do not keep a place from an order of the player.
+    fn first_come(&mut self, d: &Defs, pid: u32, target: Target) -> bool {
+        let Target::Object(o) = target else { return false };
+        let Some(o) = self.objects.get(o) else { return false };
+        let far = o.used.iter().copied().find(|u| {
+            let Some(q) = self.people.get(*u).filter(|q| *u != pid && q.pair == 0) else { return false };
+            let near = (o.x - q.x) * (o.x - q.x) + (o.z - q.z) * (o.z - q.z) < 144.0;
+            q.mode() == Source::Auto && q.slot.is_none() && !near && q.action.as_ref().is_some_and(|a| a.order.target == target)
+        });
+        if let Some(q) = far {
+            self.interrupt(d, q);
+        }
+        far.is_some()
+    }
+
+    /// A walk to a thing that is far off and still in use by somebody else.
+    fn nearer(&mut self, d: &Defs, pid: u32, target: Target) -> Option<Order> {
+        let Target::Object(o) = target else { return None };
+        let (o, p) = (self.objects.get(o)?, self.p(pid));
+        if (o.x - p.x) * (o.x - p.x) + (o.z - p.z) * (o.z - p.z) < 64.0 && o.lot == p.lot {
+            return None;
+        }
+        let (choice, act) = (format!("{},{},{}", o.x, o.z, o.level), d.act_named("go_here")?);
+        let id = self.new_id();
+        Some(Order { id, act, source: Source::Player, choice, ..Default::default() })
+    }
+
     /// Take the next order from the queue. True if something began.
     fn start_next(&mut self, d: &Defs, pid: u32) -> bool {
         let t = self.tick;
@@ -186,6 +213,18 @@ impl World {
                             o.expires = t + 1_200;
                         }
                         if t + 20 < o.expires {
+                            if self.first_come(d, pid, o.target) {
+                                let p = self.pm(pid);
+                                p.queue.insert(0, o);
+                                p.next = t + 1;
+                                return true;
+                            }
+                            // Wait near it, not at the other end of town.
+                            if let Some(near) = self.nearer(d, pid, o.target) {
+                                self.pm(pid).queue.insert(0, o);
+                                let _ = self.begin(d, pid, near);
+                                return true;
+                            }
                             let p = self.pm(pid);
                             p.queue.insert(0, o);
                             p.next = t + 20;

@@ -360,7 +360,7 @@ impl World {
                     return Flow::Wait(t + (mins * 10.0) as u32);
                 }
                 let staffed = if tries % 6 == 1 { self.call_staff(d, counter) } else { true };
-                if !staffed || tries > 30 {
+                if !staffed || tries > 8 {
                     // Nobody about: there is a tin for the money.
                     self.set_phase(pid, 2);
                     return Flow::Wait(t + 15);

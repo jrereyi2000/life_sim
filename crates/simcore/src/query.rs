@@ -184,7 +184,16 @@ impl World {
                     None => doing.clone(),
                 }
             }
-            None => talk().unwrap_or(if p.walk.is_some() { "taking a stroll".into() } else { "standing about".into() }),
+            None => talk().unwrap_or(
+                match (p.walk.is_some(), p.posture) {
+                    (true, _) => "taking a stroll",
+                    (_, Posture::Lie) if p.stage == Stage::Baby => "studying the ceiling",
+                    (_, Posture::Lie) => "lying down",
+                    (_, Posture::Sit) => "sitting for a moment",
+                    _ => "standing about",
+                }
+                .into(),
+            ),
         }
     }
 
