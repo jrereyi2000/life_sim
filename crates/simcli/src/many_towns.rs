@@ -139,7 +139,7 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32, shuffle: bool) -> Town {
                 *o.hours.entry(h).or_default().entry(place.into()).or_default() += 1;
                 let p = s.w.p(id);
                 o.hungry = o.hungry.max(p.starving);
-                if p.starving > 5.0 && h % 3 == 0 && k % 600 == 0 && o.famished.len() < 8 {
+                if p.starving > 2.5 && k % 600 == 0 && o.famished.len() < 8 {
                     o.famished.push(format!("day {} {h} h: {} ({}, {}) {:.0} h without food, {} at {place}, money {}, autonomy {}, kitchen {}, offers {}", day(s.w.tick), p.first, p.stage.id(), p.home, p.starving, s.w.doing(d, id), s.w.home_of(id).map(|h| h.funds).unwrap_or(0), s.w.autonomy_of(id), kitchen(&s, id), s.w.offers(d, id, 5).iter().map(|o| format!("{} {:.2}", d.act(o.act).id, o.score)).collect::<Vec<_>>().join(" ")));
                     let r: Vec<String> = p.recent.iter().rev().take(14).map(|r| format!("{} {}", hhmm(r.t), d.act(r.act).id)).collect();
                     o.famished.push(format!("  traits {:?} needs {:?}; now since {} step {} phase {} walk {:?} next in {} post {:?} slot {:?}; before: {}", p.traits.iter().map(|t| d.traits[t.i()].id.clone()).collect::<Vec<_>>(), p.needs.map(|n| n as i32), p.action.as_ref().map(|a| hhmm(a.started)).unwrap_or_default(), p.action.as_ref().map(|a| a.pc).unwrap_or(0), p.action.as_ref().map(|a| a.phase).unwrap_or(0), p.walk.as_ref().map(|w| (w.path.len(), w.i, w.wait, w.stuck)), p.next as i64 - s.w.tick as i64, p.posture, p.slot, r.join(", ") + " ## " + &ring.get(&(id as u64)).map(|l| l.join(", ")).unwrap_or_default()));
@@ -162,7 +162,9 @@ fn one(d: &Arc<Defs>, seed: u64, days: u32, shuffle: bool) -> Town {
                 let moved = (e.0 - p.x).abs() + (e.1 - p.z).abs() > 0.4;
                 *e = (p.x, p.z, if p.walk.is_some() && !moved { e.2 + 1 } else { 0 });
                 if e.2 == 3 {
-                    o.stuck.push(format!("{} {} at {:.1},{:.1}: {}", s.w.tick, p.first, p.x, p.z, s.w.doing(d, id)));
+                    let near: Vec<String> = s.w.people.iter().filter(|q| q.id != id && q.present() && q.lot == p.lot && q.l == p.l && q.pos().dist(p.pos()) < 1.2).map(|q| format!("{} {:.2},{:.2} walks {} {:?}", q.first, q.x, q.z, q.walk.is_some(), q.posture)).collect();
+                    let way: Vec<String> = p.walk.iter().flat_map(|w| w.path[w.i.min(w.path.len())..].iter().take(4).map(|q| format!("{:.2},{:.2},{}", q.x, q.z, q.l))).collect();
+                    o.stuck.push(format!("{} {} ({}) at {:.2},{:.2} l{}: {}; way {:?} {:?}; near {:?}", s.w.tick, p.first, id, p.x, p.z, p.l, s.w.doing(d, id), way, p.walk.as_ref().map(|w| (w.wait, w.stuck, w.squeeze)), near));
                 }
             }
         }

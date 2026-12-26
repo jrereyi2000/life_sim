@@ -240,7 +240,9 @@ impl World {
             .collect();
         let mut who = self.hungry_here(pid, 88.0);
         who.retain(|q| *q != pid);
-        who.push(pid);
+        // The cook serves the others first, unless the cook is starving.
+        let at = if self.p(pid).needs[0] < 35.0 { 0 } else { who.len() };
+        who.insert(at, pid);
         self.say(d, pid, 0, "dinner_call", "food");
         for q in who {
             if plates.is_empty() {
