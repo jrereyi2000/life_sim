@@ -3,11 +3,12 @@
 Read this first, then docs/ARCHITECTURE.md (contracts) and PARITY.md (systems and status).
 
 ## State
-- Contracts written: docs/ARCHITECTURE.md, data/objects/*.json (110 objects with slots), data/anims.json (animation ids).
-- The sim runs headless, natively and as wasm, with the same hashes (see "Rules (sim)"). The client talks to it by docs/API.md.
+- Levels 1 to 4 are finished, level 5 is taken as far as PARITY.md says (45 of 46 rows done; row 46 lacks burglars). What works, what was tested and what is weak: REPORT.md.
+- Two rounds of reviews (docs/reviews); all major findings are fixed. Last fixes: stairwells open exactly, couples can date, orders wait near a busy counter, graves keep clear of doors, nobody "improves" what is finished, a card when a household has died out (`house_empty`).
+- The final long runs (300 homes and 4 towns, 84 days) are in docs/SOAK.md.
 
 ## Exact next step
-Rules: nothing is half done; open points are listed under "Rules (sim)". Other parts: see the end of each section.
+Nothing is half done. If work goes on: run the benchmark on a real graphics card (`?bench=1`) and listen to the sound; then the list "Missing or feels wrong" in REPORT.md.
 
 ## Environment notes
 - Rust 1.97, node 22, Python 3.13. `bpy` lives in a venv: `python3 -m venv ~/venv && ~/venv/bin/pip install bpy numpy`.
@@ -39,8 +40,8 @@ Owner: crates/**, data/**, docs/API.md, docs/CONTENT.md, docs/SOAK.md, docs/MIND
 - **After any change of rules or data**: build, `simcli check`, `simcli replay all --record` (look for FAILED; another seed in the file may do), `cargo test --release`, `simcli fuzz --seeds 40` (also `--world first_house`), wasm build and `node tools/wasm_hash.mjs 7 --compare`.
 - Look at it: `simcli help`; `pulse --world alderwick --days 2 --news`, `watch --family --seed N`, `sweep`; long runs and all measurements: docs/SOAK.md.
 - Data is edited by hand, one entry per line (docs/CONTENT.md). The town comes from `python3 tools/town/make_town.py`: edit its .py files, not data/lots/*.json or data/worlds/alderwick.json.
-- **Second review (docs/reviews/second_rules.md), fixes**: [x] N1 care in vain (`World::tried`, `just_did`), hungry sleepers, gate kept free, alarm vs bed [x] N2 inheritance (family.rs `inherit`, weekly `legacies`; prepared work pays more) [x] N3 `check` names every mistake (defs/check.rs, a table) [x] N4 diary voices (`VOICES` in diary.rs, `key~voice` in texts.json) [x] save/load after import_lot, level 1 of a one-storey lot (`after_edit`; `World::drift` in the fuzzer) [x] damaged saves (sane.rs; `simcli fuzz --spoiled 200`) [x] minds: only listed ids, harmless text, plans checked [x] docs/MINDS.md, `simcli mind` [x] final soak, SOAK.md, PARITY.md. Left out on purpose: undo in saves (needs its own format). Not run again: the 84- and 365-day soaks. Tests: crates/simcli/src/second_tests.rs. `AW_TRACE=<ids> simcli townsoak` prints what these people do.
-- Open: burglars; long soaks (84 and 365 days) on the present rules; for the client: event `house_empty`, a mind's lines as text, not HTML. Weak points: end of docs/SOAK.md.
+- **Second review (docs/reviews/second_rules.md), fixes**: [x] N1 care in vain (`World::tried`, `just_did`), hungry sleepers, gate kept free, alarm vs bed [x] N2 inheritance (family.rs `inherit`, weekly `legacies`; prepared work pays more) [x] N3 `check` names every mistake (defs/check.rs, a table) [x] N4 diary voices (`VOICES` in diary.rs, `key~voice` in texts.json) [x] save/load after import_lot, level 1 of a one-storey lot (`after_edit`; `World::drift` in the fuzzer) [x] damaged saves (sane.rs; `simcli fuzz --spoiled 200`) [x] minds: only listed ids, harmless text, plans checked [x] docs/MINDS.md, `simcli mind` [x] final soak, SOAK.md, PARITY.md. Left out on purpose: undo in saves (needs its own format). Soaks of 84 days run again on the final rules. Tests: crates/simcli/src/second_tests.rs. `AW_TRACE=<ids> simcli townsoak` prints what these people do.
+- Open: burglars. Weak points: end of docs/SOAK.md.
 
 ## Client
 Owner paths: client/** (not client/src/characters), root package.json, tools/start.mjs, tools/shots.
@@ -83,12 +84,12 @@ Owner: client/** (not client/src/render), tools/blender/characters, assets/chara
 - [x] 5 review items 7 8 11 12 13 14 17 + MINOR (camera `head`/`face`/`back` in render/camera.ts, key V)  [x] 7 decisions (ui/live.ts `decisions`), build warnings, job warnings, place captions  [x] 8 cards that notice what one does (ui/tips.ts), view starts on the family
 - [x] 6 handshake and hand holding (fingers close, `clasp` in hold.ts), hugs, give, talk standing and seated, bath without clothes, stairs up and down looked at in strips; smoke parts `fixes`, `poses`, `turns`.
 - [x] Played: wedding, birthday, death + plea, fire, adoption, moving, swapping, merging, splitting, newcomers, files of households and houses (build > Place), stairs, ghost, publishing, retirement. `ui.play(home)` is the one way to change household (gives those left behind their free will back); `ui.sure(button, words)` = asks twice.
-- Every smoke part passes with the sim of 1b3a277 (run them in groups of four). Next: nothing open in the brief; clubs need a page when the sim has them. Weak: hosts do not come home for their own party (sim), never seen on a real graphics card.
+- Every smoke part passes with the sim of 1b3a277 (run them in groups of four). Weak: never seen on a real graphics card.
 
 ## Leftovers, client side (second run)
 Owner: client/**, assets/**, tools/** (not tools/town). All of briefs/left.md for the client is done:
 - [x] Clubs page on the phone, notes when a club meets  [x] names for patterns and new clothes, `FACES` as "Begin with" in the creator  [x] fast time while the whole household sleeps or is away (`hurry` in ui.ts, a setting, back when somebody wakes; choosing a speed by hand wins)
 - [x] A mind may lead a person: client/src/mind (mind.ts = the contract, standin.ts = the script, minds.ts = who is led; `ui.minds.make` puts another mind in the chair, `think` may answer with a promise). Switch and plan are on the notebook's first page. No model is called.
 - [x] Paddling pool with water and a proper seat, hollow oak, garden paths looked at  [x] venue clutter, flower beds in winter  [x] triangles, giving between sizes, palms in a hug; handshake, kiss, slow dance looked at in strips
-- [x] All 17 smoke parts pass with the private copy of the sim of 9c94af2 (new part `extras`: clubs, mind, fast time). Not yet run against the sim changes made since.
-- Next: run the smoke parts again when the rules' owner is done and the replays are recorded again. Weak: the stand-in's plan is a list, it does not look at wishes; new looks were seen in WebGL on a software renderer only.
+- [x] All 17 smoke parts pass with the private copy of the sim of 9c94af2 (new part `extras`: clubs, mind, fast time). Run again on the final rules.
+- Weak: the stand-in's plan is a list, it does not look at wishes; new looks were seen in WebGL on a software renderer only.

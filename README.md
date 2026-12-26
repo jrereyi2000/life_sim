@@ -14,6 +14,12 @@ Add `?q=low`, `?q=high` or `?q=ultra` to choose the picture quality (also in the
 - `?replay=breakup` plays a recorded scene from `data/replays` (also on the front page).
 - `?world=first_house` starts in a street with one house, `?seed=5` brings other luck; choosing a world skips the front page.
 
+## Read on
+
+- **Add your own content** (objects, jobs, traits, talk, recipes, people, houses): [docs/CONTENT.md](docs/CONTENT.md)
+- **What works, what was tested, what is missing**: [REPORT.md](REPORT.md)
+- Let another mind lead a person: [docs/MINDS.md](docs/MINDS.md)
+
 ## Good to know
 
 - The simulation runs in a worker over shared memory. Browsers allow that only when the page is sent with `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`; `npm start` does so, another web server must be told to. Without them the game still works, with the simulation in the page itself (`?nothread` forces that).
