@@ -377,11 +377,11 @@ impl World {
 
     pub fn merge_households(&mut self, d: &Defs, from: u32, into: u32) -> Result<(), String> {
         let a = self.homes.get(from).ok_or("There is no such household")?.members.clone();
-        let b = self.homes.get(into).ok_or("There is no such household")?;
+        self.homes.get(into).ok_or("There is no such household")?;
         if from == into {
             return Err("That is one household already".into());
         }
-        if a.len() + b.members.len() > 8 {
+        if self.crowd(from) + self.crowd(into) > 8 {
             return Err("The house is full: eight is the most".into());
         }
         let debts = self.homes.get(from).map(|h| (h.bills.due, h.debt)).unwrap_or_default();
@@ -534,7 +534,7 @@ impl World {
         if self.homes.get(home).is_none_or(|h| h.lot == 0) {
             return Err("They need a home first".into());
         }
-        if self.homes.get(home).is_some_and(|h| h.members.len() >= 8) {
+        if self.full_house(home) {
             return Err("The house is full: eight is the most".into());
         }
         if !self.money(home, -150, "adoption papers") {

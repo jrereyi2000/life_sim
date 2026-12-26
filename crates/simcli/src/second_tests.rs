@@ -250,3 +250,77 @@ fn diaries_have_voices() {
     assert!(voices.len() == 8, "{voices:?}");
     assert!(entries > 100 && *most.1 * 40 <= entries.max(320), "{most:?} in {entries} entries");
 }
+
+/// Minds: only what is listed works, words are made harmless, and a plan has to make sense.
+#[test]
+fn a_mind_gets_what_is_listed_and_no_more() {
+    let mut s = town(4);
+    let d = s.d.clone();
+    s.step(6_000);
+    let maren = who(&s, "Maren");
+    cmd(&mut s, json!({"cmd": "mind_attach", "person": maren}));
+    let o = ask(&mut s, json!({"q": "observe", "person": maren}));
+    let listed: Vec<String> = o["options"].as_array().unwrap().iter().map(|x| x["id"].as_str().unwrap().to_string()).collect();
+    assert!(listed.len() > 5 && listed.len() <= 40);
+    let (mut tried, all) = (0, s.w.objects.iter().filter(|x| x.lot == s.w.p(maren).lot).map(|x| x.id).collect::<Vec<_>>());
+    let ids = d.interactions.iter().flat_map(|i| std::iter::once(format!("{}@", i.id)).chain(all.iter().map(|x| format!("{}@o{x}", i.id)))).collect::<Vec<_>>();
+    for id in ids.iter().filter(|x| !listed.contains(x)) {
+        tried += 1;
+        let r = s.command(&json!({"cmd": "mind", "person": maren, "act": {"do": "option", "id": id}}).to_string());
+        assert!(r.is_err(), "{id} was not listed");
+    }
+    assert!(tried > 1000);
+    for id in ["", "@", "sleep", "sleep@x\u{e9}", "\u{e9}@\u{e9}1", "sleep@o"] {
+        assert!(s.command(&json!({"cmd": "mind", "person": maren, "act": {"do": "option", "id": id}}).to_string()).is_err(), "{id:?}");
+    }
+    cmd(&mut s, json!({"cmd": "mind", "person": maren, "act": {"do": "option", "id": listed[0]}}));
+    assert_eq!(simcore::mind::spoken(" <b>Hi</b>\n\u{202E}you\u{200B} & I\u{7} ", 240), "\u{2039}b\u{203A}Hi\u{2039}/b\u{203A} you & I");
+    // Plans: all of it or nothing, with a reason.
+    let one = json!({"what": "music", "weight": 1.0, "hours": 6});
+    let many: Vec<_> = (0..13).map(|_| one.clone()).collect();
+    for (plan, word) in [
+        (json!([one, {"what": "fly", "weight": 1.0}]), "fly"),
+        (json!(many), "12"),
+        (json!([{"what": "music", "weight": 9.0}]), "weight"),
+        (json!([{"what": "music", "weight": 1.0, "hours": 900}]), "hours"),
+        (json!([{"what": "talk:99999", "weight": 1.0}]), "talk"),
+    ] {
+        let e = s.command(&json!({"cmd": "mind_release", "person": maren, "plan": plan}).to_string()).unwrap_err();
+        assert!(e.contains(word) && s.w.p(maren).minded, "{e}");
+    }
+    let talk = format!("talk:{}", who(&s, "Dele"));
+    cmd(&mut s, json!({"cmd": "mind_release", "person": maren, "plan": [one, {"what": talk, "weight": 2.0}]}));
+    assert_eq!(s.w.p(maren).plan.len(), 2);
+}
+
+/// The scripted stand-in of docs/MINDS.md lives a few days on `observe` alone.
+#[test]
+fn the_stand_in_can_live() {
+    let mut s = town(6);
+    let maren = who(&s, "Maren");
+    let (sent, refused) = crate::mind::live(&mut s, maren, 4.0, 6, |_, _, _| ()).unwrap();
+    assert!(sent > 60 && refused * 8 < sent, "{refused} of {sent} refused");
+    let p = s.w.p(maren);
+    assert!(!p.dead && p.starving < 2.0 && !p.minded, "{:?}", p.needs);
+}
+
+/// Small findings: eight to a house with the unborn counted, and word when the played household has died out.
+#[test]
+fn a_house_is_full_at_eight_and_its_end_is_told() {
+    let mut s = town(2);
+    let d = s.d.clone();
+    let home = s.w.settings.active;
+    let all = s.w.homes.get(home).unwrap().members.clone();
+    let others: Vec<u32> = s.w.people.iter().filter(|p| p.home != home && p.home != 0 && p.stage.grown()).map(|p| p.id).take(7 - all.len()).collect();
+    for q in others {
+        s.w.move_person(&d, q, home);
+    }
+    assert!(!s.w.full_house(home));
+    s.w.pm(all[0]).due = 100_000;
+    assert!(s.w.full_house(home));
+    s.events();
+    for q in s.w.homes.get(home).unwrap().members.clone() {
+        s.w.die(&d, q, "old age");
+    }
+    assert!(s.events().iter().any(|e| e["k"] == "house_empty" && e["home"] == home));
+}

@@ -515,7 +515,7 @@ impl World {
                 if home != 0 && self.homes.get(home).is_none() {
                     return Err("There is no such household".into());
                 }
-                if self.homes.get(home).is_some_and(|h| h.members.len() >= 8) {
+                if self.full_house(home) {
                     return Err("The house is full: eight is the most".into());
                 }
                 let id = self.add_from_file(d, &f, home)?;
@@ -581,7 +581,7 @@ impl World {
             Command::MoveOut { home, lot, homeless } => self.move_out(d, home, lot, homeless),
             Command::MovePerson { person, home } => {
                 self.alive(person)?;
-                if self.homes.get(home).ok_or("There is no such household")?.members.len() >= 8 {
+                if self.homes.get(home).map(|h| self.full_house(h.id)).ok_or("There is no such household")? {
                     return Err("The house is full: eight is the most".into());
                 }
                 self.move_person(d, person, home);
@@ -688,18 +688,11 @@ impl World {
             }
             Command::MindRelease { person, plan } => {
                 self.alive(person)?;
+                let plan = self.read_plan(d, person, plan)?;
                 let t = self.tick;
                 let p = self.pm(person);
                 p.minded = false;
-                p.plan = plan
-                    .into_iter()
-                    .take(12)
-                    .map(|i| Intention {
-                        what: i.what,
-                        weight: i.weight.clamp(-1.0, 3.0),
-                        until: t + (if i.hours > 0.0 { i.hours.min(72.0) } else { 24.0 } * 600.0) as u32,
-                    })
-                    .collect();
+                p.plan = plan;
                 p.next = p.next.min(t + 1);
                 ok
             }

@@ -130,7 +130,7 @@ impl World {
             .collect();
         options.push(("no".into(), "Keep looking".into()));
         let text = format!("{} has read the adverts and circled some.", self.p(pid).first);
-        self.put_question("job", pid, 0, text, options, "no", 2.0);
+        self.put_question("job", pid, 0, text, options, "no", 6.0);
     }
 
     pub fn decide(&mut self, d: &Defs, id: u32, option: &str) -> Result<(), String> {
@@ -168,6 +168,11 @@ impl World {
         } else if x.kind == "job" && option != "no" {
             let k = CareerKey::find(&d.names, option).ok_or("There is no such job")?;
             self.hire(d, x.who, k)?;
+        }
+        if x.kind == "job" && option == "no" {
+            // "Not now" is good for a while.
+            let t = self.tick + 12 * TICKS_PER_DAY;
+            self.asked.iter_mut().filter(|a| a.0 == "job" && a.1 == x.who).for_each(|a| a.3 = t);
         }
         self.decisions.retain(|y| y.id != id);
         self.event(json!({"t": self.tick, "k": "decided", "id": id, "option": option}));

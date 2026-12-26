@@ -88,13 +88,21 @@ impl World {
         None
     }
 
+    /// Eight is the most, and a child on its way has its place already.
+    pub fn full_house(&self, home: u32) -> bool {
+        self.crowd(home) >= 8
+    }
+    pub fn crowd(&self, home: u32) -> usize {
+        self.homes.get(home).map_or(0, |h| h.members.len() + h.members.iter().filter(|m| self.p(**m).due != 0).count())
+    }
+
     /// Two grown-ups decide to have a child: a pregnancy if that is possible for them, else adoption.
     pub fn try_for_baby(&mut self, d: &Defs, a: u32, b: u32) {
         if !self.both_grown(a, b) || self.kinship(a, b).is_some() {
             return;
         }
         let home = self.p(a).home;
-        if self.p(b).home != home || self.homes.get(home).is_none_or(|h| h.members.len() >= 8) {
+        if self.p(b).home != home || self.homes.get(home).is_none() || self.full_house(home) {
             return;
         }
         if self.p(a).due != 0 || self.p(b).due != 0 {
@@ -350,6 +358,11 @@ impl World {
         for o in self.objects.iter_mut() {
             o.owners.retain(|w| *w != pid);
         }
+        if home != 0 && home == self.settings.active && self.homes.get(home).is_some_and(|h| h.members.is_empty()) {
+            let name = self.homes.get(home).unwrap().name.clone();
+            self.event(json!({"t": t, "k": "house_empty", "home": home, "name": name}));
+            self.notice("death", pid, format!("Nobody is left of the {name} household. The town goes on; another household can be looked after."));
+        }
     }
 
     fn bury(&mut self, d: &Defs, pid: u32, lot: u32) {
@@ -399,7 +412,7 @@ impl World {
             if q.dead || !q.stage.grown() || q.home == from || q.home == 0 {
                 continue;
             }
-            if self.homes.get(q.home).is_none_or(|h| h.members.len() >= 8 || h.lot == 0) {
+            if self.homes.get(q.home).is_none_or(|h| self.full_house(h.id) || h.lot == 0) {
                 continue;
             }
             let s = self.friend(kid, q.id) + if self.is_kin(kid, q.id) { 200.0 } else { 0.0 };
@@ -479,7 +492,7 @@ impl World {
             .get(from)
             .map(|h| h.members.iter().copied().filter(|m| self.p(*m).parents.contains(&go) && !self.p(*m).stage.grown()).collect())
             .unwrap_or_default();
-        if self.homes.get(to).is_none_or(|h| h.members.len() + 1 + kids.len() > 8) {
+        if self.homes.get(to).is_none() || self.crowd(to) + 1 + kids.len() + (self.p(go).due != 0) as usize > 8 {
             return Err("The house is full: eight is the most".into());
         }
         self.move_person(d, go, to);

@@ -1,5 +1,5 @@
 //! The C interface. Contract: docs/ARCHITECTURE.md; examples: docs/API.md.
-//! Every function is safe to call with a null handle (it does nothing and returns 0/null).
+//! Every function is safe to call with a null, dropped or unknown handle (it does nothing and returns 0/null).
 use simcore::Sim;
 
 pub struct AwSim {
@@ -28,7 +28,17 @@ fn boxed(r: Result<Sim, String>) -> *mut AwSim {
         Ok(s) => b.sim = Some(s),
         Err(e) => b.say(error(&e)),
     }
-    Box::into_raw(b)
+    let h = Box::into_raw(b);
+    LIVE.lock().unwrap_or_else(|e| e.into_inner()).push(h as usize);
+    h
+}
+
+/// Handles given out and not dropped yet, so that a dropped or made-up one is answered with "no" instead of a crash.
+static LIVE: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
+
+unsafe fn live<'a>(h: *mut AwSim) -> Option<&'a mut AwSim> {
+    let known = LIVE.lock().unwrap_or_else(|e| e.into_inner()).contains(&(h as usize));
+    if known { h.as_mut() } else { None }
 }
 
 fn error(e: &str) -> String {
@@ -86,14 +96,16 @@ pub unsafe extern "C" fn aw_load(bundle: *const u8, len: u32, save: *const u8, s
 /// `h` must come from `aw_new` or `aw_load`.
 #[no_mangle]
 pub unsafe extern "C" fn aw_ok(h: *mut AwSim) -> i32 {
-    h.as_ref().is_some_and(|h| h.sim.is_some()) as i32
+    live(h).is_some_and(|h| h.sim.is_some()) as i32
 }
 
 /// # Safety
 /// `h` must come from `aw_new` or `aw_load` and is dead afterwards.
 #[no_mangle]
 pub unsafe extern "C" fn aw_drop(h: *mut AwSim) {
-    if !h.is_null() {
+    let mut l = LIVE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(i) = l.iter().position(|x| *x == h as usize) {
+        l.remove(i);
         drop(Box::from_raw(h));
     }
 }
@@ -102,7 +114,7 @@ pub unsafe extern "C" fn aw_drop(h: *mut AwSim) {
 /// `h` must be a live handle.
 #[no_mangle]
 pub unsafe extern "C" fn aw_step(h: *mut AwSim, ticks: u32) {
-    if let Some(s) = h.as_mut().and_then(|h| h.sim.as_mut()) {
+    if let Some(s) = live(h).and_then(|h| h.sim.as_mut()) {
         s.step(ticks);
     }
 }
@@ -112,7 +124,7 @@ pub unsafe extern "C" fn aw_step(h: *mut AwSim, ticks: u32) {
 /// `h` must be a live handle; `out_len` null or writable.
 #[no_mangle]
 pub unsafe extern "C" fn aw_text(h: *mut AwSim, out_len: *mut u32) -> *const u8 {
-    let Some(h) = h.as_ref() else { return std::ptr::null() };
+    let Some(h) = live(h) else { return std::ptr::null() };
     if let Some(n) = out_len.as_mut() {
         *n = h.text.len() as u32 - 1;
     }
@@ -123,11 +135,11 @@ pub unsafe extern "C" fn aw_text(h: *mut AwSim, out_len: *mut u32) -> *const u8 
 /// `h` must be a live handle.
 #[no_mangle]
 pub unsafe extern "C" fn aw_text_len(h: *mut AwSim) -> u32 {
-    h.as_ref().map(|h| h.text.len() as u32 - 1).unwrap_or(0)
+    live(h).map(|h| h.text.len() as u32 - 1).unwrap_or(0)
 }
 
 unsafe fn ask(h: *mut AwSim, f: impl FnOnce(&mut Sim) -> Result<String, String>) -> i32 {
-    let Some(h) = h.as_mut() else { return -2 };
+    let Some(h) = live(h) else { return -2 };
     let Some(s) = h.sim.as_mut() else { return -2 };
     match f(s) {
         Ok(t) => {
@@ -178,5 +190,5 @@ pub unsafe extern "C" fn aw_save(h: *mut AwSim) -> i32 {
 /// `h` must be a live handle.
 #[no_mangle]
 pub unsafe extern "C" fn aw_hash(h: *mut AwSim) -> u64 {
-    h.as_ref().and_then(|h| h.sim.as_ref()).map(|s| s.hash()).unwrap_or(0)
+    live(h).and_then(|h| h.sim.as_ref()).map(|s| s.hash()).unwrap_or(0)
 }

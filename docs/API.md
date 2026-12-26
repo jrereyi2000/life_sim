@@ -222,7 +222,7 @@ In the played household nobody marries, moves, takes or leaves a job, starts a f
 ```
 - `{"q":"decisions"}` → the open ones, same fields. `{"cmd":"decide","decision":412,"option":"yes"}` answers. After a day the `neutral` answer counts. Event `decided` {id, option, expired?} when one is closed: take it off the screen.
 - `kind`: `offer_<x>` = somebody asks `who` (x = `go_steady` `propose` `marry` `try_baby`); `wish_<x>` = `who` would like to (also `move_in` `break_up`), "yes" makes it their next order, which needs both in one place; `move_in` = two want to live together, options `here` `there` `no`, also asked after a wedding or when an order "ask to move in" is answered with yes; `job` = options are career ids or `no`.
-- When the whole played household moves in with somebody, `settings.active` follows; event `active` {home}.
+- When the whole played household moves in with somebody, `settings.active` follows; event `active` {home}. When nobody of it is left: event `house_empty` {home, name} and a notice; `settings.active` stays until the player chooses another household.
 
 ## Minds
 An outside mind (a language model or a script) may steer one person. `mind_attach` stops their own long-term choices (reflexes and urgent needs stay); ask `observe`, answer with one `mind` command; `mind_release` hands them back, optionally with a plan.
@@ -233,8 +233,7 @@ An outside mind (a language model or a script) may steer one person. `mind_attac
 {"cmd":"mind","person":114,"act":{"do":"cancel"}}
 {"cmd":"mind_release","person":114,"plan":[{"what":"music","weight":1.0,"hours":6}]}
 ```
-`observe` gives: name, stage, pronoun, traits, needs, `mood:{is,strength,because}`, time, money, job, doing, queue, talking, `here` (who is around), `people` (ties), diary, `options:[{id,what,on,score}]` (the only acts allowed now) and `say` (socials open per person). A plan entry `what` is an interaction id, an activity id (`data/activities.json`) or `talk:116`; weight -1..3 makes it rarer or more likely for `hours`.
-Only listed ids work; anything else is refused with a reason.
+`observe` lists up to 40 `options:[{id,what,on,score}]`, likeliest first, and `say:[{to,name,socials,life_changing}]`. Only what is listed at that moment works; anything else is refused with a reason. A `line` loses control and direction signs, `<` `>` become `‹` `›`, 240 letters at most; still show it as text, not as HTML. A plan has at most 12 entries: `what` is an interaction id, an activity id (`data/activities.json`) or `talk:116`, `weight` -1..3, `hours` 0..72 (0 = a day); a plan with one wrong entry is refused as a whole. How to connect a language model, with examples: [MINDS.md](MINDS.md).
 
 # Small ones
 Babies never stand or walk. Three states in the snapshot:

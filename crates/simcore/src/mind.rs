@@ -45,6 +45,21 @@ pub fn read_option(d: &Defs, s: &str) -> Option<(ActKey, Target)> {
     ))
 }
 
+/// How many options `observe` lists.
+const OPTIONS: usize = 40;
+/// What cannot be unsaid.
+const WEIGHTY: [&str; 6] = ["go_steady", "propose", "marry", "try_baby", "move_in", "break_up"];
+/// How long a plan may be.
+const PLAN: usize = 12;
+
+/// Words from outside as they may stand on the screen: one line, no signs that steer the text or hide in it,
+/// and nothing a page could take for its own.
+pub fn spoken(s: &str, most: usize) -> String {
+    let hidden = |c: char| c.is_control() || matches!(c as u32, 0xAD | 0x61C | 0x180E | 0x200B..=0x200F | 0x2028..=0x202E | 0x2060..=0x206F | 0xFE00..=0xFE0F | 0xFEFF | 0xFFF9..=0xFFFB | 0xE0000..=0xE0FFF);
+    let s: String = s.chars().map(|c| match c { '\n' | '\t' => ' ', '<' => '\u{2039}', '>' => '\u{203A}', c => c }).filter(|c| !hidden(*c)).collect();
+    s.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(most).collect()
+}
+
 impl World {
     /// What a target is called, for people reading a list.
     pub fn target_name(&self, d: &Defs, t: Target) -> String {
@@ -54,6 +69,14 @@ impl World {
             Target::Item(i) => self.items.get(i).map(|i| d.item(i.def).name.clone()).unwrap_or_default(),
             Target::Person(p) => self.people.get(p).map(|p| p.first.clone()).unwrap_or_default(),
         }
+    }
+
+    /// The things a mind may choose from at this moment: the likeliest first, only what can really be done.
+    fn mind_options(&self, d: &Defs, pid: u32) -> Vec<crate::wits::Offer> {
+        if self.p(pid).out {
+            return vec![];
+        }
+        self.offers(d, pid, 400).into_iter().filter(|o| self.available(d, pid, o.act, o.target).is_ok()).take(OPTIONS).collect()
     }
 
     /// Everything this person knows and could do now.
@@ -86,19 +109,14 @@ impl World {
                     "same_room": self.person_room(q) == self.person_room(pid)})
             })
             .collect();
-        let options: Vec<Value> = if p.out {
-            vec![]
-        } else {
-            let mut l = self.offers(d, pid, 40);
-            l.retain(|o| self.available(d, pid, o.act, o.target).is_ok());
-            l.truncate(24);
-            l.iter()
-                .map(|o| {
-                    json!({"id": option_id(d, o.act, o.target), "what": d.act(o.act).name, "on": self.target_name(d, o.target),
-                        "score": (o.score * 100.0).round() / 100.0})
-                })
-                .collect()
-        };
+        let options: Vec<Value> = self
+            .mind_options(d, pid)
+            .iter()
+            .map(|o| {
+                json!({"id": option_id(d, o.act, o.target), "what": d.act(o.act).name, "on": self.target_name(d, o.target),
+                    "score": (o.score as f64 * 100.0).round() / 100.0})
+            })
+            .collect();
         let mut socials = vec![];
         for q in self.others_here(pid) {
             if self.can_talk(d, q) {
@@ -109,7 +127,9 @@ impl World {
                     .filter(|s| self.all_met(d, pid, Target::Person(q), &s.when))
                     .map(|s| s.id.as_str())
                     .collect();
-                socials.push(json!({"to": q, "name": self.p(q).first, "socials": l}));
+                // Words that change a life and cannot be taken back.
+                let grave: Vec<&str> = l.iter().copied().filter(|s| d.socials.iter().any(|x| x.id == *s && WEIGHTY.contains(&x.event.as_str()))).collect();
+                socials.push(json!({"to": q, "name": self.p(q).first, "socials": l, "life_changing": grave}));
             }
         }
         Ok(json!({
@@ -136,25 +156,20 @@ impl World {
         }
         match act {
             MindAct::Option { id } => {
-                let (act, target) = read_option(d, &id).ok_or(format!("There is no option \"{id}\""))?;
-                if d.act(act).hidden {
-                    return Err("That is not up to them".into());
-                }
-                if !self.offers(d, pid, 400).iter().any(|o| o.act == act && o.target == target) {
+                let (act, target) = read_option(d, &id).ok_or(format!("There is no option \"{}\"", spoken(&id, 40)))?;
+                if !self.mind_options(d, pid).iter().any(|o| o.act == act && o.target == target) {
+                    // A reason if there is one; else it simply is not on the list any more.
                     self.allowed(d, pid, act, target)?;
-                    if !self.fits(d, act, target) {
-                        return Err("That does not work on that".into());
-                    }
+                    return Err(format!("\"{id}\" is not among the options now: observe again"));
                 }
                 let o = Order { act, target, source: Source::Mind, ..Default::default() };
                 Ok(json!({"order": self.enqueue(d, pid, o, false)?}))
             }
             MindAct::Say { to, social, line } => {
                 let id = if social.is_empty() { "small_talk" } else { &social };
-                let s = SocialKey::find(&d.names, id).ok_or(format!("There is no social action called \"{id}\""))?;
+                let s = SocialKey::find(&d.names, id).ok_or(format!("There is no social action called \"{}\"", spoken(id, 40)))?;
                 let r = self.ask_social(d, pid, to, s, Source::Mind)?;
-                let line: String = line.chars().filter(|c| !c.is_control()).take(240).collect();
-                self.pm(pid).line = line;
+                self.pm(pid).line = spoken(&line, 240);
                 Ok(json!({"order": r}))
             }
             MindAct::Cancel {} => {
@@ -163,5 +178,32 @@ impl World {
                 Ok(json!({"ok": true}))
             }
         }
+    }
+
+    /// What a mind leaves behind for the hours without it. Refused as a whole if one entry makes no sense.
+    pub fn read_plan(&self, d: &Defs, pid: u32, plan: Vec<crate::command::IntentionIn>) -> Result<Vec<Intention>, String> {
+        if plan.len() > PLAN {
+            return Err(format!("A plan has {PLAN} entries at most, not {}", plan.len()));
+        }
+        plan.into_iter()
+            .map(|i| {
+                let known = match i.what.strip_prefix("talk:") {
+                    Some(q) => q.parse().ok().and_then(|q| self.people.get(q)).is_some_and(|q| !q.dead && q.id != pid),
+                    None => d.act_named(&i.what).is_some_and(|a| !d.act(a).hidden) || d.activities.iter().any(|a| a.id == i.what),
+                };
+                let what = spoken(&i.what, 40);
+                if !known {
+                    return Err(format!("A plan knows interactions, activities and talk:<person>, but not \"{what}\""));
+                }
+                if !(-1.0..=3.0).contains(&i.weight) {
+                    return Err(format!("The weight of \"{what}\" goes from -1 to 3"));
+                }
+                if !(0.0..=72.0).contains(&i.hours) {
+                    return Err(format!("The hours of \"{what}\" go from 0 (a day) to 72"));
+                }
+                let hours = if i.hours > 0.0 { i.hours } else { 24.0 };
+                Ok(Intention { what: i.what, weight: i.weight, until: self.tick + (hours * 600.0) as u32 })
+            })
+            .collect()
     }
 }
