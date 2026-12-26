@@ -75,7 +75,15 @@ impl Sim {
                 return Err(m.clone());
             }
             self.w.warnings.clear();
-            let mut out = self.w.run(&d, c)?;
+            // A refused order leaves no trace, not even in the dice.
+            let (rng, next) = (self.w.rng.clone(), self.w.next_id);
+            let mut out = match self.w.run(&d, c) {
+                Ok(v) => v,
+                Err(e) => {
+                    (self.w.rng, self.w.next_id) = (rng, next);
+                    return Err(e);
+                }
+            };
             self.w.shelter(&d);
             let l = std::mem::take(&mut self.w.warnings);
             if let (false, Some(o)) = (l.is_empty(), out.as_object_mut()) {

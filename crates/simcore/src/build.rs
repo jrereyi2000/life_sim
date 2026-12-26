@@ -255,8 +255,9 @@ impl World {
             self.mark_id(pid);
         }
         // Those at work, and the dead, were last seen on a floor that is gone.
-        for p in self.people.iter_mut().filter(|p| !p.present() && p.lot == lot && p.l >= levels) {
-            p.l = 0;
+        for pid in self.people.iter().filter(|p| !p.present() && p.lot == lot && p.l >= levels).map(|p| p.id).collect::<Vec<_>>() {
+            self.pm(pid).l = 0;
+            self.mark_id(pid);
         }
         // Whoever is carried goes where the carrier went.
         for pid in self.people.iter().filter(|p| p.carrier != 0 && p.lot == lot).map(|p| p.id).collect::<Vec<_>>() {
