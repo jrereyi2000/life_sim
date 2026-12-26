@@ -609,7 +609,7 @@ fn playing_beats_watching() {
 fn love_takes_its_time() {
     let mut days = vec![];
     let all = std::env::var("ALL").is_ok();
-    for (seed, a, b) in (5..if all { 17 } else { 8 }).map(|n| if n % 3 == 1 { (n, "Jonah", "Ines") } else { (n, "Caspian", "Yuki") }) {
+    for (seed, a, b) in (5..if all { 17 } else { 13 }).map(|n| if n % 3 == 1 { (n, "Jonah", "Ines") } else { (n, "Caspian", "Yuki") }) {
         let mut s = town(seed);
         s.w.listen = false;
         let (a, b) = (who(&s, a), who(&s, b));
@@ -669,9 +669,10 @@ fn love_takes_its_time() {
         println!("seed {seed}: couple on day {couple}, engaged on day {engaged}, {:?}", s.w.rel(a, b).map(|r| (r.friend, r.romance)));
         days.push(engaged);
     }
-    // 0 = not within forty days; that is allowed to happen to one of three.
+    // 0 = not within forty days; that may happen to one in eight. Half of them are engaged by day 24.
     assert!(days.iter().all(|d| *d == 0 || *d >= 6), "{days:?}");
-    assert!(days.iter().filter(|d| (6..=24).contains(*d)).count() >= 2, "{days:?}");
+    assert!(days.iter().filter(|d| **d == 0).count() <= days.len() / 8, "{days:?}");
+    assert!(days.iter().filter(|d| (6..=24).contains(*d)).count() * 2 >= days.len(), "{days:?}");
 }
 
 /// D8 and D9: diaries are written by a person, not by a log, and lines do not come back while they are still in
@@ -769,4 +770,50 @@ fn an_order_ends_a_visit_of_their_own_idea() {
         }
     }
     assert!(worst < 15.0, "{worst} minutes");
+}
+
+/// A gravestone once stood right behind a garden door, and the house behind it starved.
+#[test]
+fn graves_shut_nobody_in() {
+    let mut stones = 0;
+    for seed in [9124, 9001, 9002, 9003, 9004, 9005] {
+        let mut s = crate::soak::family(&house(), seed);
+        let lot = s.w.lots.iter().next().unwrap().id;
+        let l: Vec<u32> = s.w.people.iter().map(|p| p.id).collect();
+        let before = s.w.faults(&s.d.clone(), lot);
+        for p in l {
+            // Several times over: a garden that fills up is the hard case.
+            for _ in 0..4 {
+                s.w.bury(&s.d.clone(), p, lot);
+            }
+            let news: Vec<_> =
+                s.w.faults(&s.d.clone(), lot)
+                    .into_iter()
+                    .filter(|f| !before.contains(f))
+                    .collect();
+            assert!(news.is_empty(), "seed {seed}: {news:?}");
+        }
+        let l = s.w.lot(lot).unwrap();
+        for w in l.walls.iter().filter(|w| {
+            w.open
+                .as_ref()
+                .is_some_and(|o| s.d.obj(o.def).has(s.d.tag("door")))
+        }) {
+            let at = l.origin() + w.mid();
+            assert!(
+                s.w.objects
+                    .iter()
+                    .filter(|o| !o.label.is_empty())
+                    .all(|o| o.pos().dist(at) > 1.9),
+                "seed {seed}: a stone at a door"
+            );
+        }
+        stones += s.w.objects.iter().filter(|o| !o.label.is_empty()).count();
+    }
+    assert!(stones > 20, "only {stones} stones");
+}
+
+fn house() -> std::sync::Arc<Defs> {
+    let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    std::sync::Arc::new(Defs::from_bundle(crate::bundle(&data, "first_house").unwrap()).unwrap())
 }

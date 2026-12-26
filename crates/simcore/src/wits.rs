@@ -305,6 +305,10 @@ impl World {
         if (it.activity == d.activity("visit") || Some(act) == d.k.go_out) && (p.needs[2] < 22.0 || self.party_soon(p.id, 2_700, 1_500)) {
             return 0.0;
         }
+        // Nothing left to improve, or not with these hands.
+        if it.choices == "upgrade" && self.upgrade_choices(d, p.id, target.id()).iter().all(|c| c.1.is_some()) {
+            return 0.0;
+        }
         if it.choices.strip_prefix("recipe:").is_some_and(|k| !self.can_shop(d, p.id, k)) {
             return 0.0;
         }

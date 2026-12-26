@@ -1,3 +1,4 @@
+import { households } from './homes';
 import type { UI } from './ui';
 import type { SimEvent } from '../sim/types';
 import { familyTree, type Party } from './phone';
@@ -48,7 +49,7 @@ export class Live {
       else if (e.k === 'work_sold' && home?.members.includes(e.who!)) ui.toast(`"${e.title}" is sold.`, 'coin', 4000);
       else if (e.k === 'ghost' && e.lot === home?.lot) { const p = ui.personInfo(e.who!); if (e.state === 'comes') ui.toast(`It has become cold in the house. ${p ? `${p.first} ${p.last}` : 'Somebody'} is back${{ sad: ', and sad', angry: ', and not pleased', playful: ', and in a playful mood' }[e.mood as string] ?? ''}.`, 'ghost', 9000); else ui.toast('The house is only a house again.', 'ghost', 4000); }
       else if (e.k === 'ghost_seen' && home?.members.includes(e.who!)) ui.toast(e.dear ? `${name(e.who!)} has seen ${name(Number(e.ghost))} again.` : `${name(e.who!)} has seen a ghost.`, 'ghost', 6000, e.who);
-      else if (e.k === 'wedding') ui.toast(`${name(Number(e.a))} and ${name(Number(e.b))} are married.`, 'ring', 7000);
+      else if (e.k === 'house_empty') this.ask('empty', 0, `Nobody is left of ${String(e.name ?? 'the household')}. The town goes on; whose life comes next?`, [['Choose a family', () => { households(ui); return null; }], ['Just look around', () => null]], 6000, () => false, undefined, 'house');
     }
   }
   /** How the party went, in the words of its kind, and what the guests thought of it. */

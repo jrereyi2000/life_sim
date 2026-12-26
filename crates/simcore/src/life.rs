@@ -1,4 +1,5 @@
 //! The long arc: birthdays, couples having children, adoption, death, grief, who inherits, who lives where.
+use crate::math::V2;
 use crate::defs::*;
 use crate::keys::*;
 use crate::person::*;
@@ -365,44 +366,86 @@ impl World {
         }
     }
 
-    fn bury(&mut self, d: &Defs, pid: u32, lot: u32) {
-        let Some(k) = ObjKey::find(&d.names, "gravestone") else { return };
+    pub fn bury(&mut self, d: &Defs, pid: u32, lot: u32) {
+        let Some(k) = ObjKey::find(&d.names, "gravestone") else {
+            return;
+        };
         // The town's own ground, if it has one; else the garden, their own when it happened in the street.
         let plot = self.plot(d);
-        let lot = if lot != 0 { lot } else { self.home_of(pid).map(|h| h.lot).filter(|l| *l != 0).or(self.lots.iter().next().map(|l| l.id)).unwrap_or(0) };
+        let lot = if lot != 0 {
+            lot
+        } else {
+            self.home_of(pid)
+                .map(|h| h.lot)
+                .filter(|l| *l != 0)
+                .or(self.lots.iter().next().map(|l| l.id))
+                .unwrap_or(0)
+        };
         let lot = plot.map(|p| p.0).unwrap_or(lot);
-        let mut spot = plot.map(|p| p.1);
-        for _ in 0..if spot.is_some() { 0 } else { 30 } {
-            if let Some(x) = self.random_spot(lot, Some(false)) {
-                let clear = self
-                    .objects
+        let (id, label) = (self.new_id(), self.p(pid).name());
+        if let Some((_, at)) = plot {
+            self.set_stone(d, id, k, lot, at, &label);
+        } else {
+            // In a garden, a stone keeps clear of doors and of the gate, and shuts nobody in or out.
+            let door = d.tag("door");
+            let Some(l) = self.lot(lot) else { return };
+            let mut ways = vec![l.gate_world()];
+            ways.extend(
+                l.walls
                     .iter()
-                    .all(|o| o.lot != lot || o.level != 0 || o.dist_to(d, x.end) > 0.9 || d.obj(o.def).size[1] < 0.1);
-                if clear && x.l == 0 {
-                    spot = Some(x.end);
+                    .filter(|w| w.open.as_ref().is_some_and(|o| d.obj(o.def).has(door)))
+                    .map(|w| l.origin() + w.mid()),
+            );
+            let before = self.faults(d, lot);
+            let mut done = false;
+            for _ in 0..30 {
+                let Some(at) = self
+                    .random_spot(lot, Some(false))
+                    .filter(|x| x.l == 0)
+                    .map(|x| x.end)
+                else {
+                    continue;
+                };
+                let clear = |o: &Object| {
+                    o.lot != lot
+                        || o.level != 0
+                        || o.dist_to(d, at) > 0.9
+                        || d.obj(o.def).size[1] < 0.1
+                };
+                if ways.iter().any(|w| w.dist(at) < 2.0) || !self.objects.iter().all(clear) {
+                    continue;
+                }
+                self.set_stone(d, id, k, lot, at, &label);
+                done = self.faults(d, lot).iter().all(|f| before.contains(f));
+                if done {
                     break;
                 }
+                self.objects.remove(id);
+                self.rebuild_lot(d, lot);
+            }
+            if !done {
+                return;
             }
         }
-        let Some(at) = spot else { return };
-        let id = self.new_id();
-        let label = self.p(pid).name();
+        self.set_state(id, "person", pid as f32);
+        let noon = (self.tick / 14_400 + 1) * 14_400 + 11 * 600;
+        self.rites.push((noon, id, pid));
+        self.rev += 1;
+    }
+
+    fn set_stone(&mut self, d: &Defs, id: u32, def: ObjKey, lot: u32, at: V2, label: &str) {
         self.objects.insert(Object {
             id,
-            def: k,
+            def,
             lot,
             x: at.x,
             z: at.z,
             swatch: "stone".into(),
-            used: vec![0; d.obj(k).slots.len()],
-            label,
+            used: vec![0; d.obj(def).slots.len()],
+            label: label.into(),
             ..Default::default()
         });
-        self.set_state(id, "person", pid as f32);
-        let noon = (self.tick / 14_400 + 1) * 14_400 + 11 * 600;
-        self.rites.push((noon, id, pid));
         self.rebuild_lot(d, lot);
-        self.rev += 1;
     }
 
     fn find_guardian(&mut self, d: &Defs, kid: u32) {
