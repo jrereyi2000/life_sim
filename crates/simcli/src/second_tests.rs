@@ -324,3 +324,28 @@ fn a_house_is_full_at_eight_and_its_end_is_told() {
     }
     assert!(s.events().iter().any(|e| e["k"] == "house_empty" && e["home"] == home));
 }
+
+/// Two birthdays in one house on one day: one cake after the other.
+#[test]
+fn twins_blow_out_candles_in_turn() {
+    let mut s = town(3);
+    let d = s.d.clone();
+    let home = s.w.homes.iter().find(|h| h.members.iter().filter(|m| (Stage::Child..Stage::Elder).contains(&s.w.p(**m).stage)).count() >= 2).unwrap().clone();
+    let two: Vec<u32> = home.members.iter().copied().filter(|m| (Stage::Child..Stage::Elder).contains(&s.w.p(*m).stage)).take(2).collect();
+    let was: Vec<Stage> = two.iter().map(|q| s.w.p(*q).stage).collect();
+    s.step(9 * 600);
+    for q in &two {
+        let days = d.stages[s.w.p(*q).stage as usize].days;
+        (s.w.pm(*q).age, s.w.pm(*q).cake) = (days, true);
+    }
+    s.events();
+    let mut calls = 0;
+    for _ in 0..16 {
+        s.step(600);
+        calls += s.events().iter().filter(|e| e["k"] == "start" && e["act"] == "gather_round" && two.iter().any(|q| e["who"] == *q)).count();
+    }
+    assert!(calls <= 6, "called together {calls} times");
+    for (q, w) in two.iter().zip(was) {
+        assert_eq!(Some(s.w.p(*q).stage), w.next(), "{}", s.w.p(*q).first);
+    }
+}

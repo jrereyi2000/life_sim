@@ -30,7 +30,9 @@ impl World {
         let p = self.p(pid);
         let ok = p.present() && !p.asleep && p.pair == 0 && p.lot != 0 && p.stage > Stage::Toddler && p.guest.as_ref().is_none_or(|g| g.state == 2);
         let busy = p.acting() == Some(act) || p.queue.iter().any(|o| o.act == act) || matches!(p.mode(), Source::Player | Source::Mind);
-        if ok && !busy {
+        // Two birthdays in one house: one cake after the other, or each calls the other away from the candles for ever.
+        let taken = self.others_here(pid).iter().any(|q| self.p(*q).acting() == Some(act));
+        if ok && !busy && !taken {
             self.order_now(d, pid, act, Target::None, Source::Duty);
         }
     }
