@@ -18,13 +18,13 @@ This report says what works, how that was tested, and what is missing or feels w
 
 | What | Result |
 |---|---|
-| Rust tests (`cargo test --release`) | 92 pass, 1 is skipped on purpose (a long measurement) |
+| Rust tests (`cargo test --release`) | 93 pass, 1 is skipped on purpose (a long measurement) |
 | Same seed, same life | native and WebAssembly give the same fingerprints over 3 days; the five recorded scenes (morning, dinner party, breakup, promotion, crowded kitchen) replay exactly, in the browser too |
 | 300 households, 3 game years, no player | 808 deaths, all of old age; nobody starved, nobody had to be freed by a jump; traits can be told from behaviour in 84 % of cases (50 % = chance) |
 | 4 towns, 3 game years, no player | 24 to 31 people at the end (start 28); nobody stuck; longest time without food 2.7 h; one household in debt |
 | Random orders and spoiled saves | 300 orders a seed without a fault; spoiled saves are refused or can be played |
 | Browser (`tools/shots/smoke.mjs`) | 17 parts played with a real mouse and keyboard: all pass (one needed a second run, alone, after a time-out on the busy machine) |
-| Reviews | two rounds by reviewers who had not built what they judged (docs/reviews); all major findings are fixed |
+| Reviews | two rounds and two last looks by reviewers who had not built what they judged (docs/reviews); all major findings are fixed |
 
 One simulated year has 28 days, a life about 82. The long runs earned their keep: the last one found a gravestone that blocked a garden door, and a family starved behind it. That is fixed and has a test.
 All measurements: docs/SOAK.md.
@@ -56,6 +56,9 @@ If Ultra misses 12 ms, turn off first: pixel ratio 1.25 to 1, then bounced light
 - Cloth and hair move with the body; they are not simulated.
 
 **Feels wrong**
+- After the kiss the couple soon go back to whatever they like doing; a guest or two may come in everyday clothes, or wear the good ones until morning.
+- While the last member of a household is dying, a note may say that everybody is asleep.
+- On a small window an open telephone hides part of the messages.
 - A town left alone has little drama: few couples part, almost nobody is fired. Old couples cool off.
 - Births do not replace deaths; lodgers and newcomers fill the houses.
 - Two people who like to talk may talk twenty times in one day.

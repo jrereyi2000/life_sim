@@ -228,15 +228,26 @@ impl World {
         (j.until == 0 && j.last_day != day(self.tick) && days.contains(&weekday(self.tick)) && self.hour() < hours[0]).then(|| hours[0] - self.hour())
     }
 
-    /// The hour of a shift that begins between so and so many hours from now (one more hour goes for the way).
-    pub fn shift_between(&self, d: &Defs, pid: u32, from: f32, to: f32) -> Option<u32> {
-        let j = self.p(pid).job.as_ref()?;
+    /// What keeps somebody at work between so and so many hours from now, in words; None = they are free.
+    pub fn shift_between(&self, d: &Defs, pid: u32, from: f32, to: f32) -> Option<String> {
+        let p = self.p(pid);
+        let j = p.job.as_ref()?;
         let (hours, days) = self.hours_of(d, j);
-        (0..3).find_map(|n| {
-            let t = self.tick + n * TICKS_PER_DAY;
-            let away = (day(t) * TICKS_PER_DAY) as f32 / TICKS_PER_HOUR as f32 + hours[0] - self.tick as f32 / TICKS_PER_HOUR as f32;
-            let off = n == 0 && j.last_day == day(t);
-            (days.contains(&weekday(t)) && !off && away > from - 1.0 && away < to + 0.5).then_some(day(t) * TICKS_PER_DAY + (hours[0] * TICKS_PER_HOUR as f32) as u32)
+        let length = shift_minutes(hours) as f32 / 60.0;
+        // Yesterday counts too: some work through the night.
+        (-1..3).find_map(|n: i32| {
+            let that = day(self.tick) as i32 + n;
+            if that < 0 || !days.contains(&weekday(that as u32 * TICKS_PER_DAY)) {
+                return None;
+            }
+            let begins = that as f32 * 24.0 + hours[0] - self.tick as f32 / TICKS_PER_HOUR as f32;
+            // Done for the day, or not expected.
+            let off = j.last_day as i32 >= that && j.until == 0;
+            if off || begins >= to + 0.5 || begins + length <= from {
+                return None;
+            }
+            let at = |h: f32| hhmm(((h % 24.0) * TICKS_PER_HOUR as f32) as u32);
+            Some(if begins > from { format!("{} has to be at work at {}", p.first, at(hours[0])) } else { format!("{} is at work until {}", p.first, at(hours[1])) })
         })
     }
 

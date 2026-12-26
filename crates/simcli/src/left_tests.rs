@@ -299,3 +299,21 @@ fn a_wedding_looks_like_one() {
     assert!(late[n / 2] <= 75 && late[n - 1] <= 100, "minutes after the start: {late:?}");
     assert!(seated >= 12, "only {seated} on the benches of four weddings in the park");
 }
+
+/// A date is refused when the other one has to work before, during or after its beginning, and accepted when not.
+#[test]
+fn nobody_says_yes_to_a_date_at_work() {
+    let mut s = town(3);
+    let (a, b, cafe) = (who(&s, "Maren"), who(&s, "Dele"), lot(&s, "cafe"));
+    play(&mut s, a);
+    assert!(s.w.tick < 7 * 600 && s.w.p(b).job.as_ref().is_some_and(|j| s.w.hours_of(&s.d, j).0[0] == 9.0), "Dele begins at nine");
+    let plan = |hour: f32| {
+        let mut x = town(3);
+        play(&mut x, a);
+        let h = hour - x.w.tick as f32 / 600.0;
+        x.w.host_party(&x.d.clone(), a, "date", vec![b], h, cafe).map(|_| ())
+    };
+    assert_eq!(plan(8.0), Err("Dele has to be at work at 09:00".into()));
+    assert!(plan(12.5).unwrap_err().starts_with("Dele is at work until "));
+    assert_eq!(plan(19.0), Ok(()));
+}

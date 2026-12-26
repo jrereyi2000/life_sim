@@ -1,10 +1,14 @@
+DONE
+
 # Progress
+
+**DONE.** Everything under "Finish" in the brief is there. Don't invent new work.
 
 Read this first, then docs/ARCHITECTURE.md (contracts) and PARITY.md (systems and status).
 
 ## State
 - Levels 1 to 4 are finished, level 5 is taken as far as PARITY.md says (45 of 46 rows done; row 46 lacks burglars). What works, what was tested and what is weak: REPORT.md.
-- Two rounds of reviews (docs/reviews); all major findings are fixed. Last fixes: stairwells open exactly, couples can date, orders wait near a busy counter, graves keep clear of doors, nobody "improves" what is finished, a card when a household has died out (`house_empty`).
+- Two rounds of reviews and two last looks (docs/reviews; the newest are final.md and final_wedding.md); no major finding is open. Last fixes: weddings (crates/simcore/src/wedding.rs: `altar` finds the place, everybody has the day off), dates refused by those who work then, stairwells open exactly, couples can date, orders wait near a busy counter, graves keep clear of doors, nobody "improves" what is finished, a card when a household has died out (`house_empty`).
 - The final long runs (300 homes and 4 towns, 84 days) are in docs/SOAK.md.
 
 ## Exact next step

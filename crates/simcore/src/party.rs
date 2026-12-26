@@ -134,8 +134,8 @@ impl World {
             self.may_invite(host, g, if k.needs == "date" { "date" } else { "party" }).or_else(|e| if g == partner && k.needs == "date" { Ok(()) } else { Err(e) })?;
             // A date with somebody who has to leave in the middle is none.
             if k.needs == "date" {
-                if let Some(at) = self.shift_between(d, g, hours, hours + k.hours) {
-                    return Err(format!("{} has to be at work at {}", self.p(g).first, hhmm(at)));
+                if let Some(why) = self.shift_between(d, g, hours, hours + k.hours) {
+                    return Err(why);
                 }
             }
             if !list.contains(&g) {
