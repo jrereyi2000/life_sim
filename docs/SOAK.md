@@ -10,17 +10,17 @@ touched this file; run them again after changing rules. Machine: 4 cores, 2 thre
 
 | | 6 x 28 days | 4 x 84 days (final rules) |
 |---|---|---|
-| people at the end (start 28) | 29 to 34, never under 28, never over 37 | 26 to 30, never under 22, never over 36 |
-| deaths | 26, all of old age | 122, all of old age |
-| births, adoptions | 41, 1 | 44, 4; the gap is filled by 49 lodgers and 12 newcomers |
-| couples: formed, weddings, partings | 8, 5, 1 | 24, 6, 2 |
-| romance of couples, 10 % / median / 90 % | 40 / 55 / 77 | 20 / 33 / 60 |
-| longest time without food | 2.5 h | 4.8 h |
+| people at the end (start 28) | 29 to 34, never under 28, never over 37 | 24 to 31, never under 24, never over 36 |
+| deaths | 26, all of old age | 118, all of old age |
+| births, adoptions | 41, 1 | 42, 2; the gap is filled by 47 lodgers and 10 newcomers |
+| couples: formed, weddings, partings | 8, 5, 1 | 25, 5, 2 |
+| romance of couples, 10 % / median / 90 % | 40 / 55 / 77 | 22 / 33 / 59 |
+| longest time without food | 2.5 h | 2.7 h |
 | teleports, stuck | 0, 0 | 0, 0 |
-| money of a household, 10 % / median / 90 % | 440 / 5 200 / 30 900 | 220 / 4 900 / 32 400 |
-| households in debt at the end | 0 | 2 |
-| traits told from behaviour (50 % = chance) | 74 % (fewer people than in 12 towns, where it was 81 %) | 65 % (few people per trait) |
-| tick, average and worst | 0.016 ms, 9.3 ms | 0.016 ms, 9.7 ms |
+| money of a household, 10 % / median / 90 % | 440 / 5 200 / 30 900 | 280 / 4 600 / 36 900 |
+| households in debt at the end | 0 | 1 |
+| traits told from behaviour (50 % = chance) | 74 % (fewer people than in 12 towns, where it was 81 %) | 66 % (few people per trait) |
+| tick, average and worst | 0.016 ms, 9.3 ms | 0.016 ms, 9.9 ms |
 
 Per town and day (28 days): 18.2 meals (0.9 burnt), 15 visits, 1.5 parties and dates, 0.56 club evenings, 0.58 quarrels, 0.38 promotions,
 0.36 retirements, 0.07 people who quit, 5.3 small mishaps, 0.05 fires, 0.27 fox visits, 0.35 fears learned and 0.21 beaten, 0.41 works published,
@@ -81,6 +81,11 @@ Last rounds: 80 seeds of 300 orders on both worlds and 120 seeds of 200 orders w
 
 `simcli fuzz --spoiled 700 --seeds 6` spoils saves in one to three places, loads them and plays 90 minutes. In a build with overflow checks (`--profile careful`):
 8 400 spoiled saves in the last large round, 1 161 could be played on, the others were refused in a few words, none stopped the game.
+
+## Weddings
+
+`SHOW=1 cargo test --release -p simcli a_wedding_looks -- --nocapture`: eight weddings on a working day, half of them on the Green. The promise is made 47 to 69 minutes after the start,
+by the stage and in formal clothes; 6 to 9 of the invited come, 3 to 8 watch the moment itself, on the Green 2 to 6 of them from the benches.
 
 ## Known weaknesses
 

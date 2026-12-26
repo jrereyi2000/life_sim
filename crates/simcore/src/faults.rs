@@ -58,6 +58,11 @@ impl World {
             };
             out.push((r.level, at, why.into()));
         }
+        for k in &c.nav.links {
+            let Some(o) = self.objects.get(k.obj).filter(|_| c.nav.area[k.foot] == c.main && c.nav.area[k.head] == 0) else { continue };
+            let p = l.local(o.pos());
+            out.push((o.level, [p.x as i32, p.z as i32], "These stairs end at a wall or in the air. Turn them, move them, or build a floor at the top.".into()));
+        }
         for (id, room) in &c.objects {
             let Some(o) = self.objects.get(*id) else { continue };
             let def = d.obj(o.def);

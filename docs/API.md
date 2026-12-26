@@ -128,7 +128,7 @@ Wall: one metre on tile edge (x,z); `dir` 0 runs along x, 1 along z; `paint` = [
  "wants":[{"id":"learn_fitness","text":"Get better at fitness","why":"The next step at work asks for it.","sparks":40,"pinned":false,"got":0}],
  "ties":[{"id":115,"name":"Dele Okafor","label":"husband","bond":"married","friend":70.9,"romance":70,"feelings":[],"dead":false}],
  "job":{"career":"kitchen","name":"Kitchens","kind":"adult","title":"Line cook","rank":3,"ranks":10,"pay":22.5,"hours":[10,18],"days":[1,2,3,4,5],"at_work":false,
-        "performance":45,"warnings":0,"days_off":2,"next_title":"Sauce person","needs":[{"skill":"Cooking","level":2,"have":3}],
+        "performance":45,"warnings":0,"days_off":2,"free_today":false,"next_title":"Sauce person","needs":[{"skill":"Cooking","level":2,"have":3}],
         "best_mood":"Inspired","task":{"text":"Cook something at home","done":20,"of":20},"homework":0},
  "diary":[{"t":8960,"day":0,"clock":"14:56","text":"Music level 2! I can feel it.","weight":1}],
  "partner":115,"children":[116],"parents":[],"conversation":null,"pieces":[],"appearance":{}}

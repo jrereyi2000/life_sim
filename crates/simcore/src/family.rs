@@ -150,6 +150,9 @@ impl World {
                 self.buff(d, g, d.buff("saw_wedding"), pid, "");
             }
         }
+        if self.p(q).acting().is_some() && self.p(q).acting() == d.act_named("await_vows") {
+            self.interrupt(d, q);
+        }
         Flow::Next
     }
 

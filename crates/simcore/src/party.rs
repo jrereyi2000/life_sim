@@ -132,6 +132,12 @@ impl World {
                 continue;
             }
             self.may_invite(host, g, if k.needs == "date" { "date" } else { "party" }).or_else(|e| if g == partner && k.needs == "date" { Ok(()) } else { Err(e) })?;
+            // A date with somebody who has to leave in the middle is none.
+            if k.needs == "date" {
+                if let Some(at) = self.shift_between(d, g, hours, hours + k.hours) {
+                    return Err(format!("{} has to be at work at {}", self.p(g).first, hhmm(at)));
+                }
+            }
             if !list.contains(&g) {
                 list.push(g);
             }
@@ -212,6 +218,7 @@ impl World {
         let t = self.tick;
         for q in self.people.iter().filter(|q| q.party == id).map(|q| q.id).collect::<Vec<_>>() {
             let slack = self.rng.below(250) as u32;
+            self.undress(q);
             let p = self.pm(q);
             p.party = 0;
             p.stay = t + slack;
@@ -283,6 +290,15 @@ impl World {
             return;
         }
         let m = t / TICKS_PER_MIN;
+        // The shop lets those go who are about to marry, and their guests.
+        if k.id == "wedding" && p.state == 0 && t + 1_500 > p.start {
+            for q in p.guests.iter().copied().chain([p.host]) {
+                if self.on_duty(q) && self.wedding_leave(d, q) {
+                    self.pm(q).job.as_mut().unwrap().until = t;
+                    self.pm(q).next = t + 1;
+                }
+            }
+        }
         // Everybody sets off in time; those who were busy follow when they can.
         if t + 1_500 > p.start && t + 300 < p.end && m % 5 == 0 {
             let mut all = p.guests.clone();
@@ -318,6 +334,9 @@ impl World {
                     self.parties.get_mut(id).unwrap().sent.push(q);
                 }
                 self.pm(q).party = id;
+                if k.id == "wedding" {
+                    self.dress_up(q);
+                }
                 if self.p(q).acting() == d.k.go_home {
                     self.interrupt(d, q);
                 }
@@ -361,7 +380,9 @@ impl World {
                 self.add_goal(d, id, i, eating - got);
             }
         }
-        let settled = t > p.start + 450 || (p.came.len() >= p.guests.len() && t > p.start + 150);
+        // Nobody wants to stand about in good shoes for long.
+        let grace = if k.id == "wedding" { 300 } else { 450 };
+        let settled = t > p.start + grace || (p.came.len() >= p.guests.len() && t > p.start + 150);
         if settled && p.high == 0 && m % 3 == 0 {
             let done = match k.id.as_str() {
                 "birthday" => self.party_candles(d, &p),
@@ -515,26 +536,6 @@ impl World {
             }
             None => true,
         }
-    }
-
-    fn party_vows(&mut self, d: &Defs, p: &Party) -> bool {
-        let (a, b) = (p.host, self.p(p.host).partner);
-        if b == 0 || self.rel(a, b).is_none_or(|r| r.bond != Bond::Engaged) {
-            return true;
-        }
-        let ready = |q: u32| {
-            let x = self.p(q);
-            x.present() && x.lot == p.lot && !x.asleep && x.pair == 0 && x.guest.as_ref().is_none_or(|g| g.state == 2)
-        };
-        let Some(act) = d.act_named("take_vows") else { return true };
-        if !ready(a) || !ready(b) {
-            return false;
-        }
-        if self.p(a).acting() == Some(act) || self.p(a).queue.iter().any(|o| o.act == act) {
-            return false;
-        }
-        self.order_now(d, a, act, Target::Person(b), Source::Duty);
-        false
     }
 
     /// Put an order first and stop what they are doing.

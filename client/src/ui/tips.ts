@@ -22,11 +22,16 @@ export function tips(ui: UI, root: HTMLElement) {
   root.replaceChildren(); shown = -1; ok = 0; mark(ui, ''); tipsFrame(ui, root);
 }
 const mark = (ui: UI, sel: string) => { ui.root.querySelectorAll('.pointed').forEach(e => e.classList.remove('pointed')); if (sel) ui.root.querySelector(sel)?.classList.add('pointed'); };
+let named = '';
+/** The others of the house one could talk to right here. */
+const company = (ui: UI) => { const at = new Map(ui.loop.b.p.map(p => [p.id, p])), lot = at.get(ui.person!.id)?.lot; return ui.home.members.filter(i => i !== ui.person!.id && at.get(i)?.lot === lot && !at.get(i)?.out && ui.personInfo(i)?.dead === false && ui.personInfo(i)?.stage !== 'baby').map(i => ui.personInfo(i)!.first); };
 export function tipsFrame(ui: UI, root: HTMLElement) {
   const n = ui.settings.tutorial; if (n >= CARDS.length) { if (root.firstChild) { root.replaceChildren(); mark(ui, ''); } return; }
   if (ui.title.on || ui.creator.on || !ui.person) return; const c = CARDS[n], go = (k: number) => { ui.settings.tutorial = k; saveSettings(ui.settings); tips(ui, root); };
+  // Whoever the card names may leave for work.
+  if (shown === 3 && !ok && named !== 'somebody' && !company(ui).includes(named)) shown = -1;
   if (shown !== n) {
-    shown = n; ok = 0; const v = ui.world.cam, L = ui.loop, me = ui.person, other = ui.home.members.filter(i => i !== me.id && !ui.personInfo(i)?.dead && ui.personInfo(i)?.stage !== 'baby').map(i => ui.personInfo(i)!.first)[0] ?? 'somebody'; was = { yaw: v.yaw, dist: v.dist, x: v.target.x, z: v.target.z, tab: ui.tab, speed: L.speed, paused: L.paused, sel: me.id };
+    shown = n; ok = 0; const v = ui.world.cam, L = ui.loop, me = ui.person, other = company(ui)[0] ?? 'somebody'; named = other; was = { yaw: v.yaw, dist: v.dist, x: v.target.x, z: v.target.z, tab: ui.tab, speed: L.speed, paused: L.paused, sel: me.id };
     root.replaceChildren(el('div.tip', null, el('i', { html: icon(c.ic, 26) }), el('div', null, el('b', null, c.title), el('p', null, c.text(me.first, other)), el('div.row', null, el('button.plain', { onclick: () => go(n + 1) }, n + 1 < CARDS.length ? 'Skip this' : 'Close'), n + 1 < CARDS.length ? el('button.plain', { onclick: () => go(CARDS.length) }, 'No more cards') : null, el('span', null, `${n + 1} of ${CARDS.length}`)))));
   }
   if (c.show && !ok) { const e = ui.root.querySelector(c.show); if (e && !e.classList.contains('pointed')) mark(ui, c.show); }

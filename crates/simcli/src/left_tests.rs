@@ -231,3 +231,71 @@ fn the_hollow_oak_keeps_its_secret() {
     assert!(has(&s, 2), "nothing came of it");
     assert!(s.w.p(a).buffs.iter().any(|b| s.d.moodlets[b.def.i()].id == "small_supper"));
 }
+
+/// The final review saw couples marry in the doorway of a toilet and beside a swing in use, in jeans, two hours late.
+#[test]
+fn a_wedding_looks_like_one() {
+    let (mut seated, mut late, mut n) = (0, vec![], 0);
+    for seed in [2, 5, 8, 11] {
+        for at_home in [false, true] {
+            let mut s = town(seed);
+            let (a, b) = (who(&s, "Jonah"), who(&s, "Ines"));
+            play(&mut s, a);
+            to_hour(&mut s, 9.0);
+            for p in [a, b] {
+                s.w.pm(p).likes = vec!["she".into(), "he".into(), "they".into()];
+                s.w.pm(p).needs = [95.0; 6];
+            }
+            let old = [s.w.p(a).partner, s.w.p(b).partner];
+            for (p, q) in [(a, old[0]), (b, old[1])] {
+                if q != 0 && q != a && q != b {
+                    s.w.part(&s.d.clone(), p, q, "test");
+                }
+            }
+            let r = s.w.rel_mut(a, b);
+            (r.friend, r.romance, r.bond) = (80.0, 80.0, Bond::Engaged);
+            s.w.pm(a).partner = b;
+            s.w.pm(b).partner = a;
+            let place = if at_home { s.w.home_lot(a) } else { lot(&s, "park") };
+            let friends: Vec<u32> = s.w.people.iter().filter(|p| p.home != 0 && p.stage.grown() && p.home != s.w.p(a).home && p.home != s.w.p(b).home).map(|p| p.id).take(5).collect();
+            for f in &friends {
+                s.w.rel_mut(a, *f).friend = 60.0;
+            }
+            cmd(&mut s, json!({"cmd":"host_party","person":a,"kind":"wedding","guests":friends,"hours_from_now":4.5,"lot":place}));
+            let start = s.w.tick + 2_700;
+            // Look at them at the moment the promise is made.
+            let (mid, _) = s.w.altar(&s.d.clone(), place).expect("there is room on every lot");
+            let mut seen = None;
+            for _ in 0..60 * 9 {
+                s.step(10);
+                if let Some(e) = s.w.events.drain(..).find(|e| e["k"] == "wedding") {
+                    seen = Some(e);
+                    break;
+                }
+            }
+            assert!(seen.is_some(), "seed {seed}, home {at_home}: {} / {}", s.w.doing(&s.d, a), s.w.doing(&s.d, b));
+            let (p, q) = (s.w.p(a), s.w.p(b));
+            assert!(p.pos().dist(mid) < 2.0 && q.pos().dist(mid) < 2.0, "seed {seed}, home {at_home}: {:?} {:?}, not {mid:?}", p.pos(), q.pos());
+            assert_eq!((p.outfit.as_str(), q.outfit.as_str()), ("formal", "formal"), "seed {seed}");
+            for o in s.w.people.iter().filter(|o| o.id != a && o.id != b && o.lot == place && o.l == 0 && o.carrier == 0) {
+                assert!(o.pos().dist(p.pos().lerp(q.pos(), 0.5)) > 0.45, "seed {seed}: {} stands between them", o.first);
+            }
+            let watching = s.w.people.iter().filter(|o| ["watch_vows", "stand_by_vows"].iter().any(|k| o.acting().is_some_and(|x| s.d.act(x).id == *k))).count();
+            let sit = s.w.people.iter().filter(|o| o.lot == place && o.posture == simcore::person::Posture::Sit).count();
+            println!("seed {seed} home {at_home}: {} min after the start, {watching} watch, {sit} sit, {} came", (s.w.tick - start) / 10, s.w.parties.iter().last().unwrap().came.len());
+            if std::env::var("SHOW").is_ok() {
+                let party = s.w.parties.iter().last().unwrap().clone();
+                for g in &party.guests {
+                    let o = s.w.p(*g);
+                    println!("    {} {:?} came {} here {} party {}: {}", o.first, o.stage, party.came.contains(g), o.lot == place, o.party == party.id, s.w.doing(&s.d, *g));
+                }
+            }
+            seated += sit * !at_home as usize;
+            late.push((s.w.tick - start) / 10);
+            n += 1;
+        }
+    }
+    late.sort();
+    assert!(late[n / 2] <= 75 && late[n - 1] <= 100, "minutes after the start: {late:?}");
+    assert!(seated >= 12, "only {seated} on the benches of four weddings in the park");
+}

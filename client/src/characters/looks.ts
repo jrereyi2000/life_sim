@@ -70,6 +70,10 @@ export const linear = hex;
 const TONES = ['#ecc0a2', '#e2ab86', '#d0946b', '#b5764d', '#905b38', '#6a4229', '#46291a'].map(h => hex(h));
 export function skinColor(s: number): number[] { const x = clamp(s, 0, 1) * (TONES.length - 1), i = Math.min(TONES.length - 2, Math.floor(x)), t = x - i; return TONES[i].map((v, k) => v + (TONES[i + 1][k] - v) * t); }
 
+/** best clothes for those who have not chosen any */
+const GOWNS = ['#5a2436', '#2f4a4a', '#31456b', '#7a4a2c', '#4b5a3a', '#8a5a6a', '#6a5a86', '#a8703a'], SUITS = ['#2c2f36', '#3b4354', '#4a4038', '#46505e', '#5b5a55'];
+/** a number that belongs to somebody's looks and stays the same */
+const own = (a: Appearance) => { let h = 7; for (const c of `${a.skin}${a.hair}${a.hair_color}${a.top}${a.top_color}${a.bottom_color}${a.height}`) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h >>> 4; };
 /** parts to wear for an outfit name */
 export interface Worn { part: string; color: number[]; color2: number[]; pattern: number }
 export function outfit(a0: Appearance, name: string, stage: string): Worn[] {
@@ -82,7 +86,9 @@ export function outfit(a0: Appearance, name: string, stage: string): Worn[] {
     case 'swim': if (fem) put('swimsuit', tc, wh); else put('swim_shorts', bc, wh, 0); break;
     case 'sleep': put('pyjama_top', given('top_color') ? tc : hex(tc).map(v => v * .5 + .4), wh, 4); put('pyjama_bottom', given('bottom_color') ? bc : hex(tc).map(v => v * .5 + .4), wh, 4); break;
     case 'sport': put('tank', tc, wh); put(fem ? 'leggings' : 'shorts', given('bottom_color') ? bc : dk); put('sneakers', a.shoes_color, wh); break;
-    case 'formal': if (fem) put(a.dress && a.dress !== 'none' ? a.dress : 'long_dress', given('dress') || given('top_color') ? tc : hex('#5a2436')); else { put('blazer', given('top_color') ? tc : dk, wh); put('chinos', given('bottom_color') ? bc : dk); } put(fem ? 'heels' : 'loafers', hex('#241a16')); break;
+    case 'formal': { const n = own(a0), kid = stage === 'child' || stage === 'toddler', suit = hex(SUITS[n % SUITS.length]); // nobody comes in what everybody else wears
+      if (fem) put(a.dress && a.dress !== 'none' ? a.dress : !kid && n % 5 < 2 ? 'sheath' : 'long_dress', given('dress') || given('top_color') ? tc : hex(GOWNS[(n >> 3) % GOWNS.length])); else { put('blazer', given('top_color') ? tc : suit, wh); put('chinos', given('bottom_color') ? bc : suit); }
+      put(fem && !kid ? 'heels' : 'loafers', hex('#241a16')); break; }
     case 'work': put(a.top === 'tank' || a.top === 'hoodie' ? 'shirt' : a.top, tc, a.top_color2, a.pattern ?? 0); put(a.bottom === 'shorts' ? 'chinos' : a.bottom, bc, a.bottom_color2); put(a.shoes ?? 'loafers', a.shoes_color); break;
     case 'medic': put('scrubs_top', hex('#4f8f94')); put('scrubs_bottom', hex('#4f8f94')); put('sneakers', wh); break;
     case 'apron': put('tee', wh); put('chinos', dk); put('apron', a.top_color); put('sneakers', dk); break;

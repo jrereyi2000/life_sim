@@ -109,6 +109,13 @@ impl World {
         if away {
             return;
         }
+        if self.wedding_leave(d, pid) {
+            let first = self.p(pid).first.clone();
+            self.pm(pid).job.as_mut().unwrap().last_day = today;
+            let own = self.parties.iter().any(|p| p.kind == "wedding" && p.state < 2 && (p.host == pid || self.p(pid).partner == p.host));
+            self.notice("job", pid, format!("{first} has the day off, {}.", if own { "to get married" } else { "to go to a wedding" }));
+            return;
+        }
         // The alarm clock.
         if p.asleep && now >= start - 55 - lead && now < start && p.needs[1] > 30.0 {
             self.interrupt(d, pid);
@@ -219,6 +226,18 @@ impl World {
         let j = self.p(pid).job.as_ref()?;
         let (hours, days) = self.hours_of(d, j);
         (j.until == 0 && j.last_day != day(self.tick) && days.contains(&weekday(self.tick)) && self.hour() < hours[0]).then(|| hours[0] - self.hour())
+    }
+
+    /// The hour of a shift that begins between so and so many hours from now (one more hour goes for the way).
+    pub fn shift_between(&self, d: &Defs, pid: u32, from: f32, to: f32) -> Option<u32> {
+        let j = self.p(pid).job.as_ref()?;
+        let (hours, days) = self.hours_of(d, j);
+        (0..3).find_map(|n| {
+            let t = self.tick + n * TICKS_PER_DAY;
+            let away = (day(t) * TICKS_PER_DAY) as f32 / TICKS_PER_HOUR as f32 + hours[0] - self.tick as f32 / TICKS_PER_HOUR as f32;
+            let off = n == 0 && j.last_day == day(t);
+            (days.contains(&weekday(t)) && !off && away > from - 1.0 && away < to + 0.5).then_some(day(t) * TICKS_PER_DAY + (hours[0] * TICKS_PER_HOUR as f32) as u32)
+        })
     }
 
     /// The step behind "go to work" and "go to school": commute, be away (or work at the venue), come home.

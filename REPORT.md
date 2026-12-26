@@ -18,13 +18,13 @@ This report says what works, how that was tested, and what is missing or feels w
 
 | What | Result |
 |---|---|
-| Rust tests (`cargo test --release`) | 91 pass, 1 is skipped on purpose (a long measurement) |
+| Rust tests (`cargo test --release`) | 92 pass, 1 is skipped on purpose (a long measurement) |
 | Same seed, same life | native and WebAssembly give the same fingerprints over 3 days; the five recorded scenes (morning, dinner party, breakup, promotion, crowded kitchen) replay exactly, in the browser too |
 | 300 households, 3 game years, no player | 808 deaths, all of old age; nobody starved, nobody had to be freed by a jump; traits can be told from behaviour in 84 % of cases (50 % = chance) |
-| 4 towns, 3 game years, no player | 26 to 30 people at the end (start 28); nobody stuck; longest time without food 4.8 h; two households in debt |
+| 4 towns, 3 game years, no player | 24 to 31 people at the end (start 28); nobody stuck; longest time without food 2.7 h; one household in debt |
 | Random orders and spoiled saves | 300 orders a seed without a fault; spoiled saves are refused or can be played |
 | Browser (`tools/shots/smoke.mjs`) | 17 parts played with a real mouse and keyboard: all pass (one needed a second run, alone, after a time-out on the busy machine) |
-| Reviews | two rounds by reviewers who had not built what they judged (docs/reviews); all their major findings are fixed. FINAL_REVIEW |
+| Reviews | two rounds by reviewers who had not built what they judged (docs/reviews); all major findings are fixed |
 
 One simulated year has 28 days, a life about 82. The long runs earned their keep: the last one found a gravestone that blocked a garden door, and a family starved behind it. That is fixed and has a test.
 All measurements: docs/SOAK.md.
@@ -36,7 +36,7 @@ All measurements: docs/SOAK.md.
 | 3,000 draw calls | 1,211 in the busiest scene | counted |
 | 12 million visible triangles | 3.4 million | counted |
 | 8 GB of graphics memory | 0.63 GB, about 1.2 GB at 1440p | the second number is an estimate |
-| 4 ms of simulation per frame | 0.016 ms per tick on average, 9.7 ms at worst, in a thread of its own | measured on this machine |
+| 4 ms of simulation per frame | 0.016 ms per tick on average, 9.9 ms at worst, in a thread of its own | measured on this machine |
 | 12 ms of GPU time | **unknown** | needs a real card |
 
 A single tick can take longer than 4 ms (about 1 in 9,000). That is why the simulation runs in its own thread, where it does not hold up a picture.
@@ -60,7 +60,7 @@ If Ultra misses 12 ms, turn off first: pixel ratio 1.25 to 1, then bounced light
 - Births do not replace deaths; lodgers and newcomers fill the houses.
 - Two people who like to talk may talk twenty times in one day.
 - Some traits hardly show: family minded, easygoing in love, loyal, forgetful, kind.
-- A partner who is busy can keep "Make the promise" waiting for over an hour of game time.
+- At a wedding the promise is made about an hour after the start, and a few guests always miss the moment.
 - The wedding form tells you what is wrong only at the last click.
 - At the highest speed steps get long. A few very dressed-up people are slightly over 20,000 triangles close up.
 - Papers on fridges smear a little at Ultra; big lawns and roofs look plain.

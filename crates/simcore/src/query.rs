@@ -243,6 +243,7 @@ impl World {
             json!({"career": c.id, "name": c.name, "kind": c.kind, "title": r.title, "rank": j.rank + 1, "ranks": c.ranks.len(), "pay": r.pay,
                 "hours": self.hours_of(d, j).0, "days": self.hours_of(d, j).1, "performance": r1(j.performance), "best_mood": d.moods[c.mood.i()].name,
                 "task": {"text": c.task.text, "done": r1(j.task.min(c.task.minutes)), "of": c.task.minutes},
+                "free_today": j.until == 0 && j.last_day == day(self.tick) && (j.came == 0 || day(j.came) != day(self.tick)) && self.hours_of(d, j).1.contains(&weekday(self.tick)),
                 "next_title": c.ranks.get(j.rank + 1).map(|r| r.title.clone()), "needs": needs, "at_work": j.until != 0,
                 "days_off": j.leave, "homework": r1(j.homework), "warnings": j.warnings})
         });

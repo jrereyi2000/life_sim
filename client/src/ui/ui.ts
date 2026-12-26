@@ -115,7 +115,7 @@ export class UI {
   /** Time runs by itself while nobody of the house is awake or here: the speed to go back to, 0 when it does not. */
   private hurried = 0; private quietAt = 0; private declined = false;
   /** Everybody of the household asleep, or away in places one cannot see. */
-  private still(): boolean { const m = this.home?.members.filter(i => !this.personInfo(i)?.dead) ?? [], at = new Map(this.loop.b.p.map(p => [p.id, p])); return m.length > 0 && m.every(i => { const p = at.get(i); return !p || p.out || p.anim?.id === 'sleep'; }); }
+  private still(): boolean { const m = this.home?.members.filter(i => this.personInfo(i)?.dead === false) ?? [], at = new Map(this.loop.b.p.map(p => [p.id, p])); return m.length > 0 && m.every(i => { const p = at.get(i); return !p || p.out || p.anim?.id === 'sleep'; }); }
   private hurry() {
     const L = this.loop, off = !this.settings.hurry || !!this.replay || this.build.on || this.creator.on || this.title.on;
     if (off || !this.still()) { this.quietAt = 0; this.declined = false; if (this.hurried) { L.speed = this.hurried; this.hurried = 0; this.day(); } return; }

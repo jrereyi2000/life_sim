@@ -58,6 +58,7 @@ pub mod upgrades;
 pub mod venue;
 pub mod visit;
 pub mod wants;
+pub mod wedding;
 pub mod wits;
 pub mod words;
 pub mod works;

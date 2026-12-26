@@ -14,7 +14,7 @@ pub const CALLS: &[&str] = &[
     "chill", "commute", "odd_jobs", "pay_bills", "find_job", "repaired", "claim_bed", "chess", "fish", "harvest",
     "lift", "seek_cot", "carry_to", "set_down", "visit", "go_home", "put_out", "wash_up", "clean_done", "birthday", "wait_mate",
     "check_homework", "lamp", "upgrade", "tips", "go_point", "meal_make", "mopped", "greet_host",
-    "go_out", "order", "medic", "lunch_box", "let_in", "phone", "gather", "share_cake", "vows", "plead", "plant", "search", "secret", "greet_ghost", "zap",
+    "go_out", "order", "medic", "lunch_box", "let_in", "phone", "gather", "share_cake", "vows", "up_front", "take_seats", "plead", "plant", "search", "secret", "greet_ghost", "zap",
 ];
 
 impl World {
@@ -134,6 +134,8 @@ impl World {
             "gather" => self.gather(d, pid),
             "share_cake" => self.share_cake(d, pid),
             "vows" => self.vows(d, pid, phase),
+            "up_front" => self.up_front(d, pid, phase),
+            "take_seats" => self.take_seats(d, pid, phase),
             "plead" => self.plead(d, pid),
             "greet_host" => self.greet_host(d, pid),
             "go_home" => self.go_home(d, pid, phase),
@@ -433,6 +435,7 @@ impl World {
             return self.go_to_bus(d, pid, phase);
         }
         if phase == 1 {
+            self.undress(pid);
             return Flow::Next;
         }
         let lot = self.home_lot(pid);
