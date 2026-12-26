@@ -22,7 +22,7 @@ Status: `todo` not started, `part` works in part, `done` works and is tested; `(
 | 14 | Build: walls, floors, doors, windows | A game of its own | Drag rooms and walls, paint, floor, openings; cost and undo | P0 | 3 | done |
 | 15 | Buy mode | House as scoreboard | Catalogue by room and function, search, place, rotate, sell, recolour, clone, undo; works at once | P0 | 3 | done |
 | 16 | Money, wages, bills | Tomorrow's shift gives today purpose | Start 20,000; weekly bills by property value; unpaid = power, then water off; debt recovery so nobody is stuck | P0 | 1 | done |
-| 17 | Save and load | Trust | Versioned JSON, several slots, autosave with backup, file export | P0 | 2 | done |
+| 17 | Save and load | Trust | Versioned JSON, several slots, autosave with backup, file export; a damaged save is refused in a few words | P0 | 2 | done |
 | 18 | Skills | Visible growth, new things to do | 14 skills, 10 levels; each level changes output or unlocks an action, recipe or line | P1 | 1 | done |
 | 19 | Careers | Clear ladder | 8+ jobs, 10 ranks, schedules, ideal mood, daily task, skill gates, promotions, firing; done in real buildings where the town has one | P1 | 1/4 | done (sim) |
 | 20 | Doing two things at once | Efficiency joy | Talk while eating, watching, bathing nearby; phone while seated | P1 | 1 | done |
@@ -49,6 +49,6 @@ Status: `todo` not started, `part` works in part, `done` works and is tested; `(
 | 41 | Garden and landscaping tools | Curb appeal | Outdoor objects, paths, fences, styled rooms; pools later | P2 | 5 | done (paths and beds by floor paint, a paddling pool; fences are bought piece by piece; no pools to swim in) |
 | 42 | Fire and small emergencies | Enlivening disaster | Fire spreads slowly, alarm, extinguish, fire crew | P2 | 5 | done (sim) |
 | 43 | Ghosts | Loss is not the end | Visit at night near graves, coloured by mood | P2 | 5 | done (sim) |
-| 44 | Diaries and minds | Our own twist | Everyone keeps a diary; optional outside mind drives a person through the same actions | P1 | 1 | done (diaries; a scripted mind can lead a person, with its plan on show; no language model is connected) |
+| 44 | Diaries and minds | Our own twist | Everyone keeps a diary; optional outside mind drives a person through the same actions | P1 | 1 | done (diaries in eight voices; a scripted mind can lead a person, with its plan on show; how to connect a language model: docs/MINDS.md, none is connected) |
 | 45 | Cast import, sharing files | Bring your own people | Cast files with people, histories, ties, models; household and lot export | P2 | 4 | done (sim) |
 | 46 | Fears, lot traits, clubs, burglars, secret places | Extras | Later | P3 | 5 | part (fears, lot traits, clubs with a page on the phone, a fox in the bins and one secret place done; no burglars) |
