@@ -43,11 +43,48 @@ pub fn fresh<'a>(lines: &[&'a String], used: &mut Vec<u32>, keep: usize, dice: u
     Some(l)
 }
 
+/// How somebody writes, and the traits that make them write so. The first trait that decides counts;
+/// whoever has none of these writes one of the plain ways. texts.json holds the lines: "day_end~terse".
+pub const VOICES: &[(&str, &[&str])] = &[
+    ("terse", &["loner", "shy", "aloof", "lazy"]),
+    ("gushing", &["cheerful", "sociable", "romantic", "playful", "kind", "foodie"]),
+    ("dry", &["bookish", "sharp_minded", "geeky", "night_owl", "vain", "easygoing"]),
+    ("anxious", &["anxious", "perfectionist", "prickly", "jealous", "forgetful"]),
+    ("grumpy", &["gloomy", "hot_headed", "bored_by_books", "homebody"]),
+    ("dreamy", &["dreamy", "creative", "musical", "curious"]),
+    ("practical", &["handy", "tidy", "frugal", "active", "outdoorsy", "green_fingered", "ambitious", "early_bird", "family_minded", "bold"]),
+    ("child", &[]),
+];
+
 impl World {
-    /// Lines for a key, those of one's own character first now and then: "met", "met@shy".
+    pub fn voice(&self, d: &Defs, pid: u32) -> &'static str {
+        let p = self.p(pid);
+        if p.stage <= Stage::Child {
+            return "child";
+        }
+        let of = |t: &str| VOICES.iter().find(|v| v.1.contains(&t)).map(|v| v.0);
+        p.traits.iter().find_map(|t| of(&d.traits[t.i()].id)).unwrap_or(["terse", "dry", "practical"][p.id as usize % 3])
+    }
+
+    /// Lines for a key: mostly those of one's own voice ("met~terse"), as long as there is a fresh one; then those of
+    /// one's character ("met@shy"); then everybody's.
     fn own_lines<'a>(&self, d: &'a Defs, pid: u32, key: &str, dice: u32) -> Vec<&'a String> {
+        let voice: Vec<&String> = d.texts.get(&format!("{key}~{}", self.voice(d, pid))).into_iter().flatten().collect();
+        if !voice.is_empty() && (dice >> 8) % 5 < 4 && voice.iter().any(|l| !self.p(pid).said.contains(&mark(l))) {
+            return voice;
+        }
         let own: Vec<&String> = self.p(pid).traits.iter().filter_map(|t| d.texts.get(&format!("{key}@{}", d.traits[t.i()].id))).flatten().collect();
-        let all: Vec<&String> = d.texts.get(key).into_iter().flatten().collect();
+        let mut all: Vec<&String> = d.texts.get(key).into_iter().flatten().collect();
+        // Of what anybody might write, few words suit some and loud ones others.
+        let voice = self.voice(d, pid);
+        let suits = |l: &str| match voice {
+            "terse" => l.len() < 55,
+            "gushing" => l.contains('!'),
+            _ => !l.contains('!'),
+        };
+        if all.iter().filter(|l| suits(l) && !self.p(pid).said.contains(&mark(l))).count() > 1 {
+            all.retain(|l| suits(l));
+        }
         if !own.is_empty() && (all.is_empty() || dice % 5 < 2 && own.iter().any(|l| !self.p(pid).said.contains(&mark(l)))) {
             own
         } else {
@@ -142,7 +179,11 @@ impl World {
             match r2 % 10 {
                 0..=2 if !self.love_line(d, pid, r3, &mut l) => self.end_line(d, pid, "day_end", 0, r3, &mut l),
                 3..=5 => {
-                    let key = format!("day_{}", d.moods[self.p(pid).mood.i()].id);
+                    let mood = &d.moods[self.p(pid).mood.i()];
+                    let key = match mood.feel.as_str() {
+                        "good" | "bad" if r % 5 < 3 => format!("day_{}", mood.feel),
+                        _ => format!("day_{}", mood.id),
+                    };
                     self.end_line(d, pid, &key, 0, r3, &mut l);
                 }
                 6 => self.end_line(d, pid, "day_end", 0, r3, &mut l),

@@ -96,7 +96,7 @@ Food: `meal_start` `meal_cook` `meal_plate` `call_table` `meal_make` `seat_for_f
 Tones: friendly, funny, deep, mean, romantic, family, kid. `chance` is for a neutral stranger; tone of the talk, traits, moods, skill, friendship and feelings move it. `pair` plays a two-person clip. **Romantic socials must have `ages` and `to` of young_adult and older only**: a test checks the data, and the core refuses romance that involves anyone younger whatever the data says. Lines may use `{you} {me} {they} {them} {their} {who} {topic} {thing} {dish} {place} {animal} {job} {day}`. All writing is our own.
 
 ## Words
-`texts.json` is a list of lines per key. Whatever has been said between two people, or written by one, does not come back until about 60 (talk) or 90 (diary) other lines were used, so ten lines per common thing are few and fifteen are good. `key@trait` holds lines only people with that trait use; they get two turns in five.
+`texts.json` is a list of lines per key. Whatever has been said between two people, or written by one, does not come back until about 60 (talk) or 90 (diary) other lines were used, so ten lines per common thing are few and fifteen are good. `key@trait` holds lines only people with that trait use; they get two turns in five. `key~voice` holds lines of one of the eight ways people write their diaries (`terse` `gushing` `dry` `anxious` `grumpy` `dreamy` `practical`, and `child` for children); who writes how follows from their first trait that decides it (table `VOICES` in `crates/simcore/src/diary.rs`). Such lines get four turns in five while there is a fresh one; `day_end` `day_quiet` `day_good` `day_bad` `note_met` `note_skill` have them in every voice.
 
 | key | used for |
 |---|---|

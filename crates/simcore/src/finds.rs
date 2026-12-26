@@ -85,7 +85,7 @@ impl World {
         if money > 0 {
             self.earn(d, pid, money, &format!("{} sold", f.name.to_lowercase()));
         }
-        let kg = if size > 0.0 { format!(", {size:.1} kilos") } else { String::new() };
+        let kg = if size > 0.0 { if size < 1.0 { format!(", {:.0} grams", (size * 1000.0).max(5.0)) } else { format!(", {size:.1} kilos") } } else { String::new() };
         let what = format!("{}{kg}", f.name);
         let rare = f.weight < 1.0 && new;
         if new {

@@ -502,6 +502,12 @@ pub(super) fn tables(lists: &BTreeMap<&str, &List>, texts: Option<&Value>, tunin
         if v.as_array().is_some_and(|l| l.is_empty()) {
             e.push(format!("texts.json > {k}: is empty; it needs at least one line"));
         }
+        if let Some((_, voice)) = k.split_once('~') {
+            let voices = crate::diary::VOICES.iter().map(|v| v.0);
+            if !voices.clone().any(|v| v == voice) {
+                e.push(format!("texts.json > {k}: nobody writes in a voice called \"{voice}\"{}", hint(voice, voices)));
+            }
+        }
         for s in v.as_array().into_iter().flatten().filter_map(|x| x.as_str()) {
             blanks(s, &format!("texts.json > {k}"), e);
         }

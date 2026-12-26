@@ -138,6 +138,7 @@ fn the_checker_names_every_mistake() {
         ("interactions/kids.json", "play_with_toys", "/steps/3", json!({"do": "chance", "p": 0.5}), &["neither \"then\" nor \"else\""]),
         ("interactions/kids.json", "play_with_toys", "/steps/3", json!({"do": "chance", "p": 5, "then": [{"do": "stand"}]}), &["steps[3].p: is 5"]),
         ("interactions/kids.json", "play_with_toys", "/steps/3", json!({"do": "say", "line": "baby_tlak"}), &["texts.json", "baby_talk"]),
+        ("texts.json", "", "/day_end~tersee", json!(["Bed."]), &["voice called \"tersee\"", "terse"]),
         ("interactions/kids.json", "play_with_toys", "/steps/3", json!({"do": "diary", "text": "Saw {yuo}."}), &["nobody fills in {yuo}", "you"]),
         ("interactions/kids.json", "play_with_toys", "/when", json!([{"if": "skill", "skill": "repair", "min": 12}]), &["when[0].min: is 12"]),
         ("interactions/kids.json", "play_with_toys", "/when", json!([{"if": "season", "any": ["Sumer"]}]), &["sumer", "summer"]),
@@ -221,4 +222,31 @@ fn spoiled_saves_are_refused_or_playable() {
         let (played, refused) = crate::fuzz::spoiled(&d, seed, 60, 600).unwrap_or_else(|e| panic!("{e}"));
         assert!(played > 2 && refused > 20, "{played} played on, {refused} refused");
     }
+}
+
+/// N4: people write in ways of their own, and no sentence goes round the town.
+#[test]
+fn diaries_have_voices() {
+    let mut s = town(5);
+    let d = s.d.clone();
+    s.step(12 * 14_400);
+    let (mut said, mut voices, mut entries) = (BTreeMap::<String, u32>::new(), BTreeMap::<&str, u32>::new(), 0);
+    for p in s.w.people.iter().filter(|p| p.stage > Stage::Toddler) {
+        *voices.entry(s.w.voice(&d, p.id)).or_default() += 1;
+        if std::env::var("AW_DIARY").is_ok() {
+            println!("== {} ({:?}, {})", p.first, p.stage, s.w.voice(&d, p.id));
+            p.diary.iter().rev().take(5).for_each(|e| println!("   {}", e.text));
+        }
+        for e in &p.diary {
+            entries += 1;
+            // Whole notes, with the names in them taken as they are.
+            for k in e.text.split_inclusive(['.', '!', '?']).map(str::trim).filter(|k| k.len() > 24) {
+                *said.entry(k.into()).or_default() += 1;
+            }
+        }
+    }
+    let most = said.iter().max_by_key(|x| *x.1).unwrap();
+    println!("{entries} entries; voices {voices:?}; most often: {most:?}");
+    assert!(voices.len() == 8, "{voices:?}");
+    assert!(entries > 100 && *most.1 * 40 <= entries.max(320), "{most:?} in {entries} entries");
 }
