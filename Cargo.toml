@@ -26,3 +26,4 @@ debug = 1
 debug-assertions = true
 overflow-checks = true
 lto = false
+panic = "unwind"

@@ -185,7 +185,24 @@ impl World {
         for i in lost {
             self.items.remove(i);
         }
-        for pid in self.people.iter().filter(|p| p.present() && p.lot == lot).map(|p| p.id).collect::<Vec<_>>() {
+        // Talks and scenes on a floor that is gone end.
+        let levels = self.lot(lot).map_or(1, |l| l.levels);
+        for c in self.convs.iter().filter(|c| c.lot == lot && c.level >= levels).map(|c| c.id).collect::<Vec<_>>() {
+            self.close_conv(d, c);
+        }
+        for pid in self.people.iter().filter(|p| p.present() && p.carrier == 0).map(|p| p.id).collect::<Vec<_>>() {
+            let p = self.p(pid);
+            if p.lot != lot {
+                // On the way here along a path that the building work has cut.
+                if self.way_is_cut(pid, lot) {
+                    self.walk_anew(d, pid);
+                }
+                continue;
+            }
+            let fell = p.l >= levels;
+            if fell && p.pair != 0 {
+                self.end_pair(d, p.pair, false);
+            }
             let p = self.p(pid);
             let uses_gone = p.action.as_ref().is_some_and(|a| {
                 a.roles.iter().any(|b| b.obj != 0 && self.objects.get(b.obj).is_none())
@@ -194,9 +211,10 @@ impl World {
             let displaced = p.slot.is_some_and(|(o, s)| {
                 self.objects.get(o).is_none_or(|x| x.slot_pos(d, s as usize).dist(p.pos()) > 0.2 && p.posture != Posture::Stand)
             });
-            let walking = p.walk.is_some();
-            if uses_gone || displaced || walking {
-                if p.pair == 0 {
+            if p.pair == 0 {
+                if p.walk.is_some() && !uses_gone && !fell {
+                    self.walk_anew(d, pid);
+                } else if uses_gone || displaced || fell {
                     self.interrupt(d, pid);
                 }
             }
@@ -207,9 +225,9 @@ impl World {
                 p.shift = None;
             }
             // The floor under them is gone: they find themselves downstairs.
-            if self.lot(lot).is_some_and(|l| self.p(pid).l >= l.levels) {
+            if fell {
                 let p = self.pm(pid);
-                (p.l, p.y, p.walk, p.slot, p.posture) = (0, 0.0, None, None, Posture::Stand);
+                (p.l, p.y, p.walk, p.shift, p.slot, p.posture) = (0, 0.0, None, None, None, Posture::Stand);
             }
             let p = self.p(pid);
             if p.posture == Posture::Stand && p.slot.is_none() {
@@ -220,6 +238,43 @@ impl World {
                     self.count.teleports -= 1; // builders move people; that is not being stuck
                 }
             }
+            self.mark_id(pid);
+        }
+        // Nobody goes on along a path that is cut, not even two on the way to each other.
+        for pid in self.people.iter().filter(|p| p.walk.is_some()).map(|p| p.id).collect::<Vec<_>>() {
+            if !self.way_is_cut(pid, lot) {
+                continue;
+            }
+            if self.p(pid).pair != 0 {
+                self.end_pair(d, self.p(pid).pair, false);
+            }
+            let t = self.tick;
+            let p = self.pm(pid);
+            p.walk = None;
+            p.next = t + 1;
+            self.mark_id(pid);
+        }
+        // Those at work, and the dead, were last seen on a floor that is gone.
+        for p in self.people.iter_mut().filter(|p| !p.present() && p.lot == lot && p.l >= levels) {
+            p.l = 0;
+        }
+        // Whoever is carried goes where the carrier went.
+        for pid in self.people.iter().filter(|p| p.carrier != 0 && p.lot == lot).map(|p| p.id).collect::<Vec<_>>() {
+            let c = self.p(self.p(pid).carrier);
+            let c = (c.x, c.z, c.l, c.y);
+            let p = self.pm(pid);
+            (p.x, p.z, p.l, p.y) = c;
+            self.mark_id(pid);
+        }
+        for i in self.items.iter_mut() {
+            if let ItemLoc::Floor { lot: at, level, .. } = &mut i.loc {
+                if *at == lot {
+                    *level = (*level).min(levels - 1);
+                }
+            }
+        }
+        for g in self.ghosts.iter_mut().filter(|g| g.lot == lot) {
+            g.l = g.l.min(levels - 1);
         }
         // Free reservations of people who are no longer there.
         let ids: Vec<u32> = self.objects.iter().filter(|o| o.lot == lot).map(|o| o.id).collect();
@@ -235,6 +290,30 @@ impl World {
                 if !holds {
                     self.objects.get_mut(id).unwrap().used[s] = 0;
                 }
+            }
+        }
+    }
+
+    /// Does the rest of somebody's path lead over a floor that is gone or through a new wall of this lot?
+    fn way_is_cut(&self, pid: u32, lot: u32) -> bool {
+        let (Some(w), Some(c), Some(l)) = (&self.p(pid).walk, self.cache(lot), self.lot(lot)) else { return false };
+        let on = |a: &crate::person::Way| a.lot == lot;
+        let at = |a: &crate::person::Way| l.local(v2(a.x, a.z));
+        let rest = &w.path[w.i.min(w.path.len())..];
+        rest.iter().any(|a| on(a) && a.l >= l.levels)
+            || rest.windows(2).any(|p| on(&p[0]) && on(&p[1]) && p[0].l == p[1].l && c.nav.crosses_wall(p[0].l, at(&p[0]), at(&p[1])))
+            || rest.iter().rev().skip(1).any(|a| on(a) && !c.nav.free(a.l, at(a)))
+            || rest.last().is_some_and(|a| on(a) && c.nav.snap(a.l, at(a), 0.6).is_none())
+    }
+
+    /// Stop walking, and begin what they were about to do again from here.
+    fn walk_anew(&mut self, d: &Defs, pid: u32) {
+        let order = self.p(pid).action.as_ref().map(|a| a.order.clone());
+        self.interrupt(d, pid);
+        if let Some(o) = order {
+            let p = self.pm(pid);
+            if !p.queue.iter().any(|q| q.id == o.id) {
+                p.queue.insert(0, o);
             }
         }
     }

@@ -36,18 +36,19 @@ impl Sim {
     }
 
     pub fn resume(d: Arc<Defs>, save: &str) -> Result<Sim, String> {
-        let head: Value = serde_json::from_str(save).map_err(|e| format!("the save file is damaged: {e}"))?;
+        let head: Value = serde_json::from_str(save).map_err(|e| short(format!("the save file is damaged: {e}")))?;
         let v = head.get("version").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
         if v > SAVE_VERSION {
             return Err("the save file comes from a newer version of the game".into());
         }
+        crate::sane::moments(&head).map_err(|e| short(format!("the save file is damaged: {e}")))?;
         take_missing();
-        let mut w: World = with_names(&d.names, || serde_json::from_value(head)).map_err(|e| format!("the save file is damaged: {e}"))?;
+        let mut w: World = with_names(&d.names, || serde_json::from_value(head)).map_err(|e| short(format!("the save file is damaged: {e}")))?;
         // Things that no longer exist in the data are dropped, not fatal.
         take_missing();
         w.mend(&d);
-        if let Some(why) = w.nonsense() {
-            return Err(format!("the save file is damaged: {why}"));
+        if let Some(why) = w.nonsense(&d) {
+            return Err(short(format!("the save file is damaged: {why}")));
         }
         w.rebuild(&d);
         for id in w.people.iter().map(|p| p.id).collect::<Vec<_>>() {
@@ -106,7 +107,7 @@ impl Sim {
 
     /// A save worth keeping: refused when the world holds something that cannot be true, so a good file is never overwritten with a bad one.
     pub fn save_checked(&self) -> Result<String, String> {
-        match self.w.nonsense() {
+        match self.w.nonsense(&self.d) {
             Some(why) => Err(format!("The game cannot be saved: {why}")),
             None => Ok(self.save()),
         }
@@ -150,8 +151,25 @@ impl World {
             p.recent.retain(|r| !r.act.is_none() && !r.activity.is_none());
             p.unfinished.retain(|u| !u.0.is_none());
             p.avoid.retain(|u| !u.0.is_none());
+            p.turn_ons.retain(|t| !t.is_none());
+            p.turn_offs.retain(|t| !t.is_none());
+            p.perks.retain(|t| !t.is_none());
+            p.finds.retain(|t| !t.def.is_none());
+            p.fears.retain(|t| !t.def.is_none());
+            p.lives.retain(|t| !t.def.is_none());
             if p.job.as_ref().is_some_and(|j| j.career.is_none()) {
                 p.job = None;
+            }
+            // Careers and ambitions may have grown shorter.
+            if let Some(j) = &mut p.job {
+                let c = &d.careers[j.career.i()];
+                j.rank = j.rank.min(c.ranks.len() - 1);
+                j.shift = j.shift.min(c.shifts.len().max(1) as u8 - 1);
+            }
+            for l in &mut p.lives {
+                let tiers = &d.ambitions[l.def.i()].tiers;
+                l.tier = l.tier.min(tiers.len() as u8);
+                l.got.resize(tiers.get(l.tier as usize).map_or(0, |t| t.goals.len()), 0);
             }
             if p.mood.is_none() {
                 p.mood = d.k.fine;

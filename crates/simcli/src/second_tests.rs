@@ -200,3 +200,25 @@ fn the_checker_names_every_mistake() {
     let l = crate::missing_models(&Defs::from_bundle(b).unwrap(), &data.join("../assets"));
     assert!(l.len() == 1 && l[0].contains("assets/objects/nowhere.glb"), "{l:?}");
 }
+
+/// Houses swapped for files under people's feet: nobody is left on a floor that is gone, and a loaded game goes the
+/// same way as the one that was saved (`once` compares both).
+#[test]
+fn a_house_from_a_file_keeps_people_and_saves_whole() {
+    let d = town(1).d.clone();
+    for seed in [1001, 1002, 1004] {
+        if let Err(e) = crate::fuzz::once(&d, seed, 120, 0.3) {
+            panic!("{e}");
+        }
+    }
+}
+
+/// A save spoiled on the disk is refused in a few words, or can be played on.
+#[test]
+fn spoiled_saves_are_refused_or_playable() {
+    let d = town(1).d.clone();
+    for seed in [1, 2, 3] {
+        let (played, refused) = crate::fuzz::spoiled(&d, seed, 60, 600).unwrap_or_else(|e| panic!("{e}"));
+        assert!(played > 2 && refused > 20, "{played} played on, {refused} refused");
+    }
+}

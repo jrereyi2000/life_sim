@@ -174,6 +174,38 @@ impl Fuzz {
         json!({"cmd": if house { "import_lot" } else { "import_household" }, "file": file, "lot": lot})
     }
 
+    /// Put something wrong into one place of a save, and say where.
+    fn spoil(&mut self, v: &mut Value, at: String) -> String {
+        match v {
+            Value::Object(m) if !m.is_empty() => {
+                let k = m.keys().nth(self.rng.below(m.len())).unwrap().clone();
+                if self.rng.chance(0.03) {
+                    m.remove(&k);
+                    return format!("{at}/{k} taken out");
+                }
+                self.spoil(m.get_mut(&k).unwrap(), format!("{at}/{k}"))
+            }
+            Value::Array(l) if !l.is_empty() => {
+                let i = self.rng.below(l.len());
+                if self.rng.chance(0.03) {
+                    l.remove(i);
+                    return format!("{at}/{i} taken out");
+                }
+                self.spoil(&mut l[i], format!("{at}/{i}"))
+            }
+            _ => {
+                let new = match v {
+                    Value::Number(_) if self.rng.chance(0.9) => self.one(&[json!(0), json!(1), json!(3), json!(-1), json!(77), json!(255), json!(65_535), json!(1_000_000_000), json!(4_294_967_295u32), json!(-2_000_000_000), json!(1e30), json!(0.5)]).clone(),
+                    Value::Array(_) if self.rng.chance(0.7) => self.one(&[json!([1]), json!([[1, 2, 3]]), json!([[1, 2]])]).clone(),
+                    _ => self.one(&[json!(null), json!(-1), json!(77), json!("nothing"), json!(""), json!([]), json!({}), json!(true), json!(false)]).clone(),
+                };
+                let r = format!("{at}: {} -> {new}", v.to_string().chars().take(40).collect::<String>());
+                *v = new;
+                r
+            }
+        }
+    }
+
     fn damage(&mut self, v: &mut Value) {
         let deeper = self.rng.chance(0.85);
         match v {
@@ -197,7 +229,8 @@ impl Fuzz {
 /// What must hold whatever anybody orders.
 fn faults(s: &Sim) -> Vec<String> {
     let mut out = s.w.audit(&s.d);
-    out.extend(s.w.nonsense());
+    out.extend(s.w.drift(&s.d));
+    out.extend(s.w.nonsense(&s.d));
     for r in s.w.rels.iter() {
         let (Some(a), Some(b)) = (s.w.people.get(r.a), s.w.people.get(r.b)) else { continue };
         if a.id == b.id {
@@ -242,7 +275,8 @@ pub struct Tally {
 }
 
 /// One seed: orders and time by turns. The first fault ends it, with the way there.
-pub fn once(d: &Arc<Defs>, seed: u64, orders: u32) -> Result<Tally, String> {
+/// `files`: how many of the orders are files of houses and households.
+pub fn once(d: &Arc<Defs>, seed: u64, orders: u32, files: f32) -> Result<Tally, String> {
     let mut s = Sim::start(d.clone(), seed)?;
     s.w.listen = true;
     let mut f = Fuzz { rng: Rng::new(seed ^ 0x5EED), orders: serde_json::from_str(ORDERS).unwrap() };
@@ -253,7 +287,7 @@ pub fn once(d: &Arc<Defs>, seed: u64, orders: u32) -> Result<Tally, String> {
     for n in 0..orders {
         let l = f.orders.clone();
         let o = f.one(&l).clone();
-        let o = if f.rng.chance(0.03) { f.file(&mut s) } else { f.fill(&s, &o) }.to_string();
+        let o = if f.rng.chance(files) { f.file(&mut s) } else { f.fill(&s, &o) }.to_string();
         let end = |log: &[String], what: String| Err(format!("seed {seed}, order {n}: {what}\n  {}", log[log.len().saturating_sub(8)..].join("\n  ")));
         let before = if n % 16 == 0 { Some(s.hash()) } else { None };
         *LAST.lock().unwrap() = format!("seed {seed}, order {n}: {}", o.chars().take(400).collect::<String>());
@@ -318,6 +352,10 @@ pub fn once(d: &Arc<Defs>, seed: u64, orders: u32) -> Result<Tally, String> {
 
 pub fn run(d: Arc<Defs>, a: &crate::Args) -> Result<(), String> {
     let (first, seeds, orders) = (a.num("first", 1.0) as u64, a.num("seeds", 20.0) as u64, a.num("orders", 300.0) as u32);
+    let tries = a.num("spoiled", 0.0) as u32;
+    if tries > 0 {
+        return run_spoiled(d, a, tries);
+    }
     let old = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |i| {
         println!("{}: panic", LAST.try_lock().map(|l| l.clone()).unwrap_or_default());
@@ -325,7 +363,7 @@ pub fn run(d: Arc<Defs>, a: &crate::Args) -> Result<(), String> {
     }));
     let (mut t, mut bad) = (Tally { taken: 0, refused: 0, ticks: 0 }, 0);
     for seed in first..first + seeds {
-        match once(&d, seed, orders) {
+        match once(&d, seed, orders, a.num("files", 0.03) as f32) {
             Ok(x) => {
                 t.taken += x.taken;
                 t.refused += x.refused;
@@ -341,13 +379,77 @@ pub fn run(d: Arc<Defs>, a: &crate::Args) -> Result<(), String> {
     if bad > 0 { Err("faults found".into()) } else { Ok(()) }
 }
 
+/// Saves spoiled in one to three places: each is refused in a few words or can be played on.
+/// Returns how many were played and how many refused.
+pub fn spoiled(d: &Arc<Defs>, seed: u64, tries: u32, ticks: u32) -> Result<(u32, u32), String> {
+    let mut s = Sim::start(d.clone(), seed)?;
+    let mut f = Fuzz { rng: Rng::new(seed ^ 0xBAD), orders: vec![] };
+    s.step(14_400 * (1 + seed as u32 % 3) + 4_000 + 977 * (seed as u32 % 13));
+    let whole: Value = serde_json::from_str(&s.save()).map_err(|e| e.to_string())?;
+    Sim::resume(d.clone(), &whole.to_string()).map_err(|e| format!("seed {seed}: the whole save is refused: {e}"))?;
+    let (mut played, mut refused) = (0, 0);
+    for n in 0..tries {
+        let mut v = whole.clone();
+        let mut at = vec![];
+        for _ in 0..1 + f.rng.below(3) {
+            at.push(f.spoil(&mut v, String::new()));
+        }
+        let what = format!("seed {seed}, damage {n} ({})", at.join("; "));
+        *LAST.lock().unwrap() = what.clone();
+        let tried = std::panic::catch_unwind(|| match Sim::resume(d.clone(), &v.to_string()) {
+            Ok(mut two) => {
+                for _ in 0..ticks / 300 {
+                    two.step(300);
+                    two.snapshot();
+                }
+                two.save_checked().map(|_| true)
+            }
+            Err(e) if e.chars().count() > 300 => Err(format!("a refusal of {} letters", e.chars().count())),
+            Err(_) => Ok(false),
+        });
+        match tried {
+            Ok(Ok(true)) => played += 1,
+            Ok(Ok(false)) => refused += 1,
+            Ok(Err(e)) => return Err(format!("{what}: {e}")),
+            Err(_) => return Err(format!("{what}: panic")),
+        }
+    }
+    Ok((played, refused))
+}
+
+/// `simcli fuzz --spoiled 200`: damaged saves.
+fn run_spoiled(d: Arc<Defs>, a: &crate::Args, tries: u32) -> Result<(), String> {
+    std::panic::set_hook(Box::new(|i| println!("{}\n   {i}", LAST.try_lock().map(|l| l.clone()).unwrap_or_default())));
+    let (first, seeds) = (a.num("first", 1.0) as u64, a.num("seeds", 5.0) as u64);
+    let (mut played, mut refused, mut bad) = (0, 0, 0);
+    for seed in first..first + seeds {
+        // Go on after a fault, with other dice.
+        for part in 0..tries.div_ceil(20) as u64 {
+            match spoiled(&d, seed + part * 1000, 20, a.num("ticks", 900.0) as u32) {
+                Ok((p, r)) => {
+                    played += p;
+                    refused += r;
+                }
+                Err(e) => {
+                    bad += 1;
+                    if !e.ends_with("panic") {
+                        println!("{e}");
+                    }
+                }
+            }
+        }
+    }
+    println!("spoiled saves: {played} played on, {refused} refused, {bad} faults");
+    if bad > 0 { Err("faults found".into()) } else { Ok(()) }
+}
+
 /// A short run for the test suite.
 #[test]
 fn random_orders_break_nothing() {
     for (world, seeds) in [("alderwick", 1..5), ("first_house", 1..5)] {
         let d = Arc::new(Defs::from_bundle(crate::bundle(&crate::data_dir(&crate::Args(vec![])), world).unwrap()).unwrap());
         for seed in seeds {
-            if let Err(e) = once(&d, seed, 200) {
+            if let Err(e) = once(&d, seed, 200, 0.03) {
                 panic!("{world}: {e}");
             }
         }
